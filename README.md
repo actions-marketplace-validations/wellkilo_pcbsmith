@@ -83,6 +83,22 @@ docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbs
 Requirements: **KiCad 9/10** *or* **Docker** (pcbsmith then uses the official `kicad/kicad` image —
 nothing else to install). Freerouting is downloaded automatically (no Java needed).
 
+Or in CI — hardware as code, a fresh DRC-checked board on every push:
+
+```yaml
+# .github/workflows/pcb.yml
+on: push
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: wellkilo/pcbsmith@main          # KiCad 10 + Freerouting + pcbsmith (Docker image)
+        with: {spec: hardware/board.yaml}     # args: "--layers 4" etc. also work
+      - uses: actions/upload-artifact@v4
+        with: {name: board, path: build/}
+```
+
 ```text
 $ pcbsmith build examples/esp32c3-weather.yaml
   • placing parts

@@ -78,6 +78,22 @@ pcbsmith build usb-c-led.yaml
 环境要求：**KiCad 9/10** 或 **Docker**（pcbsmith 会使用官方 `kicad/kicad` 镜像，其他都不用装）。
 Freerouting 会自动下载，不需要 Java。
 
+也可以放进 CI（硬件即代码），每次 push 都生成一块经过 DRC 检查的新板子：
+
+```yaml
+# .github/workflows/pcb.yml
+on: push
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: wellkilo/pcbsmith@main          # KiCad 10 + Freerouting + pcbsmith（Docker 镜像）
+        with: {spec: hardware/board.yaml}     # 也可以加 args: "--layers 4" 等参数
+      - uses: actions/upload-artifact@v4
+        with: {name: board, path: build/}
+```
+
 只装了 Docker 也可以直接用打包好的镜像（内含 KiCad 10、Freerouting 和 pcbsmith）：
 
 ```bash

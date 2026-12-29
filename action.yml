@@ -1,0 +1,22 @@
+name: pcbsmith build
+description: Build a PCB from a pcbsmith spec -- placement, autorouting, KiCad DRC + ERC, Gerbers, BOM and CPL.
+author: wellkilo
+branding:
+  icon: cpu
+  color: green
+inputs:
+  spec:
+    description: Path of the spec (YAML), relative to the repository root.
+    required: true
+  args:
+    description: Extra arguments for `pcbsmith build`, e.g. "--layers 4" or "--effort fast".
+    required: false
+    default: ""
+runs:
+  # the all-in-one image: KiCad 10 + Freerouting + pcbsmith; outputs land in build/<name>/
+  using: docker
+  image: docker://ghcr.io/wellkilo/pcbsmith:latest
+  entrypoint: sh
+  args:
+    - -c
+    - pcbsmith build "${{ inputs.spec }}" ${{ inputs.args }}
