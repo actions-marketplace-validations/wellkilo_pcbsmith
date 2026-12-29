@@ -591,7 +591,7 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--json", action="store_true")
     pa.set_defaults(func=cmd_parts)
 
-    st = sub.add_parser("stock", help="live JLCPCB stock + basic/extended check for a spec or BOM csv")
+    st = sub.add_parser("stock", help="live JLCPCB stock, basic/extended and parts cost for a spec or BOM csv")
     st.add_argument("source", help="spec .yaml/.json or a JLCPCB BOM .csv")
     st.add_argument("-q", "--quantity", type=int, default=5, help="number of boards to assemble")
     st.add_argument("--json", action="store_true")
