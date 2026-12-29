@@ -24,7 +24,9 @@ does the geometry and checks.
    - `pcbsmith parts lcsc C12345` — confirm an LCSC number (model, package, stock, basic/extended).
    - `pcbsmith parts import C12345` — use **any** LCSC part: imports footprint, pin names and 3D
      model; then write `U1: {lcsc: C12345}` and connect by the pin names it prints.
-3. **Write the spec** (`pcbsmith schema` prints the full format). Rules of thumb:
+3. **Write the spec** (`pcbsmith schema` prints the full format; `pcbsmith init --example` lists 16
+   known-good specs — copy the closest one, e.g. `pcbsmith init --example esp32c3-weather`). If the user
+   already has a KiCad schematic, start from `pcbsmith import their.kicad_sch` instead. Rules of thumb:
    - Every IC gets a 100 nF decoupling cap with `near: U1.<power pin>` (one per power pin;
      pad numbers work too: `near: U1.22`); regulators get input/output caps per their notes.
      `near:` parts are placed first and snug against their target.

@@ -23,7 +23,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 11,
    "extended": 3,
-   "seconds": 74
+   "seconds": 75
   },
   "views": {
    "iso": {
@@ -70,13 +70,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 9,
    "extended": 4,
-   "seconds": 76
+   "seconds": 80
   },
   "views": {
    "iso": {
     "src": "assets/img/esp32s3-4layer-iso.webp",
     "w": 1400,
-    "h": 1052
+    "h": 1053
    },
    "top": {
     "src": "assets/img/esp32s3-4layer-top.webp",
@@ -133,7 +133,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1193
+    "h": 1192
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -169,7 +169,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 365
+   "seconds": 349
   },
   "views": {
    "iso": {
@@ -216,13 +216,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 73
+   "seconds": 71
   },
   "views": {
    "iso": {
     "src": "assets/img/ch340c-usb-uart-iso.webp",
     "w": 1400,
-    "h": 1046
+    "h": 1045
    },
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
@@ -263,7 +263,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 6,
    "extended": 1,
-   "seconds": 54
+   "seconds": 55
   },
   "views": {
    "iso": {
@@ -310,7 +310,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 56
+   "seconds": 59
   },
   "views": {
    "iso": {
@@ -321,7 +321,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1121
+    "h": 1120
    },
    "3d": {
     "src": "assets/glb/ne555-blinker.glb"
@@ -357,13 +357,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 5,
    "extended": 3,
-   "seconds": 60
+   "seconds": 68
   },
   "views": {
    "iso": {
     "src": "assets/img/lipo-charger-iso.webp",
     "w": 1400,
-    "h": 1178
+    "h": 1177
    },
    "top": {
     "src": "assets/img/lipo-charger-top.webp",
@@ -404,7 +404,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 63
+   "seconds": 65
   },
   "views": {
    "iso": {
@@ -415,7 +415,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1305
+    "h": 1306
    },
    "3d": {
     "src": "assets/glb/motor-driver.glb"
@@ -451,17 +451,17 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 119
+   "seconds": 168
   },
   "views": {
    "iso": {
     "src": "assets/img/macropad-32u4-iso.webp",
-    "w": 1363,
+    "w": 1364,
     "h": 1245
    },
    "top": {
     "src": "assets/img/macropad-32u4-top.webp",
-    "w": 1059,
+    "w": 1060,
     "h": 1320
    },
    "3d": {
@@ -498,13 +498,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 154
+   "seconds": 201
   },
   "views": {
    "iso": {
     "src": "assets/img/ortho-4x12-iso.webp",
-    "w": 1272,
-    "h": 871
+    "w": 1273,
+    "h": 870
    },
    "top": {
     "src": "assets/img/ortho-4x12-top.webp",
@@ -545,17 +545,17 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 44
+   "seconds": 78
   },
   "views": {
    "iso": {
     "src": "assets/img/ws2812-ring-iso.webp",
-    "w": 1277,
-    "h": 1091
+    "w": 1278,
+    "h": 1090
    },
    "top": {
     "src": "assets/img/ws2812-ring-top.webp",
-    "w": 1387,
+    "w": 1386,
     "h": 1320
    },
    "3d": {
@@ -592,12 +592,12 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 38
+   "seconds": 65
   },
   "views": {
    "iso": {
     "src": "assets/img/hex-led-tile-iso.webp",
-    "w": 1290,
+    "w": 1291,
     "h": 1005
    },
    "top": {

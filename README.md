@@ -156,22 +156,22 @@ including schematic, DRC, Gerbers and three high-quality renders.
 
 | example | parts | board | vias | DRC / ERC | time | |
 |---|---|---|---|---|---|---|
-| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 20×16 mm | 4 | 0 / 0 errors | 56 s | classic 555 astable |
-| [`ch32v003-blinky`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch32v003-blinky.yaml) | 7 | 18×20 mm | 1 | 0 / 0 errors | 53 s | RISC-V MCU, SOP-8 |
-| [`usb-c-led`](https://github.com/wellkilo/pcbsmith/blob/main/examples/usb-c-led.yaml) | 9 | 40×26 mm | 4 | 0 / 0 errors | 54 s | USB-C sink, LDO, mounting holes |
-| [`lipo-charger`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lipo-charger.yaml) | 11 | 26×35 mm | 8 | 0 / 0 errors | 60 s | MCP73831 + JST-PH |
-| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 32×21 mm | 5 | 0 / 0 errors | 73 s | USB pair length-matched |
+| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 20×16 mm | 4 | 0 / 0 errors | 59 s | classic 555 astable |
+| [`ch32v003-blinky`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch32v003-blinky.yaml) | 7 | 18×20 mm | 1 | 0 / 0 errors | 56 s | RISC-V MCU, SOP-8 |
+| [`usb-c-led`](https://github.com/wellkilo/pcbsmith/blob/main/examples/usb-c-led.yaml) | 9 | 40×26 mm | 4 | 0 / 0 errors | 55 s | USB-C sink, LDO, mounting holes |
+| [`lipo-charger`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lipo-charger.yaml) | 11 | 26×35 mm | 8 | 0 / 0 errors | 68 s | MCP73831 + JST-PH |
+| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 32×21 mm | 5 | 0 / 0 errors | 71 s | USB pair length-matched |
 | [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 32×19 mm | 8 | 0 / 0 errors | 93 s | parts imported by LCSC number |
-| [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 62 s | 8 LEDs at fixed positions |
-| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 53 s | **round board**, 12 LEDs in a circle |
-| [`hex-led-tile`](https://github.com/wellkilo/pcbsmith/blob/main/examples/hex-led-tile.yaml) | 17 | 36.1×44 mm | 10 | 0 / 0 errors | 38 s | **hexagonal** `outline:`, tileable |
-| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 9 | 0 / 0 errors | 63 s | TB6612FNG, screw terminals |
-| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 74 s | module + antenna keep-out |
+| [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 64 s | 8 LEDs at fixed positions |
+| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 78 s | **round board**, 12 LEDs in a circle |
+| [`hex-led-tile`](https://github.com/wellkilo/pcbsmith/blob/main/examples/hex-led-tile.yaml) | 17 | 36.1×44 mm | 10 | 0 / 0 errors | 65 s | **hexagonal** `outline:`, tileable |
+| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 9 | 0 / 0 errors | 65 s | TB6612FNG, screw terminals |
+| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 75 s | module + antenna keep-out |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 31×30 mm | 18 | 0 / 0 errors | 2.3 min | LQFP-48, crystal, SWD |
-| [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 76 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
-| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.2 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
-| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 2.6 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
-| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 48 | 0 / 0 errors | 6.1 min | QFN-56, QSPI flash, two USB pairs |
+| [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 80 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
+| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.8 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
+| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 3.3 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
+| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 48 | 0 / 0 errors | 5.8 min | QFN-56, QSPI flash, two USB pairs |
 
 ## Use it from your AI agent
 
