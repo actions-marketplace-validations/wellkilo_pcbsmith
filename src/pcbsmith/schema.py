@@ -1,0 +1,112 @@
+"""Spec format reference (for humans and agents) and a JSON Schema."""
+
+from __future__ import annotations
+
+SPEC_REFERENCE = """\
+pcbsmith spec reference (YAML or JSON)
+======================================
+
+name: my-board                    # file-safe name, used for output files
+description: what the board does  # optional
+
+board:
+  size: [40, 30]                  # mm (width, height). Omit to auto-size.
+  mounting_holes: m3              # optional: four M3 holes in the corners
+  corner_radius: 1                # optional rounded corners (mm)
+  ground_pour: true               # GND copper pour on both layers (default true)
+  margin: 0.8                     # keep-out from the board edge for parts (mm)
+
+rules:                            # optional; defaults are JLCPCB-safe
+  track: 0.25                     # signal track width (mm)
+  power_track: 0.5                # width for power/ground nets (mm)
+  clearance: 0.2                  # copper-to-copper (mm)
+  via: {diameter: 0.6, drill: 0.3}
+  placement_gap: 0.6              # extra space between part courtyards (mm)
+  near_gap: 0.15                  # spacing between a `near:` part and its target (raise to 0.3-0.5 to
+                                  # leave more routing room around dense QFNs: faster routing)
+  # nets on fine-pitch pads (QFN/TSSOP, 0.4-0.5 mm) automatically get 0.15 mm tracks/clearance
+
+parts:                            # reference -> part. References: letters + number (R1, U2, J3)
+  # curated parts (see `pcbsmith parts list`), with JLCPCB/LCSC numbers built in:
+  R1: {part: resistor, value: 10k}            # 0603; value table picks a JLCPCB basic part
+  C1: {part: capacitor, value: 100nF}         # 0603 (10uF/22uF default to 0805)
+  D1: {part: led, color: red}                 # red, green, yellow, white
+  U1: {part: ams1117-3.3}
+  J1: {part: usb-c-16p, edge: left}           # edge connectors face outwards automatically
+  J2: {part: header, count: 4}                # 2.54 mm header (rows: 2 for dual-row)
+  # any KiCad library part (see `pcbsmith parts search <text>`):
+  U2: {symbol: "Sensor:BME280", lcsc: C92489}  # footprint comes from the symbol
+  U3: {symbol: "Timer:NE555D", footprint: "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"}
+  Q1: {footprint: "Package_TO_SOT_SMD:SOT-23", lcsc: C20917, value: AO3400A}  # pins = pad numbers
+
+  # placement hints (all optional):
+  #   edge: left|right|top|bottom     put the part on that board edge
+  #   near: U1  or  near: U1.VIN      keep close to a part or one of its pins (decoupling caps!)
+  #   at: [x, y]  or  [x, y, rot]     fixed position in mm from the top-left corner
+  #   rot: 90                         fixed rotation (degrees, counter-clockwise)
+  # other keys: value, lcsc (override), dnp: true (not assembled), package ("0603"/"0805")
+
+nets:                             # net name -> list of REF.PIN
+  GND: [U1.GND, C1.2, J1.GND]     # PIN = pin name (from the part / KiCad symbol) or pad number
+  3V3: [U1.VOUT, C1.1, R1.1]
+  # names matching GND/VCC/VDD/VBUS/3V3/5V/VIN/VOUT/VBAT... get power track widths;
+  # list extra ones in `power_nets: [MOTOR_V]`
+
+Pin names: `pcbsmith parts show <part>` lists them. Multi-unit symbols (e.g. dual op-amps)
+use unit suffixes: +A, -A, +B, -B. Names with a slash (IO20/RXD) also answer to each half.
+
+Workflow for agents
+-------------------
+1. pcbsmith parts search "<chip>"   -> pick curated part or KiCad symbol (+ `parts lcsc Cxxxx` to verify)
+2. write the spec; pcbsmith check spec.yaml --json   -> fix every error it lists
+3. pcbsmith build spec.yaml --json  -> read report.json: drc.errors, drc.unconnected, erc, advice
+   (dense boards with QFN parts can take a few minutes to route; --effort fast skips the optimizer)
+4. look at build/<name>/<name>-top.png and -schematic.pdf; adjust hints/size; rebuild until "ok": true
+"""
+
+
+def spec_json_schema() -> dict:
+    num = {"type": "number"}
+    part = {
+        "type": "object",
+        "properties": {
+            "part": {"type": "string", "description": "curated part key (pcbsmith parts list)"},
+            "symbol": {"type": "string", "description": "KiCad symbol id Lib:Name"},
+            "footprint": {"type": "string", "description": "KiCad footprint id Lib:Name"},
+            "value": {"type": ["string", "number"]},
+            "package": {"type": "string"},
+            "color": {"type": "string"},
+            "count": {"type": "integer", "minimum": 1},
+            "rows": {"type": "integer", "enum": [1, 2]},
+            "lcsc": {"type": "string", "pattern": "^C[0-9]+$"},
+            "dnp": {"type": "boolean"},
+            "edge": {"type": "string", "enum": ["left", "right", "top", "bottom"]},
+            "near": {"type": "string"},
+            "at": {"type": "array", "items": num, "minItems": 2, "maxItems": 3},
+            "rot": num,
+        },
+        "anyOf": [{"required": ["part"]}, {"required": ["symbol"]}, {"required": ["footprint"]}],
+    }
+    return {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "pcbsmith design spec",
+        "type": "object",
+        "required": ["parts", "nets"],
+        "properties": {
+            "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
+            "description": {"type": "string"},
+            "board": {"type": "object", "properties": {
+                "size": {"type": "array", "items": num, "minItems": 2, "maxItems": 2},
+                "mounting_holes": {"type": ["string", "boolean"]},
+                "corner_radius": num, "ground_pour": {"type": "boolean"}, "margin": num,
+                "thickness": num, "layers": {"type": "integer", "enum": [2]}}},
+            "rules": {"type": "object", "properties": {
+                "track": num, "power_track": num, "clearance": num, "edge_clearance": num, "placement_gap": num,
+                "via": {"type": "object", "properties": {"diameter": num, "drill": num}}}},
+            "parts": {"type": "object", "patternProperties": {"^[A-Za-z]+[0-9]+$": part},
+                      "additionalProperties": False},
+            "nets": {"type": "object", "additionalProperties": {
+                "type": "array", "items": {"type": "string", "pattern": "^[A-Za-z]+[0-9]+\\..+$"}}},
+            "power_nets": {"type": "array", "items": {"type": "string"}},
+        },
+    }

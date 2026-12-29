@@ -1,0 +1,35 @@
+# USB-C to UART adapter with CH340C (no crystal needed), 5 V and 3.3 V outputs on a 6-pin header.
+name: ch340c-usb-uart
+description: CH340C USB-to-serial adapter with auto-reset DTR line and 3.3 V regulator.
+
+board:
+  corner_radius: 1
+
+parts:
+  J1: {part: usb-c-16p, edge: left}
+  R1: {part: resistor, value: 5.1k, near: J1}
+  R2: {part: resistor, value: 5.1k, near: J1}
+  U1: {part: ch340c}
+  C1: {part: capacitor, value: 100nF, near: U1.VCC}
+  C2: {part: capacitor, value: 100nF, near: U1.V3}   # V3 decoupling at 5 V supply
+  C3: {part: capacitor, value: 10uF}
+  U2: {part: xc6206-3.3}
+  C4: {part: capacitor, value: 1uF, near: U2.VIN}
+  C5: {part: capacitor, value: 1uF, near: U2.VOUT}
+  R3: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                       # power LED
+  J2: {part: header, count: 6, edge: right}           # GND 3V3 5V TXD RXD DTR
+
+nets:
+  VBUS: [J1.VBUS, U1.VCC, C1.1, C3.1, U2.VIN, C4.1, J2.3, R3.1]
+  GND:  [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, U2.GND, C4.2, C5.2, D1.K, J2.1]
+  CC1:  [J1.CC1, R1.1]
+  CC2:  [J1.CC2, R2.1]
+  USB_DP: [J1.DP, U1.UD+]
+  USB_DN: [J1.DN, U1.UD-]
+  V3:   [U1.V3, C2.1]
+  3V3:  [U2.VOUT, C5.1, J2.2]
+  TXD:  [U1.TXD, J2.4]
+  RXD:  [U1.RXD, J2.5]
+  DTR:  [U1.DTR, J2.6]
+  LED:  [R3.2, D1.A]

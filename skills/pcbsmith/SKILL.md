@@ -1,0 +1,81 @@
+---
+name: pcbsmith
+description: Design a printed circuit board from a plain-language request and produce a routed, DRC-checked, JLCPCB-ready KiCad project (Gerbers, BOM, CPL, 3D renders). Use when the user asks to design/make/build a PCB, circuit board, breakout board, dev board or hardware gadget.
+---
+
+# pcbsmith — text to PCB
+
+You turn a hardware request into a YAML spec, then `pcbsmith` places parts, autoroutes,
+runs KiCad DRC and exports manufacturing files. You do the electrical thinking; the tool
+does the geometry and checks.
+
+## Workflow
+
+1. **Clarify only what changes the circuit**: power source (USB-C, battery, barrel), main
+   chip/module, sensors/peripherals, connectors, rough size limit. Assume sensible defaults
+   for everything else and say so.
+2. **Pick parts**
+   - `pcbsmith parts list` — curated parts with verified JLCPCB/LCSC numbers (prefer these;
+     `jlc: basic` parts have no extra assembly fee).
+   - `pcbsmith parts search "<chip or function>"` — curated + every KiCad symbol.
+   - `pcbsmith parts show <part>` — pin names, footprint, design notes. **Read the notes**:
+     they list required support parts (pull-ups, decoupling, CC resistors...).
+   - `pcbsmith parts lcsc C12345` — confirm an LCSC number (model, package, stock, basic/extended).
+3. **Write the spec** (`pcbsmith schema` prints the full format). Rules of thumb:
+   - Every IC gets a 100 nF decoupling cap with `near: U1.<power pin>` (one per power pin;
+     pad numbers work too: `near: U1.22`); regulators get input/output caps per their notes.
+     `near:` parts are placed first and snug against their target.
+   - USB-C power sink: 5.1k from CC1 and from CC2 to GND (separate resistors).
+   - I2C: 4.7k pull-ups on SDA and SCL. Reset pins: 10k pull-up + 1 uF to GND.
+   - Connectors and antennas go on an edge: `edge: left|right|top|bottom`.
+   - Omit `board.size` unless the user gave one — pcbsmith picks a size and grows the
+     board automatically if routing fails.
+   - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
+4. **Validate fast**: `pcbsmith check board.yaml --json`. Fix *every* error; each one says what to do.
+5. **Build**: `pcbsmith build board.yaml --json` (15-60 s for simple boards, a few minutes for
+   dense QFN boards; add `--effort fast` while iterating). Then read the JSON:
+   - `ok: true` → done. Otherwise apply `advice` and the `drc.errors_detail` items, rebuild.
+   - Look at `build/<name>/<name>-top.png` (and `-iso.png`) to sanity-check placement.
+6. **Report back**: board size, part count, basic/extended split, DRC + ERC results, the render, and
+   where the files are (`*-gerbers.zip`, `*-bom.csv`, `*-cpl.csv`, `*-schematic.pdf`, KiCad project). Mention
+   the `design note:` warnings and anything you assumed.
+
+## Spec example
+
+```yaml
+name: usb-c-led
+board: {mounting_holes: m3}
+parts:
+  J1: {part: usb-c-16p, edge: left}
+  R1: {part: resistor, value: 5.1k, near: J1}
+  R2: {part: resistor, value: 5.1k, near: J1}
+  U1: {part: ams1117-3.3}
+  C1: {part: capacitor, value: 10uF, near: U1.VIN}
+  C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+  R3: {part: resistor, value: 1k}
+  D1: {part: led, color: green}
+  U2: {symbol: "Sensor:BME280", lcsc: C92489}   # any KiCad symbol works too
+nets:
+  VBUS: [J1.VBUS, U1.VIN, C1.1]
+  GND:  [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, D1.K, U2.GND]
+  CC1:  [J1.CC1, R1.1]
+  CC2:  [J1.CC2, R2.1]
+  3V3:  [U1.VOUT, C2.1, R3.1, U2.VDD, U2.VDDIO]
+  LED:  [R3.2, D1.A]
+```
+
+## Limits (say so when relevant)
+
+- 2-layer boards, parts on the top side only, no impedance-controlled routing (fine for
+  USB full-speed, I2C, SPI, UART; not for high-speed DDR/PCIe/RF matching).
+- The autorouter is good but not an expert: for anything safety-critical or high-power,
+  recommend a human review of the KiCad project.
+- The generated schematic (`<name>-schematic.pdf`) is label-based: correct and ERC-checked, not pretty.
+  Keep the YAML readable with comments — it is the design intent.
+
+## MCP alternative
+
+If the `pcbsmith` MCP server is connected (`claude mcp add pcbsmith -- pcbsmith mcp`), use its
+tools (`pcbsmith_spec_reference`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+`pcbsmith_check`, `pcbsmith_build`) instead of the shell commands — `pcbsmith_build` returns the
+rendered board as an image so you can inspect it directly.

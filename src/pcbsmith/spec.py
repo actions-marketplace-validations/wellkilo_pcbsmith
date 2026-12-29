@@ -1,0 +1,470 @@
+"""Design spec (YAML/JSON) -> validated :class:`Design`.
+
+A spec is deliberately small so that an AI agent can write it reliably::
+
+    name: usb-c-led
+    board: {size: [30, 20]}
+    parts:
+      J1: {part: usb-c-16p, edge: left}
+      R1: {part: resistor, value: 5.1k}
+      D1: {part: led, color: red}
+    nets:
+      VBUS: [J1.VBUS, R2.1]
+      GND:  [J1.GND, R1.2, D1.K]
+
+Every problem is collected and reported at once, with the fix spelled out.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from .kicadlib import Footprint, KiCadLibrary
+from .parts import PartError, PartLibrary, ResolvedPart
+
+__all__ = ["Design", "Component", "Net", "Rules", "BoardSpec", "Hint", "DesignError", "load_design",
+           "load_spec_dict", "POWER_NET_RE"]
+
+POWER_NET_RE = re.compile(
+    r"^(\+?\d+V\d*|\+?\d+V\d+|V\d+V\d*|GND|AGND|DGND|PGND|GNDA|GNDD|VCC|VDD|VSS|VEE|VBUS|VIN|VOUT|VSYS|VBAT|BAT\+?|"
+    r"[+]?3V3|[+]?5V|[+]?12V|[+]?24V|[+]?1V8|[+]?1V1|VPP|VREF|PWR.*|POWER.*|V_.*|VCC_.*|VDD_.*|.*_VCC|.*_VDD)$",
+    re.IGNORECASE)
+GROUND_NET_RE = re.compile(r"^(GND|AGND|DGND|PGND|GNDA|GNDD|VSS|0V|GROUND)$", re.IGNORECASE)
+REF_RE = re.compile(r"^[A-Za-z]+[0-9]+$")
+EDGES = ("left", "right", "top", "bottom")
+
+KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author"}
+KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
+               "ground_pour", "origin"}
+KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill",
+               "edge_clearance", "placement_gap", "near_gap"}
+KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
+              "at", "rot", "rotation", "edge", "near", "side", "required", "facing", "note", "description"}
+
+
+class DesignError(ValueError):
+    def __init__(self, errors: list[str], warnings: list[str] | None = None):
+        self.errors = errors
+        self.warnings = warnings or []
+        super().__init__("\n".join(errors))
+
+
+@dataclass
+class Rules:
+    track: float = 0.25
+    power_track: float = 0.5
+    clearance: float = 0.2
+    via_diameter: float = 0.6
+    via_drill: float = 0.3
+    edge_clearance: float = 0.5
+    placement_gap: float = 0.6
+    near_gap: float = 0.15          # courtyard spacing between a part and its `near:` target
+    fine_track: float = 0.15        # nets touching fine-pitch pads (QFN/TSSOP 0.4-0.5 mm)
+    fine_clearance: float = 0.15
+
+
+@dataclass
+class BoardSpec:
+    width: float | None = None
+    height: float | None = None
+    layers: int = 2
+    thickness: float = 1.6
+    margin: float = 0.8
+    mounting_holes: str | None = None
+    corner_radius: float = 0.0
+    ground_pour: bool = True
+    routing_slack_applied: bool = False   # internal: auto-size search already done
+
+
+@dataclass
+class Hint:
+    at: tuple[float, float] | None = None
+    rot: float | None = None
+    edge: str | None = None
+    near: str | None = None          # "U1" or "U1.VIN"
+    side: str = "top"
+
+
+@dataclass
+class Component:
+    ref: str
+    part: ResolvedPart
+    footprint: Footprint
+    hint: Hint = field(default_factory=Hint)
+    x: float = 0.0
+    y: float = 0.0
+    rot: float = 0.0
+    placed: bool = False
+    auto: bool = False               # added by pcbsmith (e.g. mounting holes)
+
+    @property
+    def value(self) -> str:
+        return self.part.value
+
+
+@dataclass
+class Net:
+    name: str
+    pins: list[tuple[str, str]]      # (ref, pad number) -- one entry per pad number
+    klass: str = "Default"           # Default | Power
+
+    @property
+    def is_ground(self) -> bool:
+        return bool(GROUND_NET_RE.match(self.name))
+
+
+@dataclass
+class Design:
+    name: str
+    board: BoardSpec
+    rules: Rules
+    components: dict[str, Component]
+    nets: dict[str, Net]
+    warnings: list[str] = field(default_factory=list)
+    description: str = ""
+    source: Path | None = None
+
+    def net_of(self, ref: str, pad: str) -> str | None:
+        return self._pad_net.get((ref, pad))
+
+    def __post_init__(self):
+        self._pad_net: dict[tuple[str, str], str] = {}
+        for net in self.nets.values():
+            for ref, pad in net.pins:
+                self._pad_net[(ref, pad)] = net.name
+
+
+def _num(v, what: str, errors: list[str]) -> float | None:
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        errors.append(f"{what}: expected a number, got {v!r}")
+        return None
+
+
+def load_spec_dict(source: str | Path | dict) -> tuple[dict, Path | None]:
+    if isinstance(source, dict):
+        return source, None
+    path = Path(source)
+    text = path.read_text(encoding="utf-8")
+    if path.suffix.lower() == ".json":
+        data = json.loads(text)
+    else:
+        data = yaml.safe_load(text)
+    if not isinstance(data, dict):
+        raise DesignError([f"{path}: top level must be a mapping with `parts:` and `nets:`"])
+    return data, path
+
+
+def _pad_track_limits(components: dict, pad_owner: dict, clearance: float) -> dict[tuple[str, str], float]:
+    """(ref, pad) -> widest track that can leave that pad without violating clearance to a neighbour."""
+    out: dict[tuple[str, str], float] = {}
+    for ref, c in components.items():
+        pads = [p for p in c.footprint.pads if p.is_copper and p.number and p.kind == "smd"]
+        if len(pads) < 2:
+            continue
+        for p in pads:
+            net = pad_owner.get((ref, p.number))
+            if net is None:
+                continue
+            best = 99.0
+            for q in pads:
+                if q is p or q.number == p.number or pad_owner.get((ref, q.number)) == net:
+                    continue
+                dx, dy = q.x - p.x, q.y - p.y
+                d = (dx * dx + dy * dy) ** 0.5
+                if d < 1e-6 or d > 3.0:
+                    continue
+                ux, uy = abs(dx) / d, abs(dy) / d
+                qw, qh = (q.h, q.w) if int(round(q.angle)) % 180 == 90 else (q.w, q.h)
+                half = ux * qw / 2 + uy * qh / 2           # neighbour extent towards this pad
+                best = min(best, 2 * (d - half - clearance))
+            key = (ref, p.number)
+            out[key] = min(out.get(key, 99.0), best)
+    return out
+
+
+def _parse_pin_ref(token: str) -> tuple[str, str] | None:
+    s = str(token).strip()
+    if "." not in s:
+        return None
+    ref, pin = s.split(".", 1)
+    return ref.strip(), pin.strip()
+
+
+def _lookup_pin(rp: ResolvedPart, pin: str) -> list[str] | None:
+    if pin in rp.pins:
+        return rp.pins[pin]
+    low = pin.lower()
+    hits = [k for k in rp.pins if k.lower() == low]
+    if len(hits) == 1:
+        return rp.pins[hits[0]]
+    return None
+
+
+def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
+                parts: PartLibrary | None = None) -> Design:
+    data, path = load_spec_dict(source)
+    kicad = kicad or KiCadLibrary()
+    parts = parts or PartLibrary()
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    for k in data:
+        if k not in KNOWN_TOP:
+            warnings.append(f"unknown top-level key {k!r} ignored")
+
+    name = str(data.get("name") or (path.stem if path else "board"))
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", name).strip("-") or "board"
+        warnings.append(f"name {name!r} contains characters unsafe for file names; using {safe!r}")
+        name = safe
+
+    # ---------------------------------------------------------------- board
+    b = data.get("board") or {}
+    if not isinstance(b, dict):
+        errors.append("board: must be a mapping, e.g. {size: [40, 30]}")
+        b = {}
+    for k in b:
+        if k not in KNOWN_BOARD:
+            warnings.append(f"board.{k}: unknown key ignored")
+    board = BoardSpec()
+    size = b.get("size")
+    if size is not None:
+        if isinstance(size, (list, tuple)) and len(size) == 2:
+            board.width, board.height = _num(size[0], "board.size[0]", errors), _num(size[1], "board.size[1]", errors)
+        elif isinstance(size, str) and re.fullmatch(r"\s*[\d.]+\s*[xX×]\s*[\d.]+\s*(mm)?\s*", size):
+            w, h = re.split(r"[xX×]", size.replace("mm", ""))
+            board.width, board.height = float(w), float(h)
+        else:
+            errors.append(f"board.size: expected [width, height] in mm, got {size!r}")
+    if b.get("width") is not None:
+        board.width = _num(b["width"], "board.width", errors)
+    if b.get("height") is not None:
+        board.height = _num(b["height"], "board.height", errors)
+    for dim in (board.width, board.height):
+        if dim is not None and not 5 <= dim <= 500:
+            errors.append(f"board size {dim} mm is out of range (5..500 mm)")
+    layers = int(b.get("layers", 2))
+    if layers != 2:
+        errors.append("board.layers: only 2-layer boards are supported in this version")
+    board.thickness = _num(b.get("thickness", 1.6), "board.thickness", errors) or 1.6
+    board.margin = _num(b.get("margin", board.margin), "board.margin", errors) or board.margin
+    board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
+    board.ground_pour = bool(b.get("ground_pour", True))
+    mh = b.get("mounting_holes")
+    if mh:
+        mh_s = str(mh).lower()
+        if mh_s in ("true", "yes", "m3"):
+            board.mounting_holes = "m3"
+        else:
+            errors.append(f"board.mounting_holes: only 'm3' is supported, got {mh!r}")
+
+    # ---------------------------------------------------------------- rules
+    r = data.get("rules") or {}
+    rules = Rules()
+    if not isinstance(r, dict):
+        errors.append("rules: must be a mapping")
+        r = {}
+    for k in r:
+        if k not in KNOWN_RULES:
+            warnings.append(f"rules.{k}: unknown key ignored")
+    rules.track = _num(r.get("track", r.get("track_width", rules.track)), "rules.track", errors) or rules.track
+    rules.power_track = _num(r.get("power_track", rules.power_track), "rules.power_track", errors) or rules.power_track
+    rules.clearance = _num(r.get("clearance", rules.clearance), "rules.clearance", errors) or rules.clearance
+    rules.edge_clearance = _num(r.get("edge_clearance", rules.edge_clearance), "rules.edge_clearance", errors) or rules.edge_clearance
+    rules.placement_gap = _num(r.get("placement_gap", rules.placement_gap), "rules.placement_gap", errors) or rules.placement_gap
+    rules.near_gap = _num(r.get("near_gap", rules.near_gap), "rules.near_gap", errors) or rules.near_gap
+    via = r.get("via")
+    if isinstance(via, dict):
+        rules.via_diameter = _num(via.get("diameter", rules.via_diameter), "rules.via.diameter", errors) or rules.via_diameter
+        rules.via_drill = _num(via.get("drill", rules.via_drill), "rules.via.drill", errors) or rules.via_drill
+    rules.via_diameter = _num(r.get("via_diameter", rules.via_diameter), "rules.via_diameter", errors) or rules.via_diameter
+    rules.via_drill = _num(r.get("via_drill", rules.via_drill), "rules.via_drill", errors) or rules.via_drill
+    # JLCPCB standard 2-layer capabilities
+    if rules.track < 0.127:
+        errors.append(f"rules.track {rules.track} mm is below JLCPCB's 0.127 mm minimum")
+    if rules.clearance < 0.127:
+        errors.append(f"rules.clearance {rules.clearance} mm is below JLCPCB's 0.127 mm minimum")
+    if rules.via_drill < 0.3:
+        errors.append(f"rules.via drill {rules.via_drill} mm is below JLCPCB's 0.3 mm standard minimum")
+    if rules.via_diameter - rules.via_drill < 0.25:
+        errors.append("rules.via: annular ring too small (diameter - drill must be >= 0.25 mm)")
+
+    # ---------------------------------------------------------------- parts
+    raw_parts = data.get("parts") or {}
+    if not isinstance(raw_parts, dict) or not raw_parts:
+        errors.append("parts: must be a non-empty mapping of reference -> part, e.g. R1: {part: resistor, value: 10k}")
+        raw_parts = {}
+    components: dict[str, Component] = {}
+    for ref, entry in raw_parts.items():
+        ref = str(ref)
+        if isinstance(entry, str):
+            entry = {"part": entry}
+        if not isinstance(entry, dict):
+            errors.append(f"parts.{ref}: must be a mapping like {{part: resistor, value: 10k}}")
+            continue
+        if not REF_RE.match(ref):
+            errors.append(f"parts.{ref}: reference must be letters followed by a number (R1, U2, J3)")
+            continue
+        for k in entry:
+            if k not in KNOWN_PART:
+                warnings.append(f"parts.{ref}.{k}: unknown key ignored")
+        try:
+            rp = parts.resolve(ref, entry, kicad)
+        except PartError as e:
+            errors.append(str(e))
+            continue
+        warnings.extend(rp.warnings)
+        hint = Hint()
+        at = entry.get("at")
+        if at is not None:
+            if isinstance(at, str) and at.lower() in EDGES:
+                hint.edge = at.lower()
+            elif isinstance(at, (list, tuple)) and len(at) in (2, 3):
+                try:
+                    hint.at = (float(at[0]), float(at[1]))
+                    if len(at) == 3:
+                        hint.rot = float(at[2])
+                except (TypeError, ValueError):
+                    errors.append(f"parts.{ref}.at: expected [x, y] or [x, y, rotation] in mm")
+            else:
+                errors.append(f"parts.{ref}.at: expected [x, y], [x, y, rotation] or an edge name {EDGES}")
+        rot = entry.get("rot", entry.get("rotation"))
+        if rot is not None:
+            try:
+                hint.rot = float(rot)
+            except (TypeError, ValueError):
+                errors.append(f"parts.{ref}.rot: expected degrees")
+        if entry.get("edge"):
+            e_ = str(entry["edge"]).lower()
+            if e_ not in EDGES:
+                errors.append(f"parts.{ref}.edge: must be one of {EDGES}")
+            else:
+                hint.edge = e_
+        if entry.get("near"):
+            hint.near = str(entry["near"])
+        side = str(entry.get("side", "top")).lower()
+        if side not in ("top", "front"):
+            errors.append(f"parts.{ref}.side: only top-side placement is supported in this version")
+        try:
+            fp = kicad.footprint(rp.footprint_id)
+        except Exception as e:  # already reported by resolve normally
+            errors.append(f"parts.{ref}: {e}")
+            continue
+        components[ref] = Component(ref=ref, part=rp, footprint=fp, hint=hint)
+
+    # near targets must exist
+    for c in components.values():
+        if c.hint.near:
+            tgt = c.hint.near.split(".", 1)[0]
+            if tgt not in components and tgt in raw_parts:
+                continue
+            if tgt not in components:
+                errors.append(f"parts.{c.ref}.near: unknown reference {tgt!r}")
+            elif tgt == c.ref:
+                errors.append(f"parts.{c.ref}.near: a part cannot be near itself")
+
+    # ---------------------------------------------------------------- nets
+    raw_nets = data.get("nets") or {}
+    if not isinstance(raw_nets, dict):
+        errors.append("nets: must be a mapping of net name -> list of pins, e.g. GND: [U1.GND, C1.2]")
+        raw_nets = {}
+    power_names = {str(n) for n in (data.get("power_nets") or [])}
+    nets: dict[str, Net] = {}
+    pad_owner: dict[tuple[str, str], str] = {}
+    for net_name, members in raw_nets.items():
+        net_name = str(net_name)
+        if not re.fullmatch(r"[^\s()\"']+", net_name):
+            errors.append(f"nets.{net_name!r}: net names cannot contain spaces, quotes or parentheses")
+            continue
+        if isinstance(members, str):
+            members = [m for m in re.split(r"[\s,]+", members) if m]
+        if not isinstance(members, (list, tuple)):
+            errors.append(f"nets.{net_name}: expected a list like [U1.VCC, C1.1]")
+            continue
+        pins: list[tuple[str, str]] = []
+        for i, tok in enumerate(members):
+            pr = _parse_pin_ref(tok)
+            if pr is None:
+                errors.append(f"nets.{net_name}[{i}]: {tok!r} is not REF.PIN (e.g. U1.VCC or R3.2)")
+                continue
+            ref, pin = pr
+            comp = components.get(ref)
+            if comp is None:
+                if ref not in raw_parts:
+                    hint = [k for k in components if k.upper() == ref.upper()]
+                    errors.append(f"nets.{net_name}[{i}]: unknown part {ref!r}" + (f" (did you mean {hint[0]}?)" if hint else ""))
+                continue
+            pads = _lookup_pin(comp.part, pin)
+            if pads is None:
+                amb = comp.part.ambiguous.get(pin)
+                if amb:
+                    errors.append(f"nets.{net_name}[{i}]: {ref}.{pin} is ambiguous on {comp.part.value} "
+                                  f"(several units share it); use one of: {', '.join(ref + '.' + a for a in amb)}")
+                else:
+                    names = [k for k in comp.part.pins if not k.isdigit()]
+                    nums = [k for k in comp.part.pins if k.isdigit()]
+                    shown = ", ".join(sorted(names)[:40]) or "(only pad numbers)"
+                    errors.append(f"nets.{net_name}[{i}]: {ref} ({comp.part.value}, {comp.part.footprint_id}) has no "
+                                  f"pin {pin!r}. Pin names: {shown}; pad numbers: {', '.join(sorted(nums, key=int)[:20])}"
+                                  + (" ..." if len(nums) > 20 else ""))
+                continue
+            if pin.upper() == "NC" or pin.upper().startswith("NC") and pin.upper()[2:].isdigit():
+                warnings.append(f"nets.{net_name}: {ref}.{pin} is a no-connect pin")
+            for pad in pads:
+                key = (ref, pad)
+                if key in pad_owner and pad_owner[key] != net_name:
+                    errors.append(f"{ref} pad {pad} ({ref}.{pin}) is in two nets: {pad_owner[key]!r} and {net_name!r} "
+                                  f"-- merge them into one net if they really are the same signal")
+                    continue
+                if key not in pad_owner:
+                    pad_owner[key] = net_name
+                    pins.append(key)
+        if len({r for r, _ in pins}) < 2 and pins:
+            warnings.append(f"nets.{net_name}: connects only one part ({pins[0][0]}); is a pin missing?")
+        klass = "Power" if (net_name in power_names or POWER_NET_RE.match(net_name)) else "Default"
+        nets[net_name] = Net(name=net_name, pins=pins, klass=klass)
+
+    # fine-pitch pads: a net whose pads cannot take its class width (track would violate clearance to the
+    # neighbouring pad) is demoted -- Power -> Default width, or to the thin "Fine" class (QFN/TSSOP pins)
+    limits = _pad_track_limits(components, pad_owner, rules.clearance)
+    demoted = []
+    for net in nets.values():
+        if net.is_ground:
+            continue
+        lim = min((limits.get(k, 99.0) for k in net.pins), default=99.0)
+        width = rules.power_track if net.klass == "Power" else rules.track
+        if lim + 1e-9 >= width:
+            continue
+        if net.klass == "Power" and lim + 1e-9 >= rules.track:
+            net.klass = "Default"
+        else:
+            net.klass = "Fine"
+        demoted.append(f"{net.name}->{net.klass}")
+    if any(d.endswith("Fine") for d in demoted):
+        rules.fine_track = max(0.127, min(rules.fine_track, rules.track))
+    if demoted:
+        warnings.append(f"fine-pitch pads: narrower tracks for {', '.join(demoted)} "
+                        f"(Fine = {rules.fine_track:g} mm track / {rules.fine_clearance:g} mm clearance)")
+
+    # required pins
+    for c in components.values():
+        for req in c.part.required:
+            pads = _lookup_pin(c.part, req)
+            if not pads:
+                continue
+            if not any((c.ref, p) in pad_owner for p in pads):
+                warnings.append(f"{c.ref} ({c.part.value}): pin {req} is not connected to anything")
+
+    if errors:
+        raise DesignError(errors, warnings)
+    return Design(name=name, board=board, rules=rules, components=components, nets=nets, warnings=warnings,
+                  description=str(data.get("description", "") or ""), source=path)

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: pytest -q tests/test_core.py
+
+  integration:
+    # full pipeline: KiCad libraries + kicad-cli come from the official Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pcbsmith setup
+      - run: pcbsmith doctor
+      - run: pytest -q
+      - name: Build the examples
+        run: |
+          for f in examples/*.yaml; do pcbsmith build "$f" --quality basic --json > "/tmp/$(basename "$f" .yaml).json" || true; done
+          python - <<'PY'
+          import json, glob, sys
+          bad = []
+          for f in glob.glob("/tmp/*.json"):
+              r = json.load(open(f))
+              print(f, r.get("ok"), r.get("drc", {}).get("errors"), r.get("routing", {}).get("unrouted"))
+              if not r.get("ok"):
+                  bad.append(f)
+          sys.exit(1 if bad else 0)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: example-boards
+          path: build/

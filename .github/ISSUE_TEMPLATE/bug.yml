@@ -1,0 +1,23 @@
+name: Bug report
+description: A spec that fails to build, a wrong part, or a bad board
+labels: [bug]
+body:
+  - type: textarea
+    id: spec
+    attributes:
+      label: Spec (YAML)
+      description: The smallest spec that shows the problem.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `pcbsmith doctor`
+      render: text

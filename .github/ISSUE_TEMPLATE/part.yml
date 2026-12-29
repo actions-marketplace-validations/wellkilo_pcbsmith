@@ -1,0 +1,19 @@
+name: Curated part request
+description: Ask for (or contribute) a part with a verified LCSC number
+labels: [parts]
+body:
+  - type: input
+    id: lcsc
+    attributes:
+      label: LCSC number
+      placeholder: C2040
+    validations:
+      required: true
+  - type: input
+    id: kicad
+    attributes:
+      label: KiCad symbol / footprint (if you know them)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Typical support circuit (decoupling, pull-ups, ...)

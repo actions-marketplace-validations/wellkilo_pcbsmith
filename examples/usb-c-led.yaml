@@ -1,0 +1,26 @@
+# USB-C powered 3.3 V supply with a power LED and a 3-pin breakout header.
+name: usb-c-led
+description: USB-C 5 V in -> AMS1117 3.3 V LDO -> power LED, with a 3V3/GND/VBUS header.
+
+board:
+  size: [40, 26]          # mm; leave out to let pcbsmith pick a size
+  mounting_holes: m3
+
+parts:
+  J1: {part: usb-c-16p, edge: left}
+  R1: {part: resistor, value: 5.1k, near: J1}    # CC1 pull-down (USB-C sink)
+  R2: {part: resistor, value: 5.1k, near: J1}    # CC2 pull-down
+  U1: {part: ams1117-3.3}
+  C1: {part: capacitor, value: 10uF, near: U1.VIN}
+  C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+  R3: {part: resistor, value: 1k}
+  D1: {part: led, color: red}
+  J2: {part: header, count: 3, edge: right}
+
+nets:
+  VBUS: [J1.VBUS, U1.VIN, C1.1, J2.3]
+  GND:  [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, D1.K, J2.2]
+  CC1:  [J1.CC1, R1.1]
+  CC2:  [J1.CC2, R2.1]
+  3V3:  [U1.VOUT, C2.1, R3.1, J2.1]
+  LED:  [R3.2, D1.A]

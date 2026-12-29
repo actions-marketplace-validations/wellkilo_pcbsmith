@@ -1,0 +1,259 @@
+"""A dependency-free MCP server (JSON-RPC 2.0 over stdio).
+
+Register with Claude Code:  claude mcp add pcbsmith -- pcbsmith mcp
+Tools: spec reference, part search/info, LCSC lookup, check, build (returns the
+report and, optionally, the rendered board as an image the model can look at).
+"""
+
+from __future__ import annotations
+
+import base64
+import contextlib
+import io
+import json
+import sys
+import traceback
+from dataclasses import asdict
+from pathlib import Path
+
+from .version import __version__
+
+PROTOCOL_VERSION = "2025-06-18"
+
+TOOLS = [
+    {
+        "name": "pcbsmith_spec_reference",
+        "description": "Return the pcbsmith design-spec format reference. Read this before writing a spec.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "pcbsmith_search_parts",
+        "description": "Search the curated part library (with JLCPCB numbers) and all KiCad symbols.",
+        "inputSchema": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "e.g. 'BME280', 'LDO 3.3', 'USB-C'"},
+            "limit": {"type": "integer", "default": 10}}, "required": ["query"]},
+    },
+    {
+        "name": "pcbsmith_part_info",
+        "description": "Pins, pads, footprint, LCSC number and design notes of a curated part, or pins of a "
+                       "KiCad symbol (pass 'Lib:Name').",
+        "inputSchema": {"type": "object", "properties": {"part": {"type": "string"}}, "required": ["part"]},
+    },
+    {
+        "name": "pcbsmith_lcsc_lookup",
+        "description": "Live lookup of an LCSC/JLCPCB part number: model, package, basic/extended, stock.",
+        "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},
+    },
+    {
+        "name": "pcbsmith_check",
+        "description": "Validate a spec (YAML text or a path) and try placement. Fast, no KiCad needed. "
+                       "Returns every error with the fix spelled out.",
+        "inputSchema": {"type": "object", "properties": {
+            "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"}},
+            "required": ["spec"]},
+    },
+    {
+        "name": "pcbsmith_build",
+        "description": "Place, autoroute, DRC-check and export a board (KiCad schematic + PCB, Gerbers, JLCPCB "
+                       "BOM/CPL, 3D renders). Takes 15-60 s for simple boards, minutes for dense QFN boards. "
+                       "Returns the build report; set include_image to see the rendered board.",
+        "inputSchema": {"type": "object", "properties": {
+            "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"},
+            "out_dir": {"type": "string", "description": "output directory (default: build/<name>)"},
+            "include_image": {"type": "boolean", "default": True},
+            "effort": {"type": "string", "enum": ["fast", "normal"], "default": "fast",
+                       "description": "fast skips the route optimizer (quicker, a few more vias)"},
+            "render_quality": {"type": "string", "enum": ["basic", "high"], "default": "basic"}},
+            "required": ["spec"]},
+    },
+    {
+        "name": "pcbsmith_stock",
+        "description": "Live JLCPCB stock and basic/extended status for every part of a spec, plus the "
+                       "extended-part loading fee estimate. Run before telling the user the board is orderable.",
+        "inputSchema": {"type": "object", "properties": {
+            "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"},
+            "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},
+            "required": ["spec"]},
+    },
+]
+
+
+def _spec_source(spec: str):
+    s = spec.strip()
+    if "\n" not in s and (s.endswith((".yaml", ".yml", ".json"))) and Path(s).is_file():
+        return Path(s)
+    import yaml
+    data = yaml.safe_load(s)
+    if not isinstance(data, dict):
+        raise ValueError("spec must be YAML text with parts/nets or a path to a spec file")
+    return data
+
+
+def _text(obj) -> dict:
+    return {"type": "text", "text": obj if isinstance(obj, str) else json.dumps(obj, indent=2, ensure_ascii=False,
+                                                                               default=str)}
+
+
+def call_tool(name: str, args: dict) -> list[dict]:
+    if name == "pcbsmith_spec_reference":
+        from .schema import SPEC_REFERENCE
+        return [_text(SPEC_REFERENCE)]
+    if name == "pcbsmith_search_parts":
+        from .kicadlib import KiCadLibrary
+        from .parts import PartLibrary
+        q = str(args["query"])
+        lim = int(args.get("limit", 10))
+        lib = PartLibrary()
+        res = [{"source": "curated", "part": k, "description": e.get("description", ""), "lcsc": e.get("lcsc")}
+               for k, e in lib.search(q)]
+        for row in KiCadLibrary().search_symbols(q, limit=lim):
+            res.append({"source": "kicad", "symbol": row["id"], "footprint": row["footprint"],
+                        "description": row["description"]})
+        return [_text(res[: lim + 10])]
+    if name == "pcbsmith_part_info":
+        from .kicadlib import KiCadLibrary
+        from .parts import PartLibrary
+        key = str(args["part"])
+        kl = KiCadLibrary()
+        if ":" in key:
+            sym = kl.symbol(key)
+            return [_text({"symbol": key, "footprint": sym.properties.get("Footprint"),
+                           "description": sym.properties.get("Description"), "pins": sym.pin_map(),
+                           "ambiguous_pins": sym.ambiguous_names()})]
+        lib = PartLibrary()
+        e = lib.get(key)
+        entry = {"part": key}
+        if e.get("kind") == "resistor":
+            entry["value"] = "10k"
+        if e.get("kind") == "capacitor":
+            entry["value"] = "100nF"
+        if e.get("footprint_pattern"):
+            entry["count"] = 4
+        rp = lib.resolve("X1", entry, kl)
+        info = {"part": key, "kind": rp.kind, "description": rp.description, "footprint": rp.footprint_id,
+                "lcsc": rp.lcsc, "jlc": rp.jlc, "notes": rp.notes,
+                "pins": {k: v for k, v in rp.pins.items() if [k] != v},
+                "ambiguous_pins": rp.ambiguous}
+        if "packages" in e:
+            info["values"] = {p: sorted(d.get("values", {})) for p, d in e["packages"].items()}
+        if "colors" in e:
+            info["colors"] = sorted(e["colors"])
+        return [_text(info)]
+    if name == "pcbsmith_lcsc_lookup":
+        from .lcsc import lookup
+        return [_text(lookup(str(args["code"])))]
+    if name == "pcbsmith_check":
+        from .kicadlib import KiCadLibrary
+        from .placement import PlacementError, add_mounting_holes, place
+        from .spec import DesignError, load_design
+        lib = KiCadLibrary()
+        try:
+            d = load_design(_spec_source(str(args["spec"])), kicad=lib)
+        except DesignError as e:
+            return [_text({"ok": False, "errors": e.errors, "warnings": e.warnings})]
+        out = {"ok": True, "name": d.name, "parts": len(d.components), "nets": len(d.nets), "warnings": d.warnings}
+        try:
+            add_mounting_holes(d, lib)
+            res = place(d)
+            out["board_mm"] = [d.board.width, d.board.height]
+            out["placement_hpwl_mm"] = res.hpwl
+        except PlacementError as e:
+            out.update({"ok": False, "errors": [str(e)]})
+        return [_text(out)]
+    if name == "pcbsmith_build":
+        from .pipeline import BuildOptions, build
+        from .spec import DesignError
+        src = _spec_source(str(args["spec"]))
+        opts = BuildOptions(out_dir=Path(args["out_dir"]) if args.get("out_dir") else None,
+                            render_quality=str(args.get("render_quality", "basic")),
+                            optimize_routes=str(args.get("effort", "fast")) != "fast")
+        try:
+            rep = build(src, opts)
+        except DesignError as e:
+            return [_text({"ok": False, "stage": "spec", "errors": e.errors, "warnings": e.warnings})]
+        d = asdict(rep)
+        d["parts"].pop("placement", None)
+        content = [_text(d)]
+        if args.get("include_image", True):
+            img = rep.outputs.get("render_top")
+            if img:
+                p = Path(rep.out_dir) / img
+                if p.is_file():
+                    content.append({"type": "image", "data": base64.b64encode(p.read_bytes()).decode(),
+                                    "mimeType": "image/png"})
+        return content
+    if name == "pcbsmith_stock":
+        from .fab import assembly_lines
+        from .kicadlib import KiCadLibrary
+        from .lcsc import check_stock
+        from .spec import DesignError, load_design
+        try:
+            d = load_design(_spec_source(str(args["spec"])), kicad=KiCadLibrary())
+        except DesignError as e:
+            return [_text({"ok": False, "errors": e.errors})]
+        lines = [(ln.lcsc, ln.refs, ln.value) for ln in assembly_lines(d)[0]]
+        return [_text(check_stock(lines, quantity=int(args.get("quantity", 5))))]
+    raise KeyError(f"unknown tool {name}")
+
+
+def _handle(msg: dict) -> dict | None:
+    mid = msg.get("id")
+    method = msg.get("method", "")
+    params = msg.get("params") or {}
+    if method == "initialize":
+        result = {"protocolVersion": params.get("protocolVersion", PROTOCOL_VERSION),
+                  "capabilities": {"tools": {"listChanged": False}},
+                  "serverInfo": {"name": "pcbsmith", "version": __version__},
+                  "instructions": "Design PCBs from a YAML spec. Call pcbsmith_spec_reference first, "
+                                  "pcbsmith_check while editing, pcbsmith_build to produce the board."}
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "tools/call":
+        name = params.get("name", "")
+        try:
+            # tools must never write to stdout (it carries the protocol)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                content = call_tool(name, params.get("arguments") or {})
+            result = {"content": content, "isError": False}
+        except Exception as e:
+            result = {"content": [_text(f"{type(e).__name__}: {e}")], "isError": True}
+            traceback.print_exc(file=sys.stderr)
+    elif method == "ping":
+        result = {}
+    elif method.startswith("notifications/"):
+        return None
+    else:
+        if mid is None:
+            return None
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
+    if mid is None:
+        return None
+    return {"jsonrpc": "2.0", "id": mid, "result": result}
+
+
+def serve(stdin=None, stdout=None) -> int:
+    stdin = stdin or sys.stdin
+    stdout = stdout or sys.stdout
+    for line in stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            stdout.write(json.dumps({"jsonrpc": "2.0", "id": None,
+                                     "error": {"code": -32700, "message": "parse error"}}) + "\n")
+            stdout.flush()
+            continue
+        msgs = msg if isinstance(msg, list) else [msg]
+        replies = [r for r in (_handle(m) for m in msgs) if r is not None]
+        if replies:
+            out = replies if isinstance(msg, list) else replies[0]
+            stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+            stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(serve())

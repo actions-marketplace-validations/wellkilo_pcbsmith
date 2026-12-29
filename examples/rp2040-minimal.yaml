@@ -1,0 +1,79 @@
+# RP2040 minimal board, following Raspberry Pi's "Hardware design with RP2040" minimal design:
+# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,
+# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).
+name: rp2040-minimal
+description: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.
+
+board:
+  corner_radius: 1
+
+parts:
+  U1: {part: rp2040}
+  U2: {part: w25q128, near: U1.QSPI_SCLK}
+  Y1: {part: crystal-12mhz, near: U1.XIN}
+  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps
+  C14: {part: capacitor, value: 22pF, near: Y1.X2}
+  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor
+  J1: {part: usb-c-16p, edge: bottom}
+  R1: {part: resistor, value: 5.1k, near: J1}
+  R2: {part: resistor, value: 5.1k, near: J1}
+  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors
+  R4: {part: resistor, value: 27, near: U1.USB_DM}
+  U3: {part: ams1117-3.3}
+  C1: {part: capacitor, value: 10uF, near: U3.VIN}
+  C2: {part: capacitor, value: 22uF, near: U3.VOUT}
+  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin
+  C4: {part: capacitor, value: 100nF, near: U1.10}
+  C5: {part: capacitor, value: 100nF, near: U1.22}
+  C6: {part: capacitor, value: 100nF, near: U1.33}
+  C7: {part: capacitor, value: 100nF, near: U1.42}
+  C8: {part: capacitor, value: 100nF, near: U1.49}
+  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}
+  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}
+  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}
+  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD
+  C15: {part: capacitor, value: 100nF, near: U2}
+  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up
+  SW1: {part: button-ts1187a}                        # RESET
+  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor
+  SW2: {part: button-ts1187a}                        # BOOTSEL
+  R8: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                      # GPIO25 LED
+  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO
+  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5
+
+nets:
+  VBUS:   [J1.VBUS, U3.VIN, C1.1]
+  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,
+           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,
+           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]
+  CC1:    [J1.CC1, R1.1]
+  CC2:    [J1.CC2, R2.1]
+  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,
+           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]
+  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]
+  XIN:    [U1.XIN, Y1.X1, C13.1]
+  XOUT:   [U1.XOUT, R6.1]
+  XO:     [R6.2, Y1.X2, C14.1]
+  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]
+  BOOTSEL:   [R7.2, SW2.1]
+  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]
+  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]
+  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]
+  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]
+  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]
+  USB_DP_C:  [J1.DP, R3.1]
+  USB_DN_C:  [J1.DN, R4.1]
+  USB_DP:    [R3.2, U1.USB_DP]
+  USB_DM:    [R4.2, U1.USB_DM]
+  RUN:    [U1.RUN, R5.2, SW1.1]
+  SWCLK:  [U1.SWCLK, J2.1]
+  SWDIO:  [U1.SWDIO, J2.3]
+  LED:    [U1.GPIO25, R8.1]
+  LED_A:  [R8.2, D1.A]
+  GPIO0:  [U1.GPIO0, J3.3]
+  GPIO1:  [U1.GPIO1, J3.4]
+  GPIO2:  [U1.GPIO2, J3.5]
+  GPIO3:  [U1.GPIO3, J3.6]
+  GPIO4:  [U1.GPIO4, J3.7]
+  GPIO5:  [U1.GPIO5, J3.8]

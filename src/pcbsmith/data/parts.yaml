@@ -1,0 +1,384 @@
+# pcbsmith curated part library
+#
+# Every LCSC number below was checked against lcsc.com and the JLCPCB parts API
+# on 2026-12-28 (model, package, and JLCPCB "base"/"expand" library type).
+#   jlc: basic     -> JLCPCB Basic part, no extended-part setup fee
+#   jlc: extended  -> JLCPCB Extended part, small one-time loading fee per part
+#
+# Entry kinds
+#   * generic passives (resistor/capacitor/led): pick the LCSC part from a value table
+#   * fixed parts: one footprint + one LCSC number
+#   * parametric (header): footprint chosen from a pattern
+#
+# Pins: name -> pad number(s). When "symbol" is given, every pin name from the
+# KiCad symbol is available too (explicit "pins" win on conflicts).
+# "facing" is the direction (in footprint coordinates, KiCad axes: +y is down)
+# that a connector's mating side points to; used by `edge:` placement.
+
+resistor:
+  kind: resistor
+  prefix: R
+  description: Thick-film chip resistor, ±1%, 100 mW
+  pins: {"1": "1", "2": "2"}
+  default_package: "0603"
+  packages:
+    "0603":
+      footprint: Resistor_SMD:R_0603_1608Metric
+      jlc: basic
+      values:
+        "0": C21189
+        "10": C22859
+        "22": C23345
+        "27": {lcsc: C25190, jlc: extended}   # USB series resistor (RP2040 reference design)
+        "33": C23140
+        "47": C23182
+        "100": C22775
+        "220": C22962
+        "330": C23138
+        "470": C23179
+        "1k": C21190
+        "2k": C22975
+        "2.2k": C4190
+        "3.3k": C22978
+        "4.7k": C23162
+        "5.1k": C23186
+        "10k": C25804
+        "20k": C4184
+        "22k": C31850
+        "47k": C25819
+        "100k": C25803
+        "1M": C22935
+
+capacitor:
+  kind: capacitor
+  prefix: C
+  description: MLCC ceramic capacitor
+  pins: {"1": "1", "2": "2"}
+  default_package: "0603"
+  prefer_package: {"10uF": "0805", "22uF": "0805"}
+  packages:
+    "0603":
+      footprint: Capacitor_SMD:C_0603_1608Metric
+      jlc: basic
+      values:
+        "15pF": C1644     # C0G 50V
+        "18pF": C1647     # C0G 50V
+        "22pF": C1653     # C0G 50V
+        "1nF": C1588      # X7R 50V
+        "10nF": C57112    # X7R 50V
+        "100nF": C14663   # X7R 50V
+        "1uF": C15849     # X5R 50V
+        "2.2uF": C23630   # X5R 16V
+        "4.7uF": C19666   # X5R 16V
+        "10uF": C19702    # X5R 10V
+    "0805":
+      footprint: Capacitor_SMD:C_0805_2012Metric
+      jlc: basic
+      values:
+        "10uF": C15850    # X5R 25V
+        "22uF": C45783    # X5R 25V
+
+led:
+  kind: led
+  prefix: D
+  description: Indicator LED
+  pins: {A: "2", K: "1"}
+  default_color: red
+  colors:
+    red:    {package: "0603", footprint: LED_SMD:LED_0603_1608Metric, lcsc: C2286, jlc: basic, value: KT-0603R}
+    white:  {package: "0603", footprint: LED_SMD:LED_0603_1608Metric, lcsc: C2290, jlc: basic, value: KT-0603W}
+    green:  {package: "0805", footprint: LED_SMD:LED_0805_2012Metric, lcsc: C2297, jlc: basic, value: KT-0805G}
+    yellow: {package: "0805", footprint: LED_SMD:LED_0805_2012Metric, lcsc: C2296, jlc: basic, value: KT-0805Y}
+  notes: Pad 1 is the cathode (K). Use a series resistor (1k from 3.3 V gives ~1-2 mA).
+
+diode-1n4148w:
+  kind: diode
+  prefix: D
+  description: Small-signal switching diode, 75 V 150 mA
+  footprint: Diode_SMD:D_SOD-123
+  lcsc: C81598
+  jlc: basic
+  value: 1N4148W
+  pins: {A: "2", K: "1"}
+
+diode-b5819w:
+  kind: diode
+  prefix: D
+  description: Schottky diode, 40 V 1 A
+  footprint: Diode_SMD:D_SOD-123
+  lcsc: C8598
+  jlc: basic
+  value: B5819W
+  pins: {A: "2", K: "1"}
+
+diode-ss34:
+  kind: diode
+  prefix: D
+  description: Schottky diode, 40 V 3 A
+  footprint: Diode_SMD:D_SMA
+  lcsc: C8678
+  jlc: basic
+  value: SS34
+  pins: {A: "2", K: "1"}
+
+mosfet-ao3400a:
+  kind: transistor
+  prefix: Q
+  description: N-channel MOSFET, 30 V 5.7 A, logic level
+  footprint: Package_TO_SOT_SMD:SOT-23
+  lcsc: C20917
+  jlc: basic
+  value: AO3400A
+  pins: {G: "1", S: "2", D: "3"}
+
+mosfet-ao3401a:
+  kind: transistor
+  prefix: Q
+  description: P-channel MOSFET, -30 V -4 A
+  footprint: Package_TO_SOT_SMD:SOT-23
+  lcsc: C15127
+  jlc: basic
+  value: AO3401A
+  pins: {G: "1", S: "2", D: "3"}
+
+mosfet-si2301:
+  kind: transistor
+  prefix: Q
+  description: P-channel MOSFET, -20 V -3.1 A
+  footprint: Package_TO_SOT_SMD:SOT-23
+  lcsc: C10487
+  jlc: basic
+  value: SI2301CDS
+  pins: {G: "1", S: "2", D: "3"}
+
+bjt-mmbt3904:
+  kind: transistor
+  prefix: Q
+  description: NPN transistor, 40 V 200 mA
+  footprint: Package_TO_SOT_SMD:SOT-23
+  lcsc: C20526
+  jlc: basic
+  value: MMBT3904
+  pins: {B: "1", E: "2", C: "3"}
+
+ams1117-3.3:
+  kind: regulator
+  prefix: U
+  description: 3.3 V 1 A LDO regulator (input up to 15 V)
+  footprint: Package_TO_SOT_SMD:SOT-223-3_TabPin2
+  symbol: Regulator_Linear:AMS1117-3.3
+  lcsc: C6186
+  jlc: basic
+  value: AMS1117-3.3
+  pins: {GND: "1", VOUT: "2", VIN: "3"}
+  required: [GND, VIN, VOUT]
+  notes: Put a 10 uF capacitor on VIN and a 22 uF capacitor on VOUT, close to the pins.
+
+ams1117-5.0:
+  kind: regulator
+  prefix: U
+  description: 5 V 1 A LDO regulator
+  footprint: Package_TO_SOT_SMD:SOT-223-3_TabPin2
+  symbol: Regulator_Linear:AMS1117-5.0
+  lcsc: C6187
+  jlc: basic
+  value: AMS1117-5.0
+  pins: {GND: "1", VOUT: "2", VIN: "3"}
+  required: [GND, VIN, VOUT]
+  notes: Put a 10 uF capacitor on VIN and a 22 uF capacitor on VOUT, close to the pins.
+
+xc6206-3.3:
+  kind: regulator
+  prefix: U
+  description: 3.3 V 200 mA LDO regulator, SOT-23 (input up to 6 V)
+  footprint: Package_TO_SOT_SMD:SOT-23-3
+  symbol: Regulator_Linear:XC6206PxxxMR
+  lcsc: C5446
+  jlc: basic
+  value: XC6206P332MR
+  pins: {GND: "1", VOUT: "2", VIN: "3"}
+  required: [GND, VIN, VOUT]
+  notes: 1 uF ceramic capacitors on VIN and VOUT are enough.
+
+me6211-3.3:
+  kind: regulator
+  prefix: U
+  description: 3.3 V 500 mA LDO regulator with enable, SOT-23-5
+  footprint: Package_TO_SOT_SMD:SOT-23-5
+  symbol: Regulator_Linear:ME6211C33M5
+  lcsc: C82942
+  jlc: extended
+  value: ME6211C33M5G
+  pins: {VIN: "1", GND: "2", EN: "3", VOUT: "5"}
+  required: [GND, VIN, VOUT, EN]
+  notes: Tie EN to VIN to keep it always on. 1 uF capacitors on VIN and VOUT.
+
+usb-c-16p:
+  kind: connector
+  prefix: J
+  description: USB-C receptacle, 16 pins (USB 2.0), HRO TYPE-C-31-M-12
+  footprint: Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+  lcsc: C165948
+  jlc: extended
+  value: TYPE-C-31-M-12
+  facing: +y
+  pins:
+    GND: [A1, A12, B1, B12]
+    VBUS: [A4, A9, B4, B9]
+    CC1: A5
+    CC2: B5
+    DP: [A6, B6]
+    DN: [A7, B7]
+    D+: [A6, B6]
+    D-: [A7, B7]
+    SBU1: A8
+    SBU2: B8
+    SHIELD: SH
+  required: [GND, VBUS]
+  notes: >-
+    For a USB 2.0 device / power sink, pull CC1 and CC2 to GND with separate 5.1k
+    resistors, otherwise USB-C chargers will not supply 5 V.
+
+button-ts1187a:
+  kind: switch
+  prefix: SW
+  description: Tactile push button, SMD 5.1x5.1 mm
+  footprint: Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A
+  lcsc: C318884
+  jlc: basic
+  value: TS-1187A-B-A-B
+  pins: {"1": "1", "2": "2", A: "1", B: "2"}
+
+crystal-12mhz:
+  kind: crystal
+  prefix: Y
+  description: 12 MHz crystal, 3225, 20 pF load
+  footprint: Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
+  lcsc: C9002
+  jlc: basic
+  value: 12MHz
+  pins: {X1: "1", X2: "3", GND: ["2", "4"]}
+  notes: Needs two load capacitors to GND (typically 15-22 pF).
+
+ch340c:
+  kind: ic
+  prefix: U
+  description: USB to UART bridge, internal oscillator
+  symbol: Interface_USB:CH340C
+  footprint: Package_SO:SOIC-16_3.9x9.9mm_P1.27mm
+  lcsc: C84681
+  jlc: extended
+  value: CH340C
+  required: [GND, VCC, V3, UD+, UD-]
+  notes: >-
+    At 5 V supply decouple V3 with 100 nF to GND; at 3.3 V tie V3 to VCC.
+    100 nF on VCC.
+
+lm358:
+  kind: ic
+  prefix: U
+  description: Dual operational amplifier
+  symbol: Amplifier_Operational:LM358
+  footprint: Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+  lcsc: C7950
+  jlc: basic
+  value: LM358
+  pins: {OUTA: "1", OUTB: "7"}
+  required: [V+, V-]
+  notes: Inputs are +A/-A/+B/-B, outputs OUTA/OUTB.
+
+rp2040:
+  kind: ic
+  prefix: U
+  description: Raspberry Pi RP2040 microcontroller (dual Cortex-M0+)
+  symbol: MCU_RaspberryPi:RP2040
+  footprint: Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm
+  lcsc: C2040
+  jlc: extended
+  value: RP2040
+  required: [IOVDD, DVDD, GND]
+  notes: >-
+    Needs external QSPI flash, a 12 MHz crystal, 1.1 V core supply (VREG_VOUT to DVDD)
+    and 100 nF decoupling on every IOVDD pin.
+
+esp32-c3-wroom-02:
+  kind: module
+  prefix: U
+  description: ESP32-C3 Wi-Fi/BLE module, 4 MB flash, PCB antenna
+  symbol: RF_Module:ESP32-C3-WROOM-02
+  footprint: RF_Module:ESP32-C3-WROOM-02
+  lcsc: C2934560
+  jlc: extended
+  value: ESP32-C3-WROOM-02-N4
+  facing: -y          # antenna end; use `edge: top` (or any edge) to put the antenna at the board edge
+  pins: {USB_DN: "13", USB_DP: "14", "D-": "13", "D+": "14"}
+  required: [3V3, GND, EN]
+  notes: >-
+    EN needs a 10k pull-up to 3V3 and 1 uF to GND. Keep copper away from the antenna
+    end and place the module on a board edge.
+
+bme280:
+  kind: sensor
+  prefix: U
+  description: Bosch BME280 temperature / humidity / pressure sensor (I2C/SPI)
+  symbol: Sensor:BME280
+  footprint: Package_LGA:Bosch_LGA-8_2.5x2.5mm_P0.65mm_ClockwisePinNumbering
+  lcsc: C92489
+  jlc: extended
+  value: BME280
+  pins: {SDA: "3", SCL: "4"}
+  required: [VDD, VDDIO, GND]
+  notes: For I2C tie CSB to VDDIO; SDO selects the address (GND = 0x76, VDDIO = 0x77).
+
+tp4056:
+  kind: ic
+  prefix: U
+  description: 1 A single-cell Li-ion charger, ESOP-8
+  symbol: Battery_Management:TP4056-42-ESOP8
+  footprint: Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias
+  lcsc: C16581
+  jlc: extended
+  value: TP4056
+  required: [VCC, GND, BAT, PROG]
+  notes: PROG resistor sets the charge current (1.2k = 1 A, 2k = 580 mA, 10k = 130 mA).
+
+header:
+  kind: connector
+  prefix: J
+  description: 2.54 mm pin header (through-hole, hand-soldered; excluded from assembly)
+  footprint_pattern: "Connector_PinHeader_2.54mm:PinHeader_{rows}x{count:02d}_P2.54mm_Vertical"
+  count_range: [1, 40]
+  dnp: true
+
+mounting-hole-m3:
+  kind: mechanical
+  prefix: H
+  description: M3 mounting hole (non-plated)
+  footprint: MountingHole:MountingHole_3.2mm_M3
+  dnp: true
+
+ne555:
+  kind: ic
+  prefix: U
+  description: NE555 timer, SOIC-8
+  symbol: Timer:NE555D
+  footprint: Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+  lcsc: C7593
+  jlc: extended
+  value: NE555DR
+  required: [VCC, GND]
+  notes: >-
+    Astable: f = 1.44 / ((R1 + 2*R2) * C). Tie RST to VCC, 10 nF from CONT to GND,
+    100 nF decoupling on VCC.
+
+w25q128:
+  kind: ic
+  prefix: U
+  description: 128 Mbit (16 MB) QSPI NOR flash, SOIC-8 208 mil
+  symbol: Memory_Flash:W25Q128JVS
+  footprint: Package_SO:SOIC-8_5.3x5.3mm_P1.27mm
+  lcsc: C97521
+  jlc: basic
+  value: W25Q128JVSIQ
+  required: [VCC, GND]
+  notes: 100 nF decoupling on VCC. Pull CS up with 10k.

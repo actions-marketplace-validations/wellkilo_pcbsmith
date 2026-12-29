@@ -1,0 +1,45 @@
+# ESP32-C3 Wi-Fi weather sensor: USB-C (native USB, no UART bridge), 3.3 V LDO,
+# BME280 temperature/humidity/pressure sensor on I2C, reset + boot buttons, status LED.
+name: esp32c3-weather
+description: ESP32-C3-WROOM-02 + BME280 Wi-Fi weather station, powered and programmed over USB-C.
+
+board:
+  mounting_holes: m3
+  corner_radius: 1.5
+
+parts:
+  U2: {part: esp32-c3-wroom-02, edge: top}       # antenna end on the board edge
+  J1: {part: usb-c-16p, edge: bottom}
+  R1: {part: resistor, value: 5.1k, near: J1}    # USB-C CC pull-downs (5 V sink)
+  R2: {part: resistor, value: 5.1k, near: J1}
+  U1: {part: ams1117-3.3}
+  C1: {part: capacitor, value: 10uF, near: U1.VIN}
+  C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+  C3: {part: capacitor, value: 100nF, near: U2.3V3}
+  C6: {part: capacitor, value: 10uF, near: U2.3V3}
+  R3: {part: resistor, value: 10k, near: U2.EN}  # EN pull-up + RC reset delay
+  C4: {part: capacitor, value: 1uF, near: U2.EN}
+  SW1: {part: button-ts1187a}                    # RESET
+  SW2: {part: button-ts1187a}                    # BOOT (IO9 low at reset = download mode)
+  U3: {part: bme280}
+  C5: {part: capacitor, value: 100nF, near: U3}
+  R4: {part: resistor, value: 4.7k}              # I2C pull-ups
+  R5: {part: resistor, value: 4.7k}
+  R6: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                  # status LED on IO8 (active low)
+
+nets:
+  VBUS:   [J1.VBUS, U1.VIN, C1.1]
+  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, C6.2, C4.2, C5.2,
+           U2.GND, U3.GND, U3.SDO, SW1.2, SW2.2]
+  CC1:    [J1.CC1, R1.1]
+  CC2:    [J1.CC2, R2.1]
+  3V3:    [U1.VOUT, C2.1, C3.1, C6.1, U2.3V3, R3.1, R4.1, R5.1, U3.VDD, U3.VDDIO, U3.CSB, C5.1, R6.1]
+  EN:     [U2.EN, R3.2, C4.1, SW1.1]
+  BOOT:   [U2.IO9, SW2.1]
+  USB_DP: [J1.DP, U2.USB_DP]
+  USB_DN: [J1.DN, U2.USB_DN]
+  SDA:    [U2.IO4, U3.SDA, R4.2]
+  SCL:    [U2.IO5, U3.SCL, R5.2]
+  LED_A:  [R6.2, D1.A]
+  LED_K:  [D1.K, U2.IO8]

@@ -1,0 +1,26 @@
+# The classic: an NE555 astable LED blinker (~1.4 Hz), powered from a 2-pin header (5-12 V).
+name: ne555-blinker
+description: NE555 astable multivibrator blinking an LED, 5-12 V input.
+
+board:
+  corner_radius: 1
+
+parts:
+  J1: {part: header, count: 2, edge: left}         # power in: 1 = VCC, 2 = GND
+  U1: {part: ne555}
+  R1: {part: resistor, value: 10k}                 # RA
+  R2: {part: resistor, value: 47k}                 # RB -> f = 1.44 / ((10k + 94k) * 10uF) ~ 1.4 Hz
+  C1: {part: capacitor, value: 10uF}               # timing capacitor
+  C2: {part: capacitor, value: 10nF, near: U1.CONT}
+  C3: {part: capacitor, value: 100nF, near: U1.VCC}
+  R3: {part: resistor, value: 1k}
+  D1: {part: led, color: red}
+
+nets:
+  VCC:  [J1.1, U1.VCC, U1.RST, R1.1, C3.1]
+  GND:  [J1.2, U1.GND, C1.2, C2.2, C3.2, D1.K]
+  DIS:  [U1.DISCH, R1.2, R2.1]
+  THR:  [U1.THRES, U1.TRIG, R2.2, C1.1]
+  CTL:  [U1.CONT, C2.1]
+  OUT:  [U1.OUT, R3.1]
+  LED:  [R3.2, D1.A]

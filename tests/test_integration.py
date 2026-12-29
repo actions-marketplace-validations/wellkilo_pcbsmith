@@ -1,0 +1,46 @@
+"""End-to-end build through kicad-cli and Freerouting (skipped when they are unavailable)."""
+
+import io
+import json
+import zipfile
+
+import pytest
+
+from pcbsmith.mcp_server import serve
+from pcbsmith.pipeline import BuildOptions, build
+
+from .conftest import tiny_spec
+
+
+@pytest.mark.kicad
+def test_build_tiny_board(kicad_lib, have_backend, tmp_out):
+    rep = build(tiny_spec(), BuildOptions(out_dir=tmp_out, render_quality="basic"))
+    assert rep.ok, rep.to_json()
+    assert rep.routing["unrouted"] == 0 and rep.drc["errors"] == 0 and rep.drc["unconnected"] == 0
+    names = zipfile.ZipFile(tmp_out / rep.outputs["gerbers_zip"]).namelist()
+    assert any(n.endswith(".gtl") for n in names) and any(n.endswith(".drl") for n in names)
+    bom = (tmp_out / rep.outputs["bom"]).read_text().splitlines()
+    assert bom[0] == "Comment,Designator,Footprint,LCSC Part #" and any("C21190" in ln for ln in bom)
+    assert (tmp_out / rep.outputs["render_top"]).stat().st_size > 10_000
+    assert json.loads((tmp_out / "report.json").read_text())["ok"] is True
+
+
+def test_mcp_protocol(kicad_lib):
+    reqs = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+         "params": {"name": "pcbsmith_check", "arguments": {"spec": "parts:\n  R1: {part: resistor, value: 1k}\n"
+                                                                    "  D1: {part: led}\nnets:\n  A: [R1.2, D1.A]\n"}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "nope"},
+    ]
+    out = io.StringIO()
+    serve(io.StringIO("\n".join(json.dumps(r) for r in reqs) + "\n"), out)
+    replies = [json.loads(x) for x in out.getvalue().splitlines()]
+    assert [r["id"] for r in replies] == [1, 2, 3, 4]
+    assert replies[0]["result"]["serverInfo"]["name"] == "pcbsmith"
+    assert {t["name"] for t in replies[1]["result"]["tools"]} >= {"pcbsmith_build", "pcbsmith_check"}
+    payload = json.loads(replies[2]["result"]["content"][0]["text"])
+    assert payload["ok"] is True and payload["parts"] == 2
+    assert replies[3]["error"]["code"] == -32601

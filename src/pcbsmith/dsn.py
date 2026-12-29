@@ -1,0 +1,244 @@
+"""Specctra DSN export and SES import for Freerouting.
+
+We generate the DSN straight from our own placement data (no KiCad scripting API
+needed): every component becomes its own image with the rotation already
+applied, so the router never has to interpret footprint orientation. Units are
+micrometres with a resolution of 0.1 um; the DSN y axis points up, so y is
+negated on the way out and back in.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from .board import Track, Via
+from .geometry import rotate
+from .kicadlib import Pad
+from .sexpr import QStr, dumps, find, find_all, parse
+from .spec import Design
+
+__all__ = ["write_dsn", "read_ses", "SesResult"]
+
+UM = 1000.0  # mm -> um
+MIN_TRACK = 0.127  # JLCPCB minimum track width (mm)
+
+
+def _um(v: float) -> float:
+    return round(v * UM, 1)
+
+
+def _name(s: str) -> str | QStr:
+    """Bare token unless it contains whitespace, quotes or parentheses (KiCad's exporter does the same)."""
+    return QStr(s) if (not s or re.search(r'[\s()"]', s)) else s
+
+
+def _pin_id(number: str, dup: int) -> str:
+    return number if dup == 0 else f"{number}@{dup}"
+
+
+def _padstack_shapes(p: Pad, rot_total: float, layers: list[str]) -> tuple[str, list]:
+    """Padstack name + shape nodes for a pad rotated by rot_total degrees (pad + footprint)."""
+    ang = rot_total % 360
+    w, h = p.w, p.h
+    quarter = abs(ang % 90) < 1e-6
+    if quarter and round(ang / 90) % 2 == 1:
+        w, h = h, w
+    shapes = []
+    kind = p.shape
+    if kind == "circle" or (kind == "oval" and abs(w - h) < 1e-6):
+        name = f"Round[{'A' if len(layers) > 1 else layers[0][0]}]Pad_{_um(w):g}_um"
+        for lay in layers:
+            shapes.append(["shape", ["circle", lay, _um(w)]])
+    elif kind == "oval" and quarter:
+        name = f"Oval[{'A' if len(layers) > 1 else layers[0][0]}]Pad_{_um(w):g}x{_um(h):g}_um"
+        if w >= h:
+            r = (w - h) / 2
+            seg = (-_um(r), 0.0, _um(r), 0.0)
+            width = _um(h)
+        else:
+            r = (h - w) / 2
+            seg = (0.0, -_um(r), 0.0, _um(r))
+            width = _um(w)
+        for lay in layers:
+            shapes.append(["shape", ["path", lay, width, *seg]])
+    elif quarter:
+        name = f"Rect[{'A' if len(layers) > 1 else layers[0][0]}]Pad_{_um(w):g}x{_um(h):g}_um"
+        for lay in layers:
+            shapes.append(["shape", ["rect", lay, -_um(w / 2), -_um(h / 2), _um(w / 2), _um(h / 2)]])
+    else:
+        # arbitrary angle: polygon of the rotated rectangle (y flipped for DSN)
+        pts = []
+        for (x, y) in [(-p.w / 2, -p.h / 2), (p.w / 2, -p.h / 2), (p.w / 2, p.h / 2), (-p.w / 2, p.h / 2)]:
+            rx, ry = rotate(x, y, ang)
+            pts += [_um(rx), -_um(ry)]
+        name = f"Poly[{'A' if len(layers) > 1 else layers[0][0]}]Pad_{_um(p.w):g}x{_um(p.h):g}_{ang:g}deg_um"
+        for lay in layers:
+            shapes.append(["shape", ["polygon", lay, 0, *pts]])
+    return name, shapes
+
+
+def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Path:
+    d = design
+    r = d.rules
+    clearance = _um(r.clearance) + 0.1  # tiny margin so DRC never sees an exact-clearance hit
+    W, H = d.board.width, d.board.height
+    inset = max(r.edge_clearance - r.clearance, 0.0) + 0.05
+    boundary = [(inset, inset), (W - inset, inset), (W - inset, H - inset), (inset, H - inset), (inset, inset)]
+
+    padstacks: dict[str, list] = {}
+    images: list = []
+    placement: list = []
+    net_pins: dict[str, list[str]] = {n: [] for n in d.nets}
+
+    for c in sorted(d.components.values(), key=lambda c: c.ref):
+        img_name = f"IMG_{c.ref}"
+        img: list = ["image", img_name]
+        seen: dict[str, int] = {}
+        for p in c.footprint.pads:
+            dx, dy = rotate(p.x, p.y, c.rot)
+            if p.kind != "np_thru_hole" and not p.copper_layers():
+                continue  # paste- or mask-only aperture: not copper, not an obstacle
+            if p.kind == "np_thru_hole":
+                # mechanical hole: router keep-out (drill + clearance)
+                dia = max(p.drill[0] if p.drill else max(p.w, p.h), max(p.w, p.h))
+                for lay in ("F.Cu", "B.Cu"):
+                    img.append(["keepout", QStr(""), ["circle", lay, _um(dia + 2 * r.clearance), _um(dx), -_um(dy)]])
+                continue
+            layers = p.copper_layers()
+            ps_name, shapes = _padstack_shapes(p, p.angle + c.rot, layers)
+            if ps_name not in padstacks:
+                padstacks[ps_name] = ["padstack", _name(ps_name)] + shapes + [["attach", "off"]]
+            dup = seen.get(p.number, 0)
+            seen[p.number] = dup + 1
+            pid = _pin_id(p.number or "~", dup)
+            img.append(["pin", _name(ps_name), _name(pid), _um(dx), -_um(dy)])
+            net = d.net_of(c.ref, p.number) if p.number else None
+            if net is not None:
+                net_pins[net].append(f"{c.ref}-{pid}")
+        for layers, poly in c.footprint.keepouts:
+            pts = []
+            for (kx, ky) in poly:
+                rx, ry = rotate(kx, ky, c.rot)
+                pts += [_um(rx), -_um(ry)]
+            cu = ["F.Cu", "B.Cu"] if any(l in ("*.Cu", "F&B.Cu") for l in layers) else \
+                [l for l in layers if l in ("F.Cu", "B.Cu")]
+            for lay in cu:
+                img.append(["keepout", QStr(""), ["polygon", lay, 0, *pts]])
+        images.append(img)
+        placement.append(["component", img_name, ["place", c.ref, _um(c.x), -_um(c.y), "front", 0]])
+
+    via_name = f"Via[0-1]_{_um(r.via_diameter):g}:{_um(r.via_drill):g}_um"
+    padstacks[via_name] = ["padstack", QStr(via_name),
+                           ["shape", ["circle", "F.Cu", _um(r.via_diameter)]],
+                           ["shape", ["circle", "B.Cu", _um(r.via_diameter)]], ["attach", "off"]]
+
+    networks: list = []
+    default_nets, power_nets, fine_nets = [], [], []
+    for name, net in sorted(d.nets.items()):
+        pins = net_pins.get(name, [])
+        if len(pins) < 2:
+            continue
+        if net.is_ground and not route_ground:
+            continue
+        networks.append(["net", _name(name), ["pins"] + [_name(p) for p in pins]])
+        {"Power": power_nets, "Fine": fine_nets}.get(net.klass, default_nets).append(_name(name))
+
+    def klass(cname, nets, width, clr=clearance):
+        return ["class", cname, *nets, ["circuit", ["use_via", QStr(via_name)]],
+                ["rule", ["width", _um(width)], ["clearance", clr]]]
+
+    classes = []
+    if default_nets:
+        classes.append(klass("kicad_default", default_nets, r.track))
+    if power_nets:
+        classes.append(klass("Power", power_nets, r.power_track))
+    if fine_nets:
+        classes.append(klass("Fine", fine_nets, r.fine_track, _um(r.fine_clearance) + 0.1))
+
+    pts = []
+    for (x, y) in boundary:
+        pts += [_um(x), -_um(y)]
+    tree = [
+        "pcb", QStr(str(Path(path).name)),
+        ["parser", ["string_quote", QStr('"')], ["space_in_quoted_tokens", "on"],
+         ["host_cad", QStr("pcbsmith")], ["host_version", QStr("0.1")]],
+        ["resolution", "um", 10],
+        ["unit", "um"],
+        ["structure",
+         ["layer", "F.Cu", ["type", "signal"], ["property", ["index", 0]]],
+         ["layer", "B.Cu", ["type", "signal"], ["property", ["index", 1]]],
+         ["boundary", ["path", "pcb", 0, *pts]],
+         ["via", QStr(via_name)],
+         ["rule", ["width", _um(r.track)], ["clearance", clearance],
+          ["clearance", clearance, ["type", "default_smd"]],
+          ["clearance", round(clearance / 4, 1), ["type", "smd_smd"]]]],
+        ["placement", *placement],
+        ["library", *images, *padstacks.values()],
+        ["network", *networks, *classes],
+        ["wiring"],
+    ]
+    path = Path(path)
+    path.write_text(_dump_dsn(tree) + "\n", encoding="utf-8")
+    return path
+
+
+def _dump_dsn(tree) -> str:
+    # The string_quote token itself must be written as a bare double quote.
+    text = dumps(tree, indent="  ")
+    return text.replace('(string_quote "\\"")', '(string_quote ")')
+
+
+@dataclass
+class SesResult:
+    tracks: list[Track]
+    vias: list[Via]
+
+
+def read_ses(path: str | Path, design: Design) -> SesResult:
+    text = Path(path).read_text(encoding="utf-8")
+    # the parser line contains a lone quote character: (string_quote ")
+    text = re.sub(r'\(string_quote\s+"\s*\)', "(string_quote QUOTE)", text)
+    tree = parse(text)
+    routes = find(tree, "routes")
+    if routes is None:
+        return SesResult([], [])
+    res = find(routes, "resolution")
+    scale = 1.0
+    if res is not None and len(res) >= 3:
+        unit, per = str(res[1]).lower(), float(res[2])
+        to_mm = {"um": 1e-3, "mm": 1.0, "mil": 0.0254, "inch": 25.4, "cm": 10.0}.get(unit, 1e-3)
+        scale = to_mm / per
+    r = design.rules
+    tracks: list[Track] = []
+    vias: list[Via] = []
+    net_out = find(routes, "network_out")
+    if net_out is None:
+        return SesResult([], [])
+    for net in find_all(net_out, "net"):
+        name = str(net[1])
+        for wire in find_all(net, "wire"):
+            path_node = find(wire, "path")
+            if path_node is None:
+                continue
+            layer = str(path_node[1])
+            width = float(path_node[2]) * scale
+            nums = [float(v) for v in path_node[3:] if not isinstance(v, list)]
+            pts = [(round(nums[i] * scale, 6), round(-nums[i + 1] * scale, 6)) for i in range(0, len(nums) - 1, 2)]
+            if len(pts) >= 2:
+                # Freerouting necks tracks down at fine-pitch pads; never go below JLCPCB's 0.127 mm minimum
+                tracks.append(Track(net=name, layer=layer, width=round(max(width, MIN_TRACK), 4), points=pts))
+        for via in find_all(net, "via"):
+            x, y = float(via[2]) * scale, -float(via[3]) * scale
+            vias.append(Via(net=name, x=round(x, 6), y=round(y, 6), diameter=r.via_diameter, drill=r.via_drill))
+    return SesResult(tracks, vias)
+
+
+def track_length(tracks: list[Track]) -> float:
+    total = 0.0
+    for t in tracks:
+        for (ax, ay), (bx, by) in zip(t.points, t.points[1:]):
+            total += math.hypot(bx - ax, by - ay)
+    return total

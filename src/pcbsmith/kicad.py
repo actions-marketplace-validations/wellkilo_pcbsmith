@@ -1,0 +1,264 @@
+"""Run ``kicad-cli`` locally or through the official KiCad Docker image.
+
+Resolution order:
+  1. ``PCBSMITH_KICAD_CLI`` (path to a kicad-cli binary)
+  2. ``kicad-cli`` on PATH or in a standard install location
+  3. Docker / Podman with ``PCBSMITH_KICAD_IMAGE`` (default ``kicad/kicad:10.0.9-full``)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+__all__ = ["KiCadCli", "KiCadNotFound", "DrcReport", "DrcItem", "DEFAULT_IMAGE"]
+
+DEFAULT_IMAGE = "kicad/kicad:10.0.9-full"
+_STD_CLI = [
+    "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
+    r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe",
+    r"C:\Program Files\KiCad\9.0\bin\kicad-cli.exe",
+    "/usr/bin/kicad-cli", "/usr/local/bin/kicad-cli",
+]
+
+
+class KiCadNotFound(RuntimeError):
+    pass
+
+
+@dataclass
+class DrcItem:
+    type: str
+    severity: str
+    description: str
+    items: list[dict] = field(default_factory=list)
+
+    def short(self) -> str:
+        where = "; ".join(i.get("description", "") for i in self.items[:2])
+        return f"[{self.severity}] {self.type}: {self.description}" + (f" ({where})" if where else "")
+
+
+@dataclass
+class DrcReport:
+    violations: list[DrcItem]
+    unconnected: list[DrcItem]
+    raw: dict
+
+    @property
+    def errors(self) -> list[DrcItem]:
+        return [v for v in self.violations if v.severity == "error"]
+
+    @property
+    def warnings(self) -> list[DrcItem]:
+        return [v for v in self.violations if v.severity == "warning"]
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors and not self.unconnected
+
+    def summary(self) -> dict:
+        by_type: dict[str, int] = {}
+        for v in self.violations:
+            by_type[f"{v.severity}:{v.type}"] = by_type.get(f"{v.severity}:{v.type}", 0) + 1
+        return {"errors": len(self.errors), "warnings": len(self.warnings), "unconnected": len(self.unconnected),
+                "by_type": by_type}
+
+
+def _parse_drc(data: dict) -> DrcReport:
+    def items(lst):
+        out = []
+        for v in lst or []:
+            out.append(DrcItem(type=v.get("type", ""), severity=v.get("severity", ""),
+                               description=v.get("description", ""), items=v.get("items", [])))
+        return out
+    return DrcReport(violations=items(data.get("violations")), unconnected=items(data.get("unconnected_items")),
+                     raw=data)
+
+
+@lru_cache(maxsize=1)
+def _docker_info() -> tuple[str | None, bool]:
+    for exe in ("docker", "podman"):
+        path = shutil.which(exe)
+        if not path:
+            continue
+        try:
+            out = subprocess.run([path, "info", "--format", "{{json .SecurityOptions}}"], capture_output=True,
+                                 text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if out.returncode == 0:
+            rootless = "rootless" in out.stdout or exe == "podman"
+            return path, rootless
+    return None, False
+
+
+class KiCadCli:
+    def __init__(self, mode: str, exe: str, image: str | None = None, rootless: bool = False):
+        self.mode = mode          # "local" | "docker"
+        self.exe = exe
+        self.image = image
+        self.rootless = rootless
+        self._version: str | None = None
+
+    # ------------------------------------------------------------------ discovery
+    @classmethod
+    def detect(cls, prefer: str | None = None) -> KiCadCli:
+        prefer = prefer or os.environ.get("PCBSMITH_KICAD_MODE")
+        if prefer != "docker":
+            env = os.environ.get("PCBSMITH_KICAD_CLI")
+            cands = [env] if env else []
+            on_path = shutil.which("kicad-cli")
+            if on_path:
+                cands.append(on_path)
+            cands += _STD_CLI
+            for c in cands:
+                if c and Path(c).is_file() and os.access(c, os.X_OK):
+                    cli = cls("local", c)
+                    try:
+                        major = cli.major()
+                    except Exception:
+                        continue
+                    if major >= 9:
+                        return cli
+        if prefer != "local":
+            exe, rootless = _docker_info()
+            if exe:
+                return cls("docker", exe, os.environ.get("PCBSMITH_KICAD_IMAGE", DEFAULT_IMAGE), rootless)
+        raise KiCadNotFound(
+            "kicad-cli (KiCad 9 or 10) not found. Install KiCad from https://www.kicad.org/download/ "
+            "or install Docker so pcbsmith can use the official KiCad image.")
+
+    def describe(self) -> str:
+        return f"kicad-cli {self.version()} ({self.mode}{': ' + self.image if self.image else ''})"
+
+    # ------------------------------------------------------------------ running
+    def _cmd(self, args: list[str], workdir: Path) -> list[str]:
+        if self.mode == "local":
+            return [self.exe] + args
+        workdir = workdir.resolve()
+        user = "0:0" if self.rootless else f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else "0:0"
+        return [self.exe, "run", "--rm", "-i", "--network", "none", "--user", user, "-e", "HOME=/tmp",
+                "-v", f"{workdir}:{workdir}", "-w", str(workdir), self.image, "kicad-cli"] + args
+
+    # options that older kicad-cli builds (e.g. KiCad 9.0.x) may not know; dropped and retried if rejected
+    OPTIONAL_FLAGS = ("--check-zones", "--refill-zones", "--save-board", "--schematic-parity",
+                      "--subtract-soldermask", "--exclude-drawing-sheet")
+
+    def run(self, args: list[str], workdir: str | Path, timeout: int = 600, check: bool = True) -> subprocess.CompletedProcess:
+        workdir = Path(workdir)
+        cmd = self._cmd(args, workdir)
+        proc = subprocess.run(cmd, cwd=str(workdir), capture_output=True, text=True, timeout=timeout)
+        if proc.returncode != 0:
+            err = (proc.stderr or "") + (proc.stdout or "")
+            bad = [f for f in self.OPTIONAL_FLAGS if f in args and f in err and
+                   re.search(r"(unknown|unrecognized|invalid) (argument|option)", err, re.I)]
+            if bad:
+                args = [a for a in args if a not in bad]
+                proc = subprocess.run(self._cmd(args, workdir), cwd=str(workdir), capture_output=True, text=True,
+                                      timeout=timeout)
+        if check and proc.returncode != 0:
+            raise RuntimeError(f"kicad-cli {' '.join(args[:3])} failed ({proc.returncode}):\n"
+                               f"{(proc.stderr or proc.stdout)[-2000:]}")
+        return proc
+
+    def version(self) -> str:
+        if self._version is None:
+            if self.mode == "docker":
+                m = re.search(r":(\d+\.\d+(\.\d+)?)", self.image or "")
+                if m and not os.environ.get("PCBSMITH_KICAD_PROBE"):
+                    self._version = m.group(1)
+                    return self._version
+            proc = self.run(["version"], Path.cwd(), timeout=300)
+            self._version = proc.stdout.strip().splitlines()[-1].strip()
+        return self._version
+
+    def major(self) -> int:
+        try:
+            return int(self.version().split(".")[0])
+        except ValueError:
+            return 10
+
+    # ------------------------------------------------------------------ commands
+    def erc(self, sch: Path) -> DrcReport:
+        sch = Path(sch).resolve()
+        out = sch.with_name(sch.stem + "-erc.json")
+        self.run(["sch", "erc", "--format", "json", "--severity-all", "--units", "mm", "-o", str(out), str(sch)],
+                 sch.parent, check=False)
+        if not out.is_file():
+            raise RuntimeError("kicad-cli did not produce an ERC report")
+        data = json.loads(out.read_text(encoding="utf-8"))
+        items = []
+        for sheet in data.get("sheets", []):
+            for v in sheet.get("violations", []):
+                items.append(DrcItem(type=v.get("type", ""), severity=v.get("severity", ""),
+                                     description=v.get("description", ""), items=v.get("items", [])))
+        return DrcReport(violations=items, unconnected=[], raw=data)
+
+    def sch_export(self, sch: Path, out: Path, fmt: str = "pdf") -> Path:
+        sch = Path(sch).resolve()
+        out = out.resolve()
+        args = ["sch", "export", fmt, "-o", str(out if fmt == "pdf" else out.parent), str(sch)]
+        self.run(args, sch.parent)
+        return out
+
+    def drc(self, board: Path, refill_zones: bool = True, save_board: bool = False,
+            schematic_parity: bool = False) -> DrcReport:
+        board = Path(board).resolve()
+        out = board.with_name(board.stem + "-drc.json")
+        args = ["pcb", "drc", "--format", "json", "--severity-all", "--units", "mm", "-o", str(out)]
+        if schematic_parity:
+            args.append("--schematic-parity")
+        if refill_zones:
+            args.append("--refill-zones")
+            if save_board:
+                args.append("--save-board")
+        args.append(str(board))
+        self.run(args, board.parent, check=False)
+        if not out.is_file():
+            raise RuntimeError("kicad-cli did not produce a DRC report")
+        return _parse_drc(json.loads(out.read_text(encoding="utf-8")))
+
+    def gerbers(self, board: Path, outdir: Path) -> list[Path]:
+        board = Path(board).resolve()
+        outdir.mkdir(parents=True, exist_ok=True)
+        layers = "F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"
+        self.run(["pcb", "export", "gerbers", "--output", str(outdir) + os.sep, "--layers", layers,
+                  "--subtract-soldermask", "--use-drill-file-origin", "--check-zones", str(board)], board.parent)
+        self.run(["pcb", "export", "drill", "--output", str(outdir) + os.sep, "--format", "excellon",
+                  "--drill-origin", "plot", "--excellon-units", "mm", "--excellon-zeros-format", "decimal",
+                  "--excellon-oval-format", "alternate", "--generate-map", "--map-format", "gerberx2",
+                  str(board)], board.parent)
+        return sorted(p for p in outdir.iterdir() if p.is_file())
+
+    def render(self, board: Path, out_png: Path, side: str = "top", width: int = 1600, height: int = 1200,
+               quality: str = "high", rotate: str | None = None, zoom: float | None = None) -> Path:
+        board = Path(board).resolve()
+        out_png = out_png.resolve()
+        args = ["pcb", "render", "-o", str(out_png), "--side", side, "-w", str(width), "-h", str(height),
+                "--quality", quality, "--background", "opaque"]
+        if rotate:
+            args += ["--rotate", rotate]
+        if zoom:
+            args += ["--zoom", str(zoom)]
+        args.append(str(board))
+        self.run(args, board.parent, timeout=900)
+        return out_png
+
+    def svg(self, board: Path, out_svg: Path, layers: str = "F.Cu,B.Cu,F.SilkS,Edge.Cuts") -> Path:
+        board = Path(board).resolve()
+        out_svg = out_svg.resolve()
+        self.run(["pcb", "export", "svg", "-o", str(out_svg), "--layers", layers, "--mode-single",
+                  "--fit-page-to-board", "--exclude-drawing-sheet", str(board)], board.parent)
+        return out_svg
+
+    def step(self, board: Path, out_step: Path) -> Path:
+        board = Path(board).resolve()
+        self.run(["pcb", "export", "step", "-o", str(out_step.resolve()), "--subst-models", "--force",
+                  str(board)], board.parent, timeout=900)
+        return out_step
