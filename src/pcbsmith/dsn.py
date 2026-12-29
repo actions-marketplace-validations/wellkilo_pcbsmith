@@ -19,6 +19,7 @@ from .geometry import rotate, to_board
 from .kicadlib import Pad
 from .sexpr import QStr, dumps, find, find_all, parse
 from .spec import Design
+from .version import __version__
 
 __all__ = ["write_dsn", "read_ses", "SesResult"]
 
@@ -191,7 +192,7 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
     tree = [
         "pcb", QStr(str(Path(path).name)),
         ["parser", ["string_quote", QStr('"')], ["space_in_quoted_tokens", "on"],
-         ["host_cad", QStr("pcbsmith")], ["host_version", QStr("0.1")]],
+         ["host_cad", QStr("pcbsmith")], ["host_version", QStr(__version__)]],
         ["resolution", "um", 10],
         ["unit", "um"],
         ["structure",

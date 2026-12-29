@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.2.0 — 2026-12-29
 
 - **4-layer boards** (`board.layers: 4`): JLCPCB JLC04161H-7628 stackup written into the board,
   In1 = solid GND plane (Freerouting gives every ground pin its own via; exposed pads may take a
