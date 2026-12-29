@@ -36,6 +36,9 @@ pcbsmith = "pcbsmith.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/pcbsmith"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/docs", "/.github", "/build", "/dist"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["kicad: needs kicad-cli (local or Docker) and Freerouting"]

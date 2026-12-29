@@ -252,7 +252,7 @@
   fetch("https://api.github.com/repos/wellkilo/pcbsmith", { headers: { Accept: "application/vnd.github+json" } })
     .then(r => (r.ok ? r.json() : null))
     .then(d => {
-      if (d && typeof d.stargazers_count === "number") {
+      if (d && typeof d.stargazers_count === "number" && d.stargazers_count > 0) {
         const el = document.getElementById("stars");
         const n = d.stargazers_count;
         el.textContent = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
