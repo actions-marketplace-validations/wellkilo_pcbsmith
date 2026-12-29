@@ -101,7 +101,7 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
     return tips
 
 
-ROUTE_PATIENCE = 240   # seconds without a complete route before an auto-sized board is grown instead
+ROUTE_PATIENCE = 420   # seconds without a complete route before an auto-sized board is grown instead
 
 
 def _autoroute(design, out: Path, fr, opt, prerouted: list, pair_routes: list, log, patience=None):
@@ -268,8 +268,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
         if report.routing["ok"] or attempt == max_attempts - 1:
             break
         # auto-sized board that did not route: give the router more room and try again (a little
-        # more room when only a connection or two were left, so the board stays compact)
-        grow = 1.06 if unrouted is not None and unrouted <= 2 else 1.12
+        # more room when only a few connections were left, so the board stays compact)
+        grow = 1.06 if unrouted is not None and unrouted <= 4 else 1.12
         design.board.width = float(math.ceil(design.board.width * grow))
         design.board.height = float(math.ceil(design.board.height * grow))
         for c in design.components.values():

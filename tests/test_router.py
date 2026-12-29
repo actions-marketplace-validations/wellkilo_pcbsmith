@@ -55,3 +55,16 @@ def test_timeout(tmp_path):
     """)
     run = fr.route(dsn, ses, timeout=1)
     assert not run.ok and "timed out" in run.log_tail[-1]
+
+
+def test_keeps_going_while_it_improves(tmp_path):
+    fr, dsn, ses = _fake(tmp_path, """
+        import time
+        for n in range(9, 1, -1):
+            print(f"pass ({n} unrouted and 0 violations)", flush=True)
+            time.sleep(0.25)
+        time.sleep(30)
+    """)
+    run = fr.route(dsn, ses, patience=1.0, timeout=20)
+    # past the 1 s patience, but a connection fewer every 0.25 s: stopped only after the last gain
+    assert not run.ok and run.unrouted == 2 and 2.0 < run.seconds < 6

@@ -20,6 +20,7 @@ does the geometry and checks.
    - `pcbsmith parts search "<chip or function>"` — curated + every KiCad symbol.
    - `pcbsmith parts show <part>` — pin names, footprint, design notes. **Read the notes**:
      they list required support parts (pull-ups, decoupling, CC resistors...).
+     `pcbsmith parts show Lib:Name` lists the pins of any KiCad symbol.
    - `pcbsmith parts lcsc C12345` — confirm an LCSC number (model, package, stock, basic/extended).
    - `pcbsmith parts import C12345` — use **any** LCSC part: imports footprint, pin names and 3D
      model; then write `U1: {lcsc: C12345}` and connect by the pin names it prints.
@@ -39,14 +40,20 @@ does the geometry and checks.
      `diff_pairs: {USB: {nets: [USB_DP, USB_DN], max_skew: 0.15}}` to tighten it, and check
      `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
+   - Keyboards / macropads: `part: switch-mx` with `at: [x, y]` = the key centre on a 19.05 mm
+     grid, a `diode-1n4148w` per key (`near: SWn.2`, switch pin 2 to the anode, cathode to the
+     row), `encoder-ec11` for a knob, `atmega32u4-au` for QMK; give `board.size`. See
+     examples/macropad-32u4.yaml.
 4. **Validate fast**: `pcbsmith check board.yaml --json`. Fix *every* error; each one says what to do.
 5. **Build**: `pcbsmith build board.yaml --json` (15-60 s for simple boards, a few minutes for
    dense QFN boards; add `--effort fast` while iterating). Then read the JSON:
    - `ok: true` → done. Otherwise apply `advice` and the `drc.errors_detail` items, rebuild.
    - Look at `build/<name>/<name>-top.png` (and `-iso.png`) to sanity-check placement.
-6. **Report back**: board size, part count, basic/extended split, DRC + ERC results, the render, and
-   where the files are (`*-gerbers.zip`, `*-bom.csv`, `*-cpl.csv`, `*-schematic.pdf`, KiCad project). Mention
-   the `design note:` warnings and anything you assumed.
+6. **Check availability and cost**: `pcbsmith stock board.yaml -q 5 --json` — JLCPCB stock of every
+   part and the parts cost for 5 boards at today's prices (plus extended-part fees).
+7. **Report back**: board size, part count, basic/extended split, DRC + ERC results, the parts cost,
+   the render, and where the files are (`*-gerbers.zip`, `*-bom.csv`, `*-cpl.csv`, `*-schematic.pdf`,
+   KiCad project). Mention the `design note:` warnings and anything you assumed.
 
 ## Spec example
 
@@ -74,9 +81,10 @@ nets:
 
 ## Limits (say so when relevant)
 
-- Up to 4 layers. Differential pairs are length-matched after routing (not routed as coupled
-  pairs) and impedances are estimates: fine for USB 2.0, CAN, RS-485; not for DDR/PCIe/RF
-  matching. Parts on both sides cost more to assemble at JLCPCB — use `side: bottom` sparingly.
+- Up to 6 layers (`layers: 4|6`, `rules: {hdi: true}` for microvias). On 4/6 layers USB pairs are
+  routed side by side as coupled pairs, on 2 layers only length-matched; impedances are estimates:
+  fine for USB 2.0, CAN, RS-485; not for DDR/PCIe/RF matching. Parts on both sides cost more to
+  assemble at JLCPCB — use `side: bottom` sparingly.
 - The autorouter is good but not an expert: for anything safety-critical or high-power,
   recommend a human review of the KiCad project.
 - The generated schematic (`<name>-schematic.pdf`) groups parts into functional blocks automatically;
@@ -87,5 +95,5 @@ nets:
 
 If the `pcbsmith` MCP server is connected (`claude mcp add pcbsmith -- pcbsmith mcp`), use its
 tools (`pcbsmith_spec_reference`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
-`pcbsmith_check`, `pcbsmith_build`) instead of the shell commands — `pcbsmith_build` returns the
+`pcbsmith_check`, `pcbsmith_build`, `pcbsmith_stock`) instead of the shell commands — `pcbsmith_build` returns the
 rendered board as an image so you can inspect it directly.

@@ -5,6 +5,7 @@ name: rp2040-minimal
 description: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.
 
 board:
+  size: [50, 38]       # auto-sizing works too, but this dense 2-layer board needs a retry or two to route
   corner_radius: 1
 
 parts:

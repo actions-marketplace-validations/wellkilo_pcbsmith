@@ -114,7 +114,9 @@ def main() -> int:
     wheel = build_wheel()
     examples = [{"key": k, "title": t, "yaml": (ROOT / "examples" / f"{k}.yaml").read_text(encoding="utf-8")}
                 for k, t in EXAMPLES]
-    manifest = {"version": __version__, "wheel": wheel, "pyodide": PYODIDE, "examples": examples}
+    import hashlib
+    build = hashlib.sha256((OUT / wheel).read_bytes() + (OUT / "kicadlib.json").read_bytes()).hexdigest()[:12]
+    manifest = {"version": __version__, "wheel": wheel, "build": build, "pyodide": PYODIDE, "examples": examples}
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     size = (OUT / "kicadlib.json").stat().st_size / 1e6
     print(f"playground: {len(bundle['footprints'])} footprints, {len(bundle['symbols'])} symbol libraries "

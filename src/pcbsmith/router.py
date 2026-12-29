@@ -130,8 +130,9 @@ class Freerouting:
         """Run Freerouting on ``dsn``, writing ``ses``.
 
         ``patience``: give up once that many seconds have passed without ever reaching 0 unrouted
-        connections (Freerouting 2.6 keeps trying alternative strategies for many minutes on a board
-        that is simply too tight; a caller that can enlarge the board would rather do that)."""
+        connections and without progress in the last third of that time (Freerouting 2.6 keeps
+        trying alternative strategies for many minutes on a board that is simply too tight; a
+        caller that can enlarge the board would rather do that)."""
         dsn, ses = Path(dsn).resolve(), Path(ses).resolve()
         if ses.exists():
             ses.unlink()
@@ -157,7 +158,7 @@ class Freerouting:
         proc = subprocess.Popen(cmd, cwd=str(dsn.parent), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors="replace", env=env)
         lines: list[str] = []
-        state = {"best": None, "complete": False}
+        state = {"best": None, "complete": False, "improved": t0}
 
         def reader():
             for line in proc.stdout:            # type: ignore[union-attr]
@@ -165,7 +166,8 @@ class Freerouting:
                 m = _UNROUTED.search(line)
                 if m:
                     n = int(m.group(1))
-                    state["best"] = n if state["best"] is None else min(state["best"], n)
+                    if state["best"] is None or n < state["best"]:
+                        state["best"], state["improved"] = n, time.time()
                     state["complete"] = state["complete"] or n == 0
 
         th = threading.Thread(target=reader, daemon=True)
@@ -175,7 +177,8 @@ class Freerouting:
             el = time.time() - t0
             if el > timeout:
                 why = f"timed out after {timeout}s"
-            elif patience and el > patience and not state["complete"]:
+            elif (patience and el > patience and not state["complete"]
+                  and time.time() - state["improved"] > patience / 3):     # ...and no recent progress
                 why = f"gave up after {round(el)}s with {state['best']} connection(s) still unrouted"
             if why:
                 proc.kill()
