@@ -23,7 +23,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 11,
    "extended": 3,
-   "seconds": 47
+   "seconds": 73
   },
   "views": {
    "iso": {
@@ -53,31 +53,31 @@ window.PCBSMITH_EXAMPLES = [
    "en": "ESP32-S3-WROOM-1 on 4 layers — USB-C + USBLC6 ESD, 90 Ω length-matched USB pair over a GND plane, parts on both sides.",
    "zh": "ESP32-S3-WROOM-1 四层板：USB-C + USBLC6 静电保护，90 Ω 等长 USB 差分对走在完整地平面上，元件双面放置。"
   },
-  "spec": "# ESP32-S3 board on four layers: USB-C with ESD protection, the USB pair routed as a 90-ohm\n# differential pair over a solid ground plane, and decoupling parts on the back side.\n#\n# Stackup (JLC04161H-7628): F.Cu signals | In1 GND plane | In2 signals + 3V3 pour | B.Cu signals.\nname: esp32s3-4layer\ndescription: ESP32-S3-WROOM-1 on 4 layers — USB-C + USBLC6 ESD, 90 Ω length-matched USB pair over a GND plane, parts on both sides.\n\nboard:\n  layers: 4\n  corner_radius: 1.5\n\nparts:\n  U1: {part: esp32-s3-wroom-1, edge: top}           # antenna end at the board edge\n  J1: {part: usb-c-16p, edge: bottom}\n  U2: {part: usblc6-2sc6, near: J1}                 # USB ESD, right at the connector\n  R1: {part: resistor, value: 5.1k, near: J1, side: bottom}   # CC pull-downs (USB-C sink)\n  R2: {part: resistor, value: 5.1k, near: J1, side: bottom}\n  U3: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U3.VIN}\n  C2: {part: capacitor, value: 10uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 22uF, near: U1.3V3, side: bottom}    # module bulk + HF decoupling\n  C4: {part: capacitor, value: 100nF, near: U1.3V3, side: bottom}\n  R3: {part: resistor, value: 10k, near: U1.EN, side: bottom}       # EN pull-up + 1 uF reset delay\n  C5: {part: capacitor, value: 1uF, near: U1.EN, side: bottom}\n  SW1: {part: button-ts1187a}                       # RESET\n  SW2: {part: button-ts1187a}                       # BOOT (IO0 low at reset = download mode)\n  R4: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                     # status LED on IO38\n  J2: {part: header, count: 6, edge: left}          # GND 3V3 IO4 IO5 IO6 IO7\n  J3: {part: header, count: 6, edge: right}         # GND 3V3 TXD0 RXD0 IO1 IO2\n\ndiff_pairs:\n  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}\n\nnets:\n  VBUS:   [J1.VBUS, U2.VBUS, U3.VIN, U3.EN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, U3.GND, C1.2, C2.2, C3.2, C4.2, C5.2, U1.GND,\n           SW1.2, SW2.2, D1.K, J2.1, J3.1]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, C3.1, C4.1, U1.3V3, R3.1, J2.2, J3.2]\n  EN:     [U1.EN, R3.2, C5.1, SW1.1]\n  BOOT:   [U1.IO0, SW2.1]\n  USB_DP: [J1.DP, U2.IO1, U1.USB_DP]\n  USB_DN: [J1.DN, U2.IO2, U1.USB_DN]\n  LED:    [U1.IO38, R4.1]\n  LED_A:  [R4.2, D1.A]\n  IO4:    [U1.IO4, J2.3]\n  IO5:    [U1.IO5, J2.4]\n  IO6:    [U1.IO6, J2.5]\n  IO7:    [U1.IO7, J2.6]\n  TXD0:   [U1.TXD0, J3.3]\n  RXD0:   [U1.RXD0, J3.4]\n  IO1:    [U1.IO1, J3.5]\n  IO2:    [U1.IO2, J3.6]\n",
+  "spec": "# ESP32-S3 board on four layers: USB-C with ESD protection, the USB pair routed as a 90-ohm\n# differential pair over a solid ground plane, and decoupling parts on the back side.\n#\n# Stackup (JLC04161H-7628): F.Cu signals | In1 GND plane | In2 signals + 3V3 pour | B.Cu signals.\nname: esp32s3-4layer\ndescription: ESP32-S3-WROOM-1 on 4 layers — USB-C + USBLC6 ESD, 90 Ω length-matched USB pair over a GND plane, parts on both sides.\n\nboard:\n  layers: 4\n  corner_radius: 1.5\n\nparts:\n  U1: {part: esp32-s3-wroom-1, edge: top}           # antenna end at the board edge\n  J1: {part: usb-c-16p, edge: bottom}\n  U2: {part: usblc6-2sc6, near: J1.DP}              # USB ESD, right in front of the data pins\n  R1: {part: resistor, value: 5.1k, near: J1, side: bottom}   # CC pull-downs (USB-C sink)\n  R2: {part: resistor, value: 5.1k, near: J1, side: bottom}\n  U3: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U3.VIN}\n  C2: {part: capacitor, value: 10uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 22uF, near: U1.3V3, side: bottom}    # module bulk + HF decoupling\n  C4: {part: capacitor, value: 100nF, near: U1.3V3, side: bottom}\n  R3: {part: resistor, value: 10k, near: U1.EN, side: bottom}       # EN pull-up + 1 uF reset delay\n  C5: {part: capacitor, value: 1uF, near: U1.EN, side: bottom}\n  SW1: {part: button-ts1187a}                       # RESET\n  SW2: {part: button-ts1187a}                       # BOOT (IO0 low at reset = download mode)\n  R4: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                     # status LED on IO38\n  J2: {part: header, count: 6, edge: left}          # GND 3V3 IO4 IO5 IO6 IO7\n  J3: {part: header, count: 6, edge: right}         # GND 3V3 TXD0 RXD0 IO1 IO2\n\ndiff_pairs:\n  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}\n\nnets:\n  VBUS:   [J1.VBUS, U2.VBUS, U3.VIN, U3.EN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, U3.GND, C1.2, C2.2, C3.2, C4.2, C5.2, U1.GND,\n           SW1.2, SW2.2, D1.K, J2.1, J3.1]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, C3.1, C4.1, U1.3V3, R3.1, J2.2, J3.2]\n  EN:     [U1.EN, R3.2, C5.1, SW1.1]\n  BOOT:   [U1.IO0, SW2.1]\n  USB_DP: [J1.DP, U2.IO1, U1.USB_DP]\n  USB_DN: [J1.DN, U2.IO2, U1.USB_DN]\n  LED:    [U1.IO38, R4.1]\n  LED_A:  [R4.2, D1.A]\n  IO4:    [U1.IO4, J2.3]\n  IO5:    [U1.IO5, J2.4]\n  IO6:    [U1.IO6, J2.5]\n  IO7:    [U1.IO7, J2.6]\n  TXD0:   [U1.TXD0, J3.3]\n  RXD0:   [U1.RXD0, J3.4]\n  IO1:    [U1.IO1, J3.5]\n  IO2:    [U1.IO2, J3.6]\n",
   "stats": {
    "parts": 18,
    "width": 58.0,
    "layers": 4,
    "height": 42.0,
    "vias": 29,
-   "track": 359.5,
+   "track": 368.3,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 9,
    "extended": 4,
-   "seconds": 44
+   "seconds": 68
   },
   "views": {
    "iso": {
     "src": "assets/img/esp32s3-4layer-iso.webp",
     "w": 1400,
-    "h": 1084
+    "h": 1083
    },
    "top": {
     "src": "assets/img/esp32s3-4layer-top.webp",
     "w": 1400,
-    "h": 1023
+    "h": 1022
    },
    "bottom": {
     "src": "assets/img/esp32s3-4layer-bottom.webp",
@@ -114,7 +114,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 103
+   "seconds": 115
   },
   "views": {
    "iso": {
@@ -157,13 +157,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 844
+   "seconds": 934
   },
   "views": {
    "iso": {
     "src": "assets/img/rp2040-minimal-iso.webp",
     "w": 1400,
-    "h": 1041
+    "h": 1042
    },
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
@@ -200,13 +200,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 49
+   "seconds": 75
   },
   "views": {
    "iso": {
     "src": "assets/img/ch340c-usb-uart-iso.webp",
     "w": 1400,
-    "h": 1031
+    "h": 1032
    },
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
@@ -243,13 +243,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 6,
    "extended": 1,
-   "seconds": 57
+   "seconds": 56
   },
   "views": {
    "iso": {
     "src": "assets/img/usb-c-led-iso.webp",
     "w": 1400,
-    "h": 1060
+    "h": 1059
    },
    "top": {
     "src": "assets/img/usb-c-led-top.webp",
@@ -286,18 +286,18 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 52
+   "seconds": 56
   },
   "views": {
    "iso": {
     "src": "assets/img/ne555-blinker-iso.webp",
     "w": 1400,
-    "h": 1028
+    "h": 1027
    },
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1043
+    "h": 1042
    },
    "sch": {
     "src": "assets/img/ne555-blinker-sch.webp",
@@ -329,7 +329,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 5,
    "extended": 3,
-   "seconds": 58
+   "seconds": 57
   },
   "views": {
    "iso": {
@@ -372,7 +372,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 72
+   "seconds": 73
   },
   "views": {
    "iso": {
@@ -383,7 +383,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1055
+    "h": 1054
    },
    "sch": {
     "src": "assets/img/motor-driver-sch.webp",

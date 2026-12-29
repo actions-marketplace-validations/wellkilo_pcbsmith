@@ -20,3 +20,16 @@ ruff check src tests
 
 Keep pull requests focused, add a test for behaviour changes, and run the examples
 (`pcbsmith build examples/<file>.yaml`) when touching placement, routing or file writers.
+
+## Website, playground and demo GIF
+
+The site in `docs/` is served by GitHub Pages straight from `main`. After changing examples or the
+library, refresh the generated assets (they need the example builds in `build/`, Pillow, and for the
+GIF ffmpeg):
+
+```bash
+for f in examples/*.yaml; do pcbsmith build "$f"; done
+python scripts/build_site.py         # renders, schematic images, docs/assets/examples.js
+python scripts/build_playground.py   # pcbsmith wheel + KiCad library subset for docs/playground/
+python scripts/make_demo_gif.py      # docs/images/demo.gif (1600x900)
+```
