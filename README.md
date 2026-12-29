@@ -175,7 +175,7 @@ mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
 claude mcp add pcbsmith -- pcbsmith mcp
 ```
 
-Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
 `pcbsmith_stock` (live JLCPCB availability of the BOM).
 

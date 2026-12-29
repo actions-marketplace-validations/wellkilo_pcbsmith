@@ -60,6 +60,13 @@ TOOLS = [
                         "required": ["code"]},
     },
     {
+        "name": "pcbsmith_import_schematic",
+        "description": "Turn a KiCad schematic (.kicad_sch path) the user drew into a pcbsmith spec (parts with "
+                       "footprints and LCSC numbers, nets, near: hints for decoupling caps). Returns the spec YAML "
+                       "and notes (e.g. which connectors need an edge:); review it, then pcbsmith_check/build.",
+        "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
+    },
+    {
         "name": "pcbsmith_check",
         "description": "Validate a spec (YAML text or a path) and try placement. Fast, no KiCad needed. "
                        "Returns every error with the fix spelled out.",
@@ -172,6 +179,13 @@ def call_tool(name: str, args: dict) -> list[dict]:
         info["pins"] = {k: v for k, v in imp.pins.items() if [k] != v}
         info["usage"] = f"U1: {{lcsc: {imp.lcsc}}}"
         return [_text(info)]
+    if name == "pcbsmith_import_schematic":
+        import tempfile
+
+        from .importer import import_schematic
+        with tempfile.TemporaryDirectory() as tmp:
+            out, notes = import_schematic(Path(str(args["path"])), Path(tmp) / "spec.yaml")
+            return [_text({"spec_yaml": out.read_text(encoding="utf-8"), "notes": notes})]
     if name == "pcbsmith_lcsc_lookup":
         from .lcsc import lookup
         return [_text(lookup(str(args["code"])))]
