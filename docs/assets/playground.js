@@ -6,13 +6,16 @@
     "nav.examples": "示例", "nav.how": "工作原理", "nav.play": "在线试用", "nav.star": "Star", "lang.btn": "EN",
     "pg.kicker": "在线试用",
     "pg.title": "在浏览器里摆一块板",
-    "pg.sub": "pcbsmith 直接在这个页面里运行（Python 编译成 WebAssembly）：检查你的规格、自动摆放所有元件，并显示带飞线的板子。布线、DRC 和给嘉立创的生产文件需要 KiCad，装一下 pip 包就行。",
-    "pg.example": "示例", "pg.share": "复制链接", "pg.run": "开始摆放",
+    "pg.sub": "pcbsmith 直接在这个页面里运行（Python 编译成 WebAssembly）：检查你的规格、自动摆放所有元件，还能在网格上布线预览。Freerouting 布线、KiCad DRC 和给嘉立创的生产文件需要命令行版本，装一下 pip 包就行。",
+    "pg.example": "示例", "pg.share": "复制链接", "pg.run": "开始摆放", "pg.route": "自动布线",
     "pg.loading": "正在加载 Python 和 pcbsmith（约 12 MB，之后会缓存）…",
     "pg.ready": "准备好了：编辑规格，然后点“开始摆放”（Ctrl+Enter）。",
     "pg.placing": "正在检查规格并摆放元件…",
     "pg.done": "摆放完成", "pg.failed": "规格有问题，请按下面的提示修改：",
-    "pg.lg.top": "顶层焊盘", "pg.lg.back": "背面焊盘", "pg.lg.rat": "飞线（待布线）", "pg.lg.pair": "差分对", "pg.lg.ko": "禁布区",
+    "pg.routing": "正在浏览器里布线（网格布线器，几秒到几十秒）…",
+    "pg.routed": "已在浏览器里布线（预览：命令行版用 Freerouting 布线并跑 KiCad DRC）",
+    "pg.dlr": "下载 KiCad 板子（预览布线）", "st.routed": "已布线",
+    "pg.lg.top": "顶层焊盘", "pg.lg.back": "背面焊盘 / 走线", "pg.lg.rat": "飞线（待布线）", "pg.lg.pair": "差分对", "pg.lg.ko": "禁布区",
     "pg.dl": "下载 KiCad 板子（未布线）", "pg.dlspec": "下载规格",
     "pg.hint": "完整构建还会做自动布线（Freerouting）、带 ERC 的原理图、KiCad DRC、Gerber、BOM 和贴片坐标。按立创料号导入元件、使用完整的 KiCad 库也需要命令行版本。",
     "pg.foot": "基于 Pyodide 运行。内置的 KiCad 库子集采用 CC-BY-SA 4.0 许可（见 KICAD-LIBRARIES.txt）。",
@@ -27,6 +30,9 @@
     "pg.ready": "Ready: edit the spec, then press “Place it” (Ctrl+Enter).",
     "pg.placing": "Checking the spec and placing parts…",
     "pg.done": "Placed", "pg.failed": "The spec needs a fix — every problem is listed below:",
+    "pg.routing": "Routing in your browser (a grid router: seconds to a minute)…",
+    "pg.routed": "Routed in your browser (a preview: the CLI routes with Freerouting and checks with KiCad DRC)",
+    "pg.dlr": "Download KiCad board (preview routing)", "st.routed": "routed",
     "pg.copied": "Link copied", "pg.loadfail": "Could not load: ", "lang.btn": "中文",
     "st.parts": "parts", "st.board": "board", "st.nets": "nets", "st.jlc": "JLCPCB basic/extended", "st.back": "on the back",
     "st.pair": "diff pair", "st.time": "time",
@@ -56,7 +62,7 @@
   });
 
   const $ = id => document.getElementById(id);
-  const spec = $("spec"), run = $("run"), sel = $("example");
+  const spec = $("spec"), run = $("run"), routeBtn = $("route"), sel = $("example");
   let statusState = "";
   function setStatus(key, state = "", extra = "") {
     statusKey = key; statusState = state; statusExtra = extra;
@@ -97,7 +103,8 @@
       spec.setRangeText("  ", s, spec.selectionEnd, "end");
     }
   });
-  run.addEventListener("click", place);
+  run.addEventListener("click", () => place());
+  routeBtn.addEventListener("click", () => place(true));
 
   // ------------------------------------------------------------------ results
   let lastResult = null, lastMs = 0;
@@ -128,36 +135,41 @@
     }
     const s = r.stats;
     const chips = [
-      [t("st.parts"), s.parts], [t("st.board"), `${s.width}×${s.height} mm` + (s.layers !== 2 ? ` · ${s.layers}L` : "")],
+      [t("st.parts"), s.parts], [t("st.board"), `${+s.width.toFixed(2)}×${+s.height.toFixed(2)} mm` + (s.layers !== 2 ? ` · ${s.layers}L` : "")],
       [t("st.nets"), s.nets], [t("st.jlc"), `${s.basic} / ${s.extended}`],
     ];
     if (s.back.length) chips.push([t("st.back"), s.back.join(" ")]);
     s.pairs.forEach(p => chips.push([t("st.pair"), `${p.nets.join("/")} ${p.width}/${p.gap} mm` + (p.controlled ? ` ≈${p.ohm} Ω` : "")]));
+    if (s.routing) chips.push([t("st.routed"), `${s.routing.routed}/${s.routing.total} · ${s.routing.vias} vias`]);
     chips.push([t("st.time"), `${(ms / 1000).toFixed(1)} s`]);
     $("stats").innerHTML = chips.map(([k, v]) => `<span class="st"><b>${String(v).replace(/</g, "&lt;")}</b>${k}</span>`).join("");
     $("board").innerHTML = r.svg;
     $("stats").hidden = $("board").hidden = $("legend").hidden = $("next").hidden = false;
     $("cmd").textContent = `pip install pcbsmith && pcbsmith build ${r.name}.yaml`;
-    setStatus("pg.done", "ok", ` — ${r.name}`);
+    const dl = $("dl-pcb");
+    dl.dataset.i18n = s.routing ? "pg.dlr" : "pg.dl";
+    dl.textContent = t(dl.dataset.i18n);
+    if (s.routing) setStatus("pg.routed", "ok", ` — ${r.name}`);
+    else setStatus("pg.done", "ok", ` — ${r.name}`);
   }
 
   // ------------------------------------------------------------------ pyodide
   let py = null, runSpec = null, busy = false;
-  async function place() {
+  async function place(route = false) {
     if (!runSpec || busy) return;
-    busy = true; run.disabled = true;
-    setStatus("pg.placing");
+    busy = true; run.disabled = routeBtn.disabled = true;
+    setStatus(route ? "pg.routing" : "pg.placing");
     await new Promise(r => setTimeout(r, 30));          // let the status paint first
     const t0 = performance.now();
     try {
-      const r = JSON.parse(runSpec(spec.value));
+      const r = JSON.parse(runSpec(spec.value, route));
       lastResult = r; lastMs = performance.now() - t0;
       showResult(r, lastMs);
     } catch (e) {
       lastResult = { ok: false, errors: [String(e)] };
       showResult(lastResult, 0);
     } finally {
-      busy = false; run.disabled = false;
+      busy = false; run.disabled = routeBtn.disabled = false;
     }
   }
 
@@ -205,7 +217,7 @@ await micropip.install("emfs:/tmp/${manifest.wheel}", deps=False)
 from pcbsmith.playground import run
 `);
       runSpec = py.globals.get("run");
-      run.disabled = false;
+      run.disabled = routeBtn.disabled = false;
       setStatus("pg.ready", "ok");
       place();
       exposeApi();

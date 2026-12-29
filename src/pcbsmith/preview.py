@@ -45,8 +45,10 @@ def _f(v: float) -> str:
     return f"{v:.3f}".rstrip("0").rstrip(".")
 
 
-def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = None) -> str:
-    """SVG of the placed design (components must have positions)."""
+def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = None, vias: list | None = None,
+              rats: set[str] | None = None) -> str:
+    """SVG of the placed design (components must have positions), with ``tracks`` and ``vias`` when
+    given; ``rats``: the nets to draw air wires for (default: all)."""
     W, H = design.board.width or 0.0, design.board.height or 0.0
     pad = 2.0
     r = min(design.board.corner_radius, W / 2, H / 2)
@@ -122,11 +124,15 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
                            f'transform="translate({_f(x)} {_f(y)}) rotate({_f(-ang)})">{title}</rect>')
             if tht and p.drill:
                 out.append(f'<circle cx="{_f(x)}" cy="{_f(y)}" r="{_f(min(p.drill) / 2)}" fill="#0b0f0d"/>')
+    # vias
+    for v in vias or []:
+        out.append(f'<circle cx="{_f(v.x)}" cy="{_f(v.y)}" r="{_f(v.diameter / 2)}" fill="#d8b46a" fill-opacity="0.9"/>'
+                   f'<circle cx="{_f(v.x)}" cy="{_f(v.y)}" r="{_f(v.drill / 2)}" fill="#0b0f0d"/>')
     # ratsnest
     pair_nets = {n for dp in design.diff_pairs for n in (dp.p, dp.n)}
     for net_name, pts in pad_pos.items():
         net = design.nets.get(net_name)
-        if net is None or len(pts) < 2:
+        if net is None or len(pts) < 2 or (rats is not None and net_name not in rats):
             continue
         col = "#ff9ff3" if net_name in pair_nets else RAT
         op = "0.18" if net.is_ground else ("0.75" if net_name in pair_nets else "0.45")

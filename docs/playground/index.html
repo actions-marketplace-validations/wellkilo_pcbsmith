@@ -44,7 +44,7 @@
         <div>
           <p class="kicker" data-i18n="pg.kicker">Playground</p>
           <h1 data-i18n="pg.title">Place a board in your browser</h1>
-          <p class="sub" data-i18n="pg.sub">pcbsmith runs right here (Python in WebAssembly): it checks your spec, places every part and shows the board with its ratsnest. Routing, DRC and the files for JLCPCB need KiCad — one pip install away.</p>
+          <p class="sub" data-i18n="pg.sub">pcbsmith runs right here (Python in WebAssembly): it checks your spec, places every part and can route a preview of the board on a grid. Freerouting, KiCad DRC and the files for JLCPCB need the CLI — one pip install away.</p>
         </div>
       </div>
 
@@ -84,6 +84,7 @@
             <div class="pg-actions">
               <button class="btn btn-ghost btn-sm" id="share" type="button" data-i18n="pg.share">Copy link</button>
               <button class="btn btn-primary btn-sm" id="run" type="button" disabled><span data-i18n="pg.run">Place it</span> <kbd>Ctrl ⏎</kbd></button>
+              <button class="btn btn-ghost btn-sm" id="route" type="button" disabled data-i18n="pg.route">Route it</button>
             </div>
           </div>
           <textarea id="spec" class="pg-text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="pcbsmith spec (YAML)"></textarea>
@@ -95,7 +96,7 @@
           <div class="pg-board" id="board" hidden></div>
           <div class="pg-legend" id="legend" hidden>
             <span><i class="sw sw-top"></i><span data-i18n="pg.lg.top">top pads</span></span>
-            <span><i class="sw sw-back"></i><span data-i18n="pg.lg.back">back-side pads</span></span>
+            <span><i class="sw sw-back"></i><span data-i18n="pg.lg.back">back-side pads / tracks</span></span>
             <span><i class="sw sw-rat"></i><span data-i18n="pg.lg.rat">ratsnest (to route)</span></span>
             <span><i class="sw sw-pair"></i><span data-i18n="pg.lg.pair">differential pair</span></span>
             <span><i class="sw sw-ko"></i><span data-i18n="pg.lg.ko">keep-out</span></span>

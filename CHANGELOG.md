@@ -81,6 +81,11 @@
 - Docker mode works on Windows (board folder mounted at /work).
 
 ### Web
+- **Route it in the browser**: the playground's new button routes the placed board with a grid router
+  that runs in the page (quickroute.py: two layers, 45-degree grid moves straightened afterwards, vias,
+  neck-down at fine-pitch pads, netclass clearances to pads, tracks and the board edge, an exact clearance
+  check at the end) -- a preview of how the board routes, downloadable as a routed KiCad board. Ground is
+  left to the pour; the CLI still routes with Freerouting and checks with KiCad DRC.
 - **Playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
   footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
   keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the

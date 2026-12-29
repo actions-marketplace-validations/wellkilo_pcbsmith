@@ -1,6 +1,6 @@
-"""Entry point for the in-browser playground (Pyodide): spec text in, validation + placement +
-an SVG preview + an unrouted KiCad board out. Routing, DRC and fab outputs need KiCad and
-Freerouting, so they stay in the CLI."""
+"""Entry point for the in-browser playground (Pyodide): spec text in, validation + placement (+ a
+preview routing on a grid, quickroute.py) + an SVG preview + a KiCad board out. Freerouting, DRC
+and fab outputs need Java and KiCad, so they stay in the CLI."""
 
 from __future__ import annotations
 
@@ -12,8 +12,9 @@ from pathlib import Path
 __all__ = ["run", "catalog", "reference"]
 
 
-def run(spec_text: str) -> str:
-    """JSON: {ok, errors, warnings, svg, stats, kicad_pcb, kicad_pro, name}."""
+def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
+    """JSON: {ok, errors, warnings, svg, stats, kicad_pcb, kicad_pro, name}; with ``route`` the board
+    is also routed by the grid router and stats["routing"] says how far it got."""
     import yaml
 
     from .board import BoardWriter, write_project
@@ -51,6 +52,15 @@ def run(spec_text: str) -> str:
         res = place(d)
     except PlacementError as e:
         return fail([str(e)], d.warnings)
+    tracks, vias, routing, rats, notes = [], [], None, None, list(res.notes)
+    if route:
+        from .quickroute import quick_route
+        q = quick_route(d, budget_s=budget_s)
+        tracks, vias = q.tracks, q.vias
+        rats = {f.split(":")[0] for f in q.failed} | set(q.skipped)
+        routing = {"routed": q.routed, "total": q.total, "vias": len(q.vias), "seconds": q.seconds,
+                   "poured": q.skipped, "grid": q.grid, "failed": q.failed[:12]}
+        notes += [f"not routed in the browser: {f}" for f in q.failed[:12]]
     lines, skipped = assembly_lines(d)
     with tempfile.TemporaryDirectory() as tmp:
         pro = write_project(d, Path(tmp) / f"{d.name}.kicad_pro").read_text()
@@ -62,10 +72,12 @@ def run(spec_text: str) -> str:
         "back": sorted(c.ref for c in d.components.values() if c.bottom),
         "pairs": [{"name": dp.name, "nets": [dp.p, dp.n], "width": dp.width, "gap": dp.gap,
                    "ohm": dp.est_impedance, "controlled": dp.controlled} for dp in d.diff_pairs],
+        "routing": routing,
     }
     return json.dumps({
-        "ok": True, "name": d.name, "errors": [], "warnings": d.warnings + res.notes, "stats": stats,
-        "svg": board_svg(d), "kicad_pcb": dumps(BoardWriter(d).board_node()) + "\n", "kicad_pro": pro,
+        "ok": True, "name": d.name, "errors": [], "warnings": d.warnings + notes, "stats": stats,
+        "svg": board_svg(d, tracks=tracks or None, vias=vias, rats=rats),
+        "kicad_pcb": dumps(BoardWriter(d, tracks=tracks, vias=vias).board_node()) + "\n", "kicad_pro": pro,
     })
 
 

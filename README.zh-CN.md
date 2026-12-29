@@ -47,7 +47,8 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
   [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 74 行 YAML。
 * **浏览器里直接试**：[在线试用页面](https://wellkilo.github.io/pcbsmith/playground/)直接运行 pcbsmith 本身
   （Python 编译成 WebAssembly）：用一句话描述电路，Claude 帮你写规格（使用你自己的 API Key），或者直接粘贴规格，
-  就能看到所有元件摆好、带飞线的板子，还能下载 KiCad 板文件。
+  就能看到所有元件摆好，**还能直接在网页里布线**（页面内的网格布线器，属于预览；命令行版用 Freerouting 布线并跑 KiCad DRC），
+  最后下载 KiCad 板文件。
 * **默认可生产**：嘉立创工艺规则、接口自动朝向板边、遵守天线禁布区、自动修正过小的钻孔、排针每个引脚都印上网络名、
   输出嘉立创格式的 BOM 和贴片坐标文件，下单前还能实时查库存、按当天价格估算元件费。
 * **标准产出**：一个普通的 KiCad 10 工程：原理图（附 ERC 结果和 PDF）、与之关联的 PCB（DRC 会检查原理图和
@@ -235,7 +236,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 按嘉立创当天价格估算元件费（`pcbsmith stock`）
 - [x] 任意板形：圆形、多边形、直接用 SVG 矢量图，板内开孔
 - [x] 设计检查：ERC 发现不了的问题（CC 电阻、去耦、上拉、没人供电的电源网络……）
-- [ ] 网页版也能布线（WebAssembly 布线器），而不只是摆放
+- [x] 网页版也能布线：页面内运行的网格布线器（作为 Freerouting 之外的预览）
 - [ ] 除嘉立创外，支持更多板厂的工艺规则（PCBWay、OSH Park、Aisler）
 - [ ] BGA 扇出，并行总线（SDRAM、RGB 屏）的等长组
 

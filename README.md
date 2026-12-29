@@ -58,8 +58,9 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   is 74 lines of YAML.
 * **Try it in the browser**: the [playground](https://wellkilo.github.io/pcbsmith/playground/) runs
   pcbsmith itself (Python in WebAssembly) — describe a board in plain English and Claude writes the
-  spec (with your own API key), or paste one; see every part placed with its ratsnest, download the
-  KiCad board.
+  spec (with your own API key), or paste one; see every part placed, **route it right there** (a
+  grid router in the page — a preview; the CLI routes with Freerouting and checks with KiCad DRC) and
+  download the KiCad board.
 * **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
   readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files,
@@ -360,7 +361,7 @@ are a strong start; review power and safety-critical designs.
 - [x] parts cost at today's JLCPCB prices (`pcbsmith stock`)
 - [x] any board shape: round, polygon, an SVG drawing, with cut-outs
 - [x] design review for the mistakes ERC cannot see (CC resistors, decoupling, pull-ups, unfed rails...)
-- [ ] routing in the playground (a WebAssembly router), not just placement
+- [x] routing in the playground: a grid router that runs in the page (a preview next to Freerouting)
 - [ ] rules for more fabs (PCBWay, OSH Park, Aisler) next to JLCPCB
 - [ ] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
 

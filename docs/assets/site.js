@@ -55,7 +55,7 @@
     "faq.kicker": "常见问题", "faq.title": "大家常问的问题",
     "faq1.q": "需要安装 KiCad 吗？", "faq1.a": "不需要。只要装了 Docker，pcbsmith 就会使用官方 KiCad 镜像；如果本机装了 KiCad 9 或 10，则直接使用本机的。",
     "faq2.q": "这些板子真的能直接下单吗？", "faq2.a": "每个示例都通过了按嘉立创工艺设置的 KiCad DRC 和原理图 ERC，并附带嘉立创格式的 BOM 和 CPL。但自动检查不能证明电路设计本身正确，下单前请人工看一遍原理图 PDF，电源类设计尤其要注意。",
-    "faq3.q": "目前还做不了什么？", "faq3.a": "最多六层，暂不支持 BGA 扇出，网页版目前只能摆放、还不能布线。差分对在无法并行走线的地方会退回到等长补偿，阻抗也只是估算值。USB 2.0、CAN、RS-485 没问题，DDR、PCIe、射频匹配网络还不行。",
+    "faq3.q": "目前还做不了什么？", "faq3.a": "最多六层，暂不支持 BGA 扇出；网页版用一个简单的网格布线器布线（只是预览，Freerouting 和 KiCad DRC 在命令行版里运行）。差分对在无法并行走线的地方会退回到等长补偿，阻抗也只是估算值。USB 2.0、CAN、RS-485 没问题，DDR、PCIe、射频匹配网络还不行。",
     "faq4.q": "支持哪些 Agent？", "faq4.a": "任何能执行命令行或支持 MCP 的 Agent：Claude Code、Codex、Cursor、Claude Desktop 等，并自带一个现成的 Claude Code Skill。",
     "faq5.q": "能用任意元件吗？", "faq5.a": "可以。任何 KiCad 符号和封装都能用，需要贴片时补上 LCSC 料号即可。pcbsmith parts lcsc C2040 可以实时查单个料号，pcbsmith stock 可以检查整份 BOM。",
     "faq6.q": "收费吗？", "faq6.a": "免费，MIT 协议。KiCad 和 Freerouting 以独立程序的方式调用，你做出的板子完全归你所有。",
