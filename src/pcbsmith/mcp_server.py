@@ -45,6 +45,14 @@ TOOLS = [
         "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},
     },
     {
+        "name": "pcbsmith_import_part",
+        "description": "Import ANY LCSC/JLCPCB part by number (footprint, pin names, 3D model). Afterwards use it "
+                       "in the spec as `U1: {lcsc: C2040}`. Returns the pin names to connect to, the package and "
+                       "basic/extended status.",
+        "inputSchema": {"type": "object", "properties": {"code": {"type": "string", "description": "e.g. C2040"}},
+                        "required": ["code"]},
+    },
+    {
         "name": "pcbsmith_check",
         "description": "Validate a spec (YAML text or a path) and try placement. Fast, no KiCad needed. "
                        "Returns every error with the fix spelled out.",
@@ -138,6 +146,14 @@ def call_tool(name: str, args: dict) -> list[dict]:
             info["values"] = {p: sorted(d.get("values", {})) for p, d in e["packages"].items()}
         if "colors" in e:
             info["colors"] = sorted(e["colors"])
+        return [_text(info)]
+    if name == "pcbsmith_import_part":
+        from .easyeda import import_lcsc
+        imp = import_lcsc(str(args["code"]))
+        info = asdict(imp)
+        info.pop("pin_types", None)
+        info["pins"] = {k: v for k, v in imp.pins.items() if [k] != v}
+        info["usage"] = f"U1: {{lcsc: {imp.lcsc}}}"
         return [_text(info)]
     if name == "pcbsmith_lcsc_lookup":
         from .lcsc import lookup

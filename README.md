@@ -41,8 +41,9 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 * **Agent-first**: every error says exactly what to change; `--json` everywhere; an MCP server whose
   build tool returns the rendered board as an image the model can look at.
 * **Real parts**: a curated library whose LCSC numbers were verified against LCSC and JLCPCB
-  (with *basic*/*extended* status), plus **all ~23k KiCad symbols and footprints** with pin names
-  (`U1.TXD`, `U2.VDDIO`, ...).
+  (with *basic*/*extended* status), **all ~23k KiCad symbols and footprints** with pin names
+  (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
+  footprint, pin names and 3D model automatically.
 * **Manufacturable by default**: JLCPCB 2-layer design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
   readable silkscreen, JLCPCB-format BOM and pick-and-place files, live stock check before you order.
@@ -174,6 +175,7 @@ nets:
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed |
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |
+| `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |
 | `pcbsmith stock SPEC` | live JLCPCB stock + basic/extended check of the whole BOM, with the extended-part fee estimate |
 | `pcbsmith footprints QUERY` | search KiCad footprints |
 | `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | starter spec, format reference, environment check, setup, MCP server |
@@ -213,7 +215,7 @@ functional rather than pretty. Autorouted boards are a strong start; review powe
 
 - [x] KiCad schematic generation from the spec (ERC + PDF + PCB parity)
 - [ ] nicer schematic layout (functional blocks, power symbols)
-- [ ] import any LCSC part (footprint + symbol) by part number
+- [x] import any LCSC part (footprint + pin names + 3D model) by part number
 - [ ] 4-layer boards and bottom-side placement
 - [ ] differential pairs / length matching for USB HS
 - [ ] more curated parts and reference circuits (RP2040, STM32, CH32V, chargers, motor drivers)

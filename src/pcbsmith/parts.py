@@ -91,11 +91,14 @@ class PartLibrary:
             rp = self._resolve_curated(ref, entry)
         elif entry.get("symbol") or entry.get("footprint"):
             rp = self._resolve_kicad(ref, entry, kicad)
+        elif entry.get("lcsc"):
+            rp = self._resolve_lcsc(ref, entry)
         else:
-            raise PartError(f"{ref}: give either `part:` (curated library) or `symbol:`/`footprint:` (KiCad library)")
+            raise PartError(f"{ref}: give `part:` (curated library), `symbol:`/`footprint:` (KiCad library) "
+                            f"or just `lcsc: C2040` (any LCSC part, imported automatically)")
 
         # user overrides
-        if entry.get("lcsc"):
+        if entry.get("lcsc") and rp.key != "lcsc":
             rp.lcsc = str(entry["lcsc"]).strip().upper()
             if not rp.lcsc.startswith("C") or not rp.lcsc[1:].isdigit():
                 raise PartError(f"{ref}: lcsc must look like 'C25804', got {entry['lcsc']!r}")
@@ -210,6 +213,20 @@ class PartLibrary:
         if not rp.footprint_id:
             raise PartError(f"{ref}: curated part {key!r} has no footprint")
         return rp
+
+    def _resolve_lcsc(self, ref: str, entry: dict[str, Any]) -> ResolvedPart:
+        from .easyeda import ImportError_, import_lcsc
+        try:
+            imp = import_lcsc(str(entry["lcsc"]))
+        except ImportError_ as e:
+            raise PartError(f"{ref}: {e}") from None
+        letters = "".join(ch for ch in ref if ch.isalpha()) or imp.prefix
+        return ResolvedPart(key="lcsc", kind="part", prefix=letters, footprint_id=imp.footprint,
+                            value=str(entry.get("value") or imp.value), lcsc=imp.lcsc, jlc=imp.jlc,
+                            pins={k: list(v) for k, v in imp.pins.items()}, ambiguous=dict(imp.ambiguous),
+                            required=_as_list(entry.get("required")),
+                            description=f"{imp.description} [{imp.package}]".strip(),
+                            facing=entry.get("facing"), dnp=bool(entry.get("dnp", False)))
 
     def _resolve_kicad(self, ref: str, entry: dict[str, Any], kicad: KiCadLibrary) -> ResolvedPart:
         symbol_id = entry.get("symbol")

@@ -217,6 +217,32 @@ def cmd_parts(a) -> int:
                 else:
                     print(f"[kicad]   {r.get('symbol', ''):40s} {r.get('footprint', ''):45s} {r.get('description', '')[:50]}")
         return 0
+    if a.parts_cmd == "import":
+        from .easyeda import ImportError_, import_lcsc
+        try:
+            imp = import_lcsc(a.code, refresh=a.refresh)
+        except ImportError_ as err:
+            if a.json:
+                _print_json({"ok": False, "error": str(err)})
+            else:
+                _err(f"import failed: {err}")
+            return 3
+        from dataclasses import asdict
+        info = asdict(imp)
+        info.pop("pin_types", None)
+        info["usage"] = f"U1: {{lcsc: {imp.lcsc}}}"
+        if a.json:
+            _print_json(info)
+        else:
+            print(f"✓ {imp.lcsc}  {imp.value}  ({imp.package})  {imp.manufacturer}")
+            print(f"  footprint  {imp.footprint}  ({'SMD' if imp.smd else 'through-hole'}, 3D model: {'yes' if imp.model else 'no'})")
+            print(f"  jlcpcb     {imp.jlc or 'unknown'}")
+            names = {k: v for k, v in imp.pins.items() if [k] != v}
+            print(f"  pins       {names if names else 'pad numbers only'}")
+            if imp.ambiguous:
+                print(f"  ambiguous  {imp.ambiguous}")
+            print(f"  use it as  {info['usage']}")
+        return 0
     if a.parts_cmd == "lcsc":
         from .lcsc import lookup
         try:
@@ -381,6 +407,10 @@ def build_parser() -> argparse.ArgumentParser:
     pq.add_argument("--curated-only", action="store_true")
     pq.add_argument("--limit", type=int, default=15)
     pq.add_argument("--json", action="store_true")
+    pi = psub.add_parser("import", help="import any LCSC part (footprint, pin names, 3D model) by number")
+    pi.add_argument("code")
+    pi.add_argument("--refresh", action="store_true", help="download again even if cached")
+    pi.add_argument("--json", action="store_true")
     pc = psub.add_parser("lcsc", help="look up an LCSC/JLCPCB part number (live)")
     pc.add_argument("code")
     pc.add_argument("--json", action="store_true")

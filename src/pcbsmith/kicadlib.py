@@ -412,6 +412,9 @@ class KiCadLibrary:
 
     def footprint_path(self, lib_id: str) -> Path:
         lib, name = self.split_id(lib_id)
+        if lib == "LCSC":   # parts imported by LCSC number (see easyeda.py)
+            from .easyeda import footprint_dir
+            return footprint_dir() / f"{name}.kicad_mod"
         return self.fp_dir / f"{lib}.pretty" / f"{name}.kicad_mod"
 
     def has_footprint(self, lib_id: str) -> bool:

@@ -38,6 +38,9 @@ parts:                            # reference -> part. References: letters + num
   U2: {symbol: "Sensor:BME280", lcsc: C92489}  # footprint comes from the symbol
   U3: {symbol: "Timer:NE555D", footprint: "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"}
   Q1: {footprint: "Package_TO_SOT_SMD:SOT-23", lcsc: C20917, value: AO3400A}  # pins = pad numbers
+  # ANY LCSC part by number -- footprint, pin names and 3D model are imported automatically
+  # (`pcbsmith parts import C2040` shows the pin names first):
+  U4: {lcsc: C2040}
 
   # placement hints (all optional):
   #   edge: left|right|top|bottom     put the part on that board edge
@@ -57,7 +60,8 @@ use unit suffixes: +A, -A, +B, -B. Names with a slash (IO20/RXD) also answer to 
 
 Workflow for agents
 -------------------
-1. pcbsmith parts search "<chip>"   -> pick curated part or KiCad symbol (+ `parts lcsc Cxxxx` to verify)
+1. pcbsmith parts search "<chip>"   -> pick curated part or KiCad symbol (+ `parts lcsc Cxxxx` to verify),
+   or pcbsmith parts import Cxxxx  -> any LCSC part, then `{lcsc: Cxxxx}` in the spec
 2. write the spec; pcbsmith check spec.yaml --json   -> fix every error it lists
 3. pcbsmith build spec.yaml --json  -> read report.json: drc.errors, drc.unconnected, erc, advice
    (dense boards with QFN parts can take a few minutes to route; --effort fast skips the optimizer)

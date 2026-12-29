@@ -185,6 +185,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                              schematic=have_sch)
         writer.write(board_path)
         report.warnings += writer.fab_notes()
+        from .easyeda import copy_models
+        copy_models([c.footprint.name for c in design.components.values() if c.footprint.lib == "LCSC"], out)
 
     with _stage(report, "drc"):
         log("running KiCad DRC (and filling zones)")

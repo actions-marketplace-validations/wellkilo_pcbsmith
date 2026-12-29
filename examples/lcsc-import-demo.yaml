@@ -1,0 +1,25 @@
+# Every part except the header is pulled in by its LCSC number: pcbsmith imports the footprint,
+# pin names and 3D model from the EasyEDA/LCSC library on first use and caches them.
+name: lcsc-import-demo
+description: Every part imported by LCSC number (no curated parts, no KiCad library parts).
+parts:
+  J1: {lcsc: C165948, edge: left, facing: +y}   # USB-C receptacle
+  U1: {lcsc: C7519}                             # USBLC6-2SC6 ESD
+  U2: {lcsc: C84681}                            # CH340C
+  R1: {lcsc: C23186, near: J1}                  # 5.1k CC pull-downs
+  R2: {lcsc: C23186, near: J1}
+  C1: {lcsc: C14663, near: U2.VCC}              # 100nF
+  C2: {lcsc: C14663, near: U2.V3}
+  J2: {part: header, count: 4, edge: right}
+nets:
+  VBUS: [J1.VBUS, U1.5, U2.VCC, C1.1, J2.1]
+  GND:  [J1.GND, J1.EH, R1.2, R2.2, U1.2, U2.GND, C1.2, C2.2, J2.4]
+  CC1:  [J1.CC1, R1.1]
+  CC2:  [J1.CC2, R2.1]
+  DP:   [J1.DP1, J1.DP2, U1.1]
+  DN:   [J1.DN1, J1.DN2, U1.3]
+  DP_F: [U1.6, U2.D+]
+  DN_F: [U1.4, U2.D-]
+  V3:   [U2.V3, C2.1]
+  TXD:  [U2.TXD, J2.2]
+  RXD:  [U2.RXD, J2.3]
