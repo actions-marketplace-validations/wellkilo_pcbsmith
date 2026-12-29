@@ -14,7 +14,7 @@ writes a short YAML spec, pcbsmith does placement, autorouting, KiCad DRC and fa
 [![KiCad 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366.svg)](https://www.kicad.org/)
 [![Website](https://img.shields.io/badge/website-wellkilo.github.io%2Fpcbsmith-3ddc97.svg)](https://wellkilo.github.io/pcbsmith/)
 
-**[Website](https://wellkilo.github.io/pcbsmith/)** · [English](https://github.com/wellkilo/pcbsmith/blob/main/README.md) · [中文](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)
+**[Website](https://wellkilo.github.io/pcbsmith/)** · **[Try it in your browser](https://wellkilo.github.io/pcbsmith/playground/)** · [English](https://github.com/wellkilo/pcbsmith/blob/main/README.md) · [中文](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)
 
 <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/demo.gif" width="800" alt="pcbsmith demo: a YAML spec becomes a placed, routed, DRC-clean ESP32-C3 board">
 
@@ -44,9 +44,13 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (with *basic*/*extended* status), **all ~23k KiCad symbols and footprints** with pin names
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
   footprint, pin names and 3D model automatically.
-* **2 or 4 layers, both sides**: `layers: 4` adds a solid ground plane (JLCPCB's JLC04161H-7628
-  stackup), `side: bottom` puts parts on the back, and USB pairs become **length-matched differential
-  pairs** (90 Ω width/gap solved for the stackup) — the skew is re-checked by KiCad's own DRC.
+* **2, 4 or 6 layers, both sides**: `layers: 4|6` adds solid ground planes (JLCPCB's stackups),
+  `side: bottom` puts parts on the back, `rules: {hdi: true}` allows laser microvias and buried vias,
+  and USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
+  stackup, routed side by side) — the skew is re-checked by KiCad's own DRC.
+* **Try it in the browser**: the [playground](https://wellkilo.github.io/pcbsmith/playground/) runs
+  pcbsmith itself (Python in WebAssembly) — paste a spec, see every part placed with its ratsnest,
+  download the KiCad board.
 * **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
   readable silkscreen, JLCPCB-format BOM and pick-and-place files, live stock check before you order.
@@ -197,7 +201,7 @@ diff_pairs:
 | command | what it does |
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, renders, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
-| `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed |
+| `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it) |
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |
 | `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |
@@ -219,10 +223,16 @@ diff_pairs:
   symbols, so DRC also checks schematic/PCB parity.
 * **Layers & sides** — back-side parts are mirrored exactly the way KiCad flips a footprint, and placement
   keeps one occupancy map per side (through-hole parts block both). On 4 layers, In1 is a solid GND plane
-  (every ground pin gets its own via), In2 carries signals plus a pour of the main supply.
-* **Differential pairs** — pair nets get their own class (width/gap from a Hammerstad–Jensen microstrip
-  model on 4 layers). After routing, the shorter net gets serpentine bumps on the side away from its
-  partner, checked against all other copper; a `.kicad_dru` skew rule lets KiCad DRC verify the result.
+  (every ground pin gets its own via), In2 carries signals plus a pour of the main supply; on 6 layers
+  In1 and In4 are GND planes, so both outer layers have the same impedance. With `hdi`, Freerouting may
+  use 0.1 mm laser microvias (outer layer to its plane) and buried vias, written as KiCad micro/buried vias
+  with JLCPCB HDI rules.
+* **Differential pairs** — before autorouting, each pair is routed as one "fat" trace on a 0.1 mm grid
+  (A*, 45° moves), split into two parallel tracks with fan-ins to the pins, checked against all copper
+  and handed to Freerouting as protected wiring. Placement leaves room in front of pair pins and turns
+  parts so the pair can run straight (polarity included); ESD arrays are crossed flow-through. After
+  routing, the shorter net gets serpentine bumps on the side away from its partner, and a `.kicad_dru`
+  skew rule lets KiCad DRC verify the result.
 * **Checking & outputs** — `kicad-cli` fills the copper pours, runs DRC with JLCPCB rules, plots Gerbers and
   drill files and renders 3D previews. BOM/CPL are written in JLCPCB's format with rotation corrections.
 
@@ -230,7 +240,7 @@ diff_pairs:
 
 | | input | placement | routing | DRC'd fab files | headless |
 |---|---|---|---|---|---|
-| **pcbsmith** | YAML spec (agent-written) | ✅ auto, both sides | ✅ auto (Freerouting), 2/4 layers, length-matched pairs | ✅ schematic + Gerbers + BOM + CPL | ✅ CLI / MCP / Docker |
+| **pcbsmith** | YAML spec (agent-written) | ✅ auto, both sides | ✅ auto (Freerouting), 2/4/6 layers, coupled pairs | ✅ schematic + Gerbers + BOM + CPL | ✅ CLI / MCP / Docker |
 | KiCad MCP servers | chat → GUI actions | manual / agent-driven | partial | via KiCad | needs KiCad running |
 | atopile / tscircuit / SKiDL | code (own language) | manual in KiCad / own editor | manual / experimental | via KiCad | partial |
 | text-to-schematic tools | prompt | — | — | schematic only | ✅ |
@@ -239,10 +249,11 @@ pcbsmith happily coexists with these: its output is a plain KiCad project.
 
 ## Limitations
 
-Up to 4 layers. Differential pairs are routed net by net and then length-matched, not routed as coupled
-pairs, and impedance numbers are closed-form estimates — fine for USB 2.0, CAN, RS-485, LVDS at modest
-speeds, not for DDR, PCIe or RF matching networks (order JLCPCB impedance control for guaranteed values).
-Autorouted boards are a strong start; review power and safety-critical designs.
+Up to 6 layers. Coupled pair routing works joint by joint and falls back to length matching where the
+pair cannot run side by side (no room, or the polarity flips between the ends); impedance numbers are
+closed-form estimates — fine for USB 2.0, CAN, RS-485, LVDS at modest speeds, not for DDR, PCIe or RF
+matching networks (order JLCPCB impedance control for guaranteed values). Autorouted boards are a strong
+start; review power and safety-critical designs.
 
 ## Roadmap
 
@@ -252,9 +263,12 @@ Autorouted boards are a strong start; review power and safety-critical designs.
 - [x] 4-layer boards (solid GND plane, JLC04161H-7628 stackup) and bottom-side placement
 - [x] differential pairs: impedance-sized width/gap, length matching, KiCad skew check
 - [x] more curated parts and reference circuits (RP2040, STM32, CH32V, chargers, motor drivers)
-- [ ] coupled differential-pair routing (keep both nets side by side, not just length-matched)
-- [ ] 6-layer stackups, blind/buried vias
-- [ ] web playground: paste a spec, get a board in the browser
+- [x] coupled differential-pair routing (both nets side by side, not just length-matched)
+- [x] 6-layer stackups, blind/buried (HDI) vias
+- [x] web playground: paste a spec, get it placed in the browser
+- [ ] routing in the playground (a WebAssembly router), not just placement
+- [ ] rules for more fabs (PCBWay, OSH Park, Aisler) next to JLCPCB
+- [ ] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

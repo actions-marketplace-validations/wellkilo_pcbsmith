@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pcbsmith playground — place a board in your browser</title>
+  <meta name="description" content="Paste a pcbsmith spec and get parts placed on a board, right in your browser: validation, auto-placement, a live preview with the ratsnest, and an unrouted KiCad board to download.">
+  <link rel="canonical" href="https://wellkilo.github.io/pcbsmith/playground/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#070d0b">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="pcbsmith playground — text-to-PCB in your browser">
+  <meta property="og:description" content="Paste a spec, get parts placed on a board in your browser. Then pip install pcbsmith to route it, check it and order it.">
+  <meta property="og:image" content="https://wellkilo.github.io/pcbsmith/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/playground.css">
+</head>
+<body>
+  <header class="nav" id="top">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../" aria-label="pcbsmith home">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3" fill="#0f2a1f" stroke="#3ddc97" stroke-width="1.6"/><rect x="12" y="12" width="8" height="8" rx="1.5" fill="#f2b366"/><g stroke="#3ddc97" stroke-width="1.6" stroke-linecap="round"><path d="M11 7V3M16 7V3M21 7V3M11 25v4M16 25v4M21 25v4M7 11H3M7 16H3M7 21H3M25 11h4M25 16h4M25 21h4"/></g></svg>
+        <span>pcbsmith</span>
+      </a>
+      <nav class="links" aria-label="sections">
+        <a href="../#examples" data-i18n="nav.examples">Examples</a>
+        <a href="../#how" data-i18n="nav.how">How it works</a>
+        <a href="./" class="on" data-i18n="nav.play">Playground</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="lang" id="lang" type="button" aria-label="Switch language">中文</button>
+        <a class="btn btn-ghost btn-sm gh" href="https://github.com/wellkilo/pcbsmith" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span data-i18n="nav.star">Star</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="pg">
+    <div class="wrap">
+      <div class="pg-head">
+        <div>
+          <p class="kicker" data-i18n="pg.kicker">Playground</p>
+          <h1 data-i18n="pg.title">Place a board in your browser</h1>
+          <p class="sub" data-i18n="pg.sub">pcbsmith runs right here (Python in WebAssembly): it checks your spec, places every part and shows the board with its ratsnest. Routing, DRC and the files for JLCPCB need KiCad — one pip install away.</p>
+        </div>
+      </div>
+
+      <div class="pg-grid">
+        <section class="code-card pg-editor" aria-label="spec">
+          <div class="code-head">
+            <label class="file" for="example"><span data-i18n="pg.example">Example</span>
+              <select id="example" class="pg-select"></select>
+            </label>
+            <div class="pg-actions">
+              <button class="btn btn-ghost btn-sm" id="share" type="button" data-i18n="pg.share">Copy link</button>
+              <button class="btn btn-primary btn-sm" id="run" type="button" disabled><span data-i18n="pg.run">Place it</span> <kbd>Ctrl ⏎</kbd></button>
+            </div>
+          </div>
+          <textarea id="spec" class="pg-text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="pcbsmith spec (YAML)"></textarea>
+        </section>
+
+        <section class="pg-out" aria-live="polite">
+          <div class="pg-status" id="status"><span class="spinner"></span><span id="status-text" data-i18n="pg.loading">Loading Python and pcbsmith (about 12 MB, cached afterwards)…</span></div>
+          <div class="pg-stats" id="stats" hidden></div>
+          <div class="pg-board" id="board" hidden></div>
+          <div class="pg-legend" id="legend" hidden>
+            <span><i class="sw sw-top"></i><span data-i18n="pg.lg.top">top pads</span></span>
+            <span><i class="sw sw-back"></i><span data-i18n="pg.lg.back">back-side pads</span></span>
+            <span><i class="sw sw-rat"></i><span data-i18n="pg.lg.rat">ratsnest (to route)</span></span>
+            <span><i class="sw sw-pair"></i><span data-i18n="pg.lg.pair">differential pair</span></span>
+            <span><i class="sw sw-ko"></i><span data-i18n="pg.lg.ko">keep-out</span></span>
+          </div>
+          <ul class="pg-msgs" id="msgs"></ul>
+          <div class="pg-next" id="next" hidden>
+            <button class="btn btn-ghost btn-sm" id="dl-pcb" type="button" data-i18n="pg.dl">Download KiCad board (unrouted)</button>
+            <button class="btn btn-ghost btn-sm" id="dl-spec" type="button" data-i18n="pg.dlspec">Download spec</button>
+            <div class="install pg-install"><span class="prompt">$</span><code id="cmd">pip install pcbsmith &amp;&amp; pcbsmith build board.yaml</code></div>
+            <p class="pg-hint" data-i18n="pg.hint">The build adds autorouting (Freerouting), the schematic with ERC, KiCad DRC, Gerbers, BOM and CPL. Parts imported by LCSC number and the full KiCad library also need the CLI.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap foot-inner">
+      <span>pcbsmith · MIT · <a href="https://github.com/wellkilo/pcbsmith">GitHub</a> · <a href="https://pypi.org/project/pcbsmith/">PyPI</a></span>
+      <span class="dim" data-i18n="pg.foot">Runs on Pyodide. KiCad library subset: CC-BY-SA 4.0 (see KICAD-LIBRARIES.txt).</span>
+    </div>
+  </footer>
+
+  <script src="../assets/playground.js" defer></script>
+</body>
+</html>

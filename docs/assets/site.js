@@ -7,6 +7,7 @@
   const ZH = {
     "skip": "跳到正文",
     "nav.examples": "示例", "nav.how": "工作原理", "nav.agents": "接入 Agent", "nav.compare": "对比", "nav.faq": "常见问题",
+    "nav.play": "在线试用", "cta.play": "在浏览器里试试",
     "nav.star": "Star",
     "hero.eyebrow": "开源 · MIT · KiCad 10 · 为 AI Agent 打造",
     "hero.title": "描述你的电路，<br><span class=\"grad\">拿到能直接<br>下单的电路板。</span>",

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 — unreleased
+
+- **Coupled differential-pair routing**: each pair is routed before the autorouter as one fat trace
+  (A* on a 0.1 mm grid, 45° moves, no folds), split into two parallel tracks with fan-ins and passed
+  to Freerouting as protected wiring. Placement keeps the area in front of pair pins free and turns
+  parts so the pair runs straight with the right polarity; ESD arrays are crossed flow-through with
+  room left for their GND/VBUS vias. Joints that cannot be coupled fall back to the autorouter, and
+  a board the autorouter cannot finish around the pairs is routed again without them. On by default
+  for 4/6-layer boards (`diff_pairs: {USB: {..., coupled: true|false}}`).
+- **6-layer boards** (`board.layers: 6`, JLC06161H-2116 stackup): In1 and In4 GND planes, In2/In3
+  routing with GND and supply pours; `pcbsmith build --layers 6`.
+- **HDI vias** (`rules: {hdi: true}`): 0.25/0.1 mm laser microvias between each outer layer and its
+  neighbour plus buried vias on 6 layers, read back from Freerouting, written as KiCad micro/buried
+  vias, with JLCPCB HDI rules in the custom DRC file; drill files per via span.
+- **Web playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
+  footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
+  keep-outs, an unrouted KiCad board to download, shareable links.
+- `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`).
+- README demo GIF redrawn at 2× (1600×900) with ffmpeg palettes, plus a 4-layer scene.
+- Fix: the last symbol of a KiCad symbol library failed to parse ("unbalanced ')'").
+- Serpentines are no longer stacked on earlier serpentines.
+
 ## 0.2.0 — 2026-12-29
 
 - **4-layer boards** (`board.layers: 4`): JLCPCB JLC04161H-7628 stackup written into the board,

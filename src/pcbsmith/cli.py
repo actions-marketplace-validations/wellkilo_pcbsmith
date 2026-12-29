@@ -142,6 +142,10 @@ def cmd_check(a) -> int:
             result["board"] = [d.board.width, d.board.height]
             result["placement"] = {c.ref: [c.x, c.y, c.rot] for c in d.components.values()}
             result["placement_hpwl_mm"] = res.hpwl
+            if a.svg:
+                from .preview import board_svg
+                Path(a.svg).write_text(board_svg(d), encoding="utf-8")
+                result["svg"] = a.svg
         except PlacementError as e:
             result["ok"] = False
             result["errors"] = [str(e)]
@@ -407,6 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("check", help="validate a spec (and try placement) without KiCad")
     c.add_argument("spec")
     c.add_argument("--no-place", action="store_true")
+    c.add_argument("--svg", metavar="FILE", help="write a placement preview (SVG: parts, pads, ratsnest)")
     c.add_argument("--json", action="store_true")
     c.set_defaults(func=cmd_check)
 

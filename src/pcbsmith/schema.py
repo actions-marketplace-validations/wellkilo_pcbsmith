@@ -25,6 +25,8 @@ rules:                            # optional; defaults are JLCPCB-safe
   power_track: 0.5                # width for power/ground nets (mm)
   clearance: 0.2                  # copper-to-copper (mm)
   via: {diameter: 0.6, drill: 0.3}
+  hdi: false                      # true (4/6 layers): laser microvias 0.25/0.1 mm (outer <-> first inner
+                                  # layer) and buried vias -- JLCPCB HDI service, costs more
   placement_gap: 0.6              # extra space between part courtyards (mm)
   near_gap: 0.15                  # spacing between a `near:` part and its target (raise to 0.3-0.5 to
                                   # leave more routing room around dense QFNs: faster routing)
@@ -63,6 +65,7 @@ nets:                             # net name -> list of REF.PIN
 
 diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
+  # on 4/6-layer boards both nets are routed side by side first (`coupled: false` to skip that);
   # lengths are matched after routing (serpentines) and checked by KiCad DRC (skew rule).
   # 4-layer boards: width/gap solved for the impedance over the In1 ground plane (gap: 0.15 default);
   # 2-layer boards cannot control impedance (plane 1.5 mm away) -- tight coupling + length matching only.
@@ -121,6 +124,7 @@ def spec_json_schema() -> dict:
                 "planes": {"type": "array", "items": {"type": "string"}, "maxItems": 2}}},
             "rules": {"type": "object", "properties": {
                 "track": num, "power_track": num, "clearance": num, "edge_clearance": num, "placement_gap": num,
+                "hdi": {"type": "boolean"},
                 "via": {"type": "object", "properties": {"diameter": num, "drill": num}}}},
             "parts": {"type": "object", "patternProperties": {"^[A-Za-z]+[0-9]+$": part},
                       "additionalProperties": False},

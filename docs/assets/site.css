@@ -60,6 +60,7 @@ code, pre { font-family: var(--mono); }
 .brand:hover { color: var(--text); }
 .logo { width: 30px; height: 30px; }
 .links { display: flex; gap: 22px; margin-left: 8px; }
+.links a.nav-play { color: var(--copper); }
 .links a { color: var(--muted); font-size: 14.5px; font-weight: 500; }
 .links a:hover { color: var(--text); }
 .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }

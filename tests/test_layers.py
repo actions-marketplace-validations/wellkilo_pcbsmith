@@ -303,3 +303,25 @@ def test_coupled_pair_routing(kicad_lib):
     assert len(far) <= 2
     d2 = load_design({**spec, "board": {"size": [40, 24]}}, kicad=kicad_lib)
     assert not d2.diff_pairs[0].coupled               # 2 layers: length matching only, unless asked
+
+
+# ---------------------------------------------------------------------- preview + playground
+
+def test_preview_svg_and_playground(kicad_lib):
+    import json
+    import xml.etree.ElementTree as ET
+
+    from pcbsmith.playground import run
+    from pcbsmith.preview import board_svg
+    d = load_design(_bottom_spec(), kicad=kicad_lib)
+    place(d)
+    svg = board_svg(d)
+    root = ET.fromstring(svg)                         # well-formed
+    assert root.tag.endswith("svg") and "R1" in svg and "#5b9bd5" in svg   # back-side pads drawn blue
+    import yaml
+    r = json.loads(run(yaml.safe_dump(tiny_spec())))
+    assert r["ok"] and r["stats"]["parts"] == 3 and r["kicad_pcb"].startswith("(kicad_pcb")
+    bad = json.loads(run("parts:\n  U1: {part: ams1117}\nnets: {}\n"))
+    assert not bad["ok"] and any("ams1117" in e for e in bad["errors"])
+    online = json.loads(run("parts:\n  U1: {lcsc: C2040}\nnets: {}\n"))
+    assert not online["ok"] and "CLI" in online["errors"][0]

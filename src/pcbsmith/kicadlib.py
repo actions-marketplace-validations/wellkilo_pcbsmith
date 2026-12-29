@@ -380,8 +380,9 @@ def _symbol_blocks(text: str) -> dict[str, tuple[int, int]]:
     """
     starts = [(m.start(), m.group(1)) for m in re.finditer(r'(?m)^\t\(symbol "((?:[^"\\]|\\.)*)"', text)]
     out: dict[str, tuple[int, int]] = {}
+    lib_end = len(text.rstrip()) - 1          # the library's own closing parenthesis
     for i, (pos, name) in enumerate(starts):
-        end = starts[i + 1][0] if i + 1 < len(starts) else len(text)
+        end = starts[i + 1][0] if i + 1 < len(starts) else lib_end
         out[name.replace('\\"', '"')] = (pos, end)
     return out
 

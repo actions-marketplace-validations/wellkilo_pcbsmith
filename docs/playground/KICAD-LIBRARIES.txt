@@ -1,0 +1,8 @@
+kicadlib.json holds a subset of the KiCad footprint and symbol libraries
+(https://gitlab.com/kicad/libraries), used by the playground to resolve pcbsmith's curated parts.
+
+The KiCad libraries are licensed under CC-BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/),
+with this exception: to the extent that the creation of electronic designs that use 'Licensed
+Material' can be considered to be 'Adapted Material', the copyright holder waives article 3 of the
+license with respect to these designs and any generated files which use data provided as part of
+the 'Licensed Material'. (c) The KiCad library contributors.

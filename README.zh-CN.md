@@ -13,7 +13,7 @@ YAML 规格，pcbsmith 负责布局、布线、KiCad DRC 和全部生产文件�
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![官网](https://img.shields.io/badge/官网-wellkilo.github.io%2Fpcbsmith-3ddc97.svg)](https://wellkilo.github.io/pcbsmith/)
 
-**[官网](https://wellkilo.github.io/pcbsmith/)** · [English](https://github.com/wellkilo/pcbsmith/blob/main/README.md) · [中文](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)
+**[官网](https://wellkilo.github.io/pcbsmith/)** · **[在浏览器里试用](https://wellkilo.github.io/pcbsmith/playground/)** · [English](https://github.com/wellkilo/pcbsmith/blob/main/README.md) · [中文](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)
 
 <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/demo.gif" width="800" alt="pcbsmith 演示：YAML 规格变成自动布局、布线、DRC 通过的 ESP32-C3 电路板">
 
@@ -38,9 +38,11 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 * **真实元件**：精选库里的每个料号都在立创商城和嘉立创接口上核对过（含基础库/扩展库标记），
   可以直接用 **KiCad 全部约 2.3 万个符号和封装**，按引脚名连线（`U1.TXD`、`U2.VDDIO`），
   还能**按料号使用任意立创元件**：写 `U1: {lcsc: C2040}` 就会自动导入封装、引脚名和 3D 模型。
-* **双层或四层、双面贴装**：`layers: 4` 增加一整层完整地平面（嘉立创 JLC04161H-7628 叠层），
-  `side: bottom` 把元件放到背面，USB 数据线自动作为**等长差分对**布线（四层板按叠层算出 90 Ω 的线宽/线距），
-  等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
+* **双层、四层或六层，双面贴装**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
+  `side: bottom` 把元件放到背面，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
+  等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走），等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
+* **浏览器里直接试**：[在线试用页面](https://wellkilo.github.io/pcbsmith/playground/)直接运行 pcbsmith 本身
+  （Python 编译成 WebAssembly）：粘贴规格，就能看到所有元件摆好、带飞线的板子，还能下载 KiCad 板文件。
 * **默认可生产**：嘉立创工艺规则、接口自动朝向板边、遵守天线禁布区、自动修正过小的钻孔、
   输出嘉立创格式的 BOM 和贴片坐标文件。
 * **标准产出**：一个普通的 KiCad 10 工程：原理图（附 ERC 结果和 PDF）、与之关联的 PCB（DRC 会检查原理图和
@@ -138,7 +140,7 @@ diff_pairs:
 | 命令 | 作用 |
 |---|---|
 | `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、渲染图、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
-| `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad |
+| `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
 | `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索 |
 | `pcbsmith parts lcsc C2040` | 实时查询立创/嘉立创：型号、封装、基础/扩展库、库存 |
 | `pcbsmith parts import C2040` | 按料号导入任意立创元件（封装、引脚名、3D 模型），之后写 `{lcsc: C2040}` 即可使用 |
@@ -147,8 +149,8 @@ diff_pairs:
 
 ## 当前限制
 
-最多四层。差分对是先逐根布线、再做等长补偿，并不是两根线并行耦合布线；阻抗是解析公式的估算值。
-USB 2.0、CAN、RS-485 和中低速 LVDS 没问题，DDR、PCIe、射频匹配网络不行（需要保证阻抗请在嘉立创下单时选阻抗管控）。
+最多六层。差分对按段并行耦合布线，某一段放不下（空间不够，或两端极性相反需要交叉）时退回到逐根布线 + 等长补偿；
+阻抗是解析公式的估算值。USB 2.0、CAN、RS-485 和中低速 LVDS 没问题，DDR、PCIe、射频匹配网络不行（需要保证阻抗请在嘉立创下单时选阻抗管控）。
 自动布线是很好的起点，电源类和安全相关的设计请人工复核。
 
 ## 路线图
@@ -159,9 +161,12 @@ USB 2.0、CAN、RS-485 和中低速 LVDS 没问题，DDR、PCIe、射频匹配�
 - [x] 四层板（完整地平面，JLC04161H-7628 叠层）和背面贴装
 - [x] 差分对：按阻抗算线宽线距、等长补偿、KiCad skew 检查
 - [x] 更多精选元件和参考电路（RP2040、STM32、CH32V、充电、电机驱动）
-- [ ] 差分对并行耦合布线（不仅等长，而且两根线始终贴在一起）
-- [ ] 六层板、盲埋孔
-- [ ] 网页版：粘贴规格，直接在浏览器里出板
+- [x] 差分对并行耦合布线（不仅等长，而且两根线贴在一起走）
+- [x] 六层板、盲埋孔（HDI）
+- [x] 网页版：粘贴规格，直接在浏览器里摆板
+- [ ] 网页版也能布线（WebAssembly 布线器），而不只是摆放
+- [ ] 除嘉立创外，支持更多板厂的工艺规则（PCBWay、OSH Park、Aisler）
+- [ ] BGA 扇出，并行总线（SDRAM、RGB 屏）的等长组
 
 ## 开源协议
 
