@@ -98,6 +98,8 @@
 - README demo GIF redrawn at 2× (1600×900) with ffmpeg palettes, plus a 4-layer scene.
 
 ### Fixes
+- Placement on outlines with many corners (SVG drawings) is ~25x faster: polygon containment looks
+  only at the edges near a part (an edge index), with the same exact result.
 - Windows: a router that has to be stopped is stopped with everything it started (`taskkill /T`); the
   test suite runs on Windows and macOS in CI.
 - Silkscreen text is measured with KiCad's real stroke-font width (capitals advance ~0.95 x size, not
