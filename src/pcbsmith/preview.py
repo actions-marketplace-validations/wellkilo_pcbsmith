@@ -133,5 +133,13 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
         out.append(f'<text x="{_f(c.x)}" y="{_f(c.y)}" font-size="{_f(size)}" fill="{fill}" fill-opacity="0.9" '
                    f'text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b2a1f" '
                    f'stroke-width="{_f(size * 0.18)}">{escape(c.ref)}</text>')
+    # connector pin labels, as they will be printed on the silkscreen
+    if all(c.placed for c in design.components.values()):
+        from .silk import layout_pin_labels
+        for lab in layout_pin_labels(design):
+            rot = f' transform="rotate({_f(-lab.angle)} {_f(lab.x)} {_f(lab.y)})"' if lab.angle else ""
+            out.append(f'<text x="{_f(lab.x)}" y="{_f(lab.y)}" font-size="{_f(lab.size)}" fill="#f4f1e8" '
+                       f'fill-opacity="0.85" text-anchor="middle" dominant-baseline="central"{rot}>'
+                       f'{escape(lab.text)}</text>')
     out.append("</svg>")
     return "\n".join(out)

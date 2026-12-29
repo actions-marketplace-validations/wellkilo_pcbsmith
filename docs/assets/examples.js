@@ -61,31 +61,31 @@ window.PCBSMITH_EXAMPLES = [
    "parts": 18,
    "width": 58.0,
    "layers": 4,
-   "height": 35.0,
-   "vias": 30,
-   "track": 352.3,
+   "height": 38.0,
+   "vias": 29,
+   "track": 395.2,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 9,
    "extended": 4,
-   "seconds": 98
+   "seconds": 76
   },
   "views": {
    "iso": {
     "src": "assets/img/esp32s3-4layer-iso.webp",
     "w": 1400,
-    "h": 1042
+    "h": 1052
    },
    "top": {
     "src": "assets/img/esp32s3-4layer-top.webp",
     "w": 1400,
-    "h": 903
+    "h": 966
    },
    "bottom": {
     "src": "assets/img/esp32s3-4layer-bottom.webp",
     "w": 1400,
-    "h": 944
+    "h": 1004
    },
    "3d": {
     "src": "assets/glb/esp32s3-4layer.glb"
@@ -113,14 +113,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 31.0,
    "layers": 2,
    "height": 30.0,
-   "vias": 16,
-   "track": 414.2,
+   "vias": 18,
+   "track": 409.3,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 154
+   "seconds": 136
   },
   "views": {
    "iso": {
@@ -131,7 +131,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1192
+    "h": 1193
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -159,14 +159,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 50.0,
    "layers": 2,
    "height": 38.0,
-   "vias": 36,
-   "track": 785.3,
+   "vias": 48,
+   "track": 808.7,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 414
+   "seconds": 365
   },
   "views": {
    "iso": {
@@ -177,7 +177,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 1088
+    "h": 1089
    },
    "3d": {
     "src": "assets/glb/rp2040-minimal.glb"
@@ -202,28 +202,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# USB-C to UART adapter with CH340C (no crystal needed), 5 V and 3.3 V outputs on a 6-pin header.\nname: ch340c-usb-uart\ndescription: CH340C USB-to-serial adapter with auto-reset DTR line and 3.3 V regulator.\n\nboard:\n  corner_radius: 1\n\nparts:\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: ch340c}\n  C1: {part: capacitor, value: 100nF, near: U1.VCC}\n  C2: {part: capacitor, value: 100nF, near: U1.V3}   # V3 decoupling at 5 V supply\n  C3: {part: capacitor, value: 10uF}\n  U2: {part: xc6206-3.3}\n  C4: {part: capacitor, value: 1uF, near: U2.VIN}\n  C5: {part: capacitor, value: 1uF, near: U2.VOUT}\n  R3: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                       # power LED\n  J2: {part: header, count: 6, edge: right}           # GND 3V3 5V TXD RXD DTR\n\nnets:\n  VBUS: [J1.VBUS, U1.VCC, C1.1, C3.1, U2.VIN, C4.1, J2.3, R3.1]\n  GND:  [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, U2.GND, C4.2, C5.2, D1.K, J2.1]\n  CC1:  [J1.CC1, R1.1]\n  CC2:  [J1.CC2, R2.1]\n  USB_DP: [J1.DP, U1.UD+]\n  USB_DN: [J1.DN, U1.UD-]\n  V3:   [U1.V3, C2.1]\n  3V3:  [U2.VOUT, C5.1, J2.2]\n  TXD:  [U1.TXD, J2.4]\n  RXD:  [U1.RXD, J2.5]\n  DTR:  [U1.DTR, J2.6]\n  LED:  [R3.2, D1.A]\n",
   "stats": {
    "parts": 13,
-   "width": 29.0,
+   "width": 32.0,
    "layers": 2,
    "height": 21.0,
    "vias": 5,
-   "track": 302.8,
+   "track": 241.0,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 92
+   "seconds": 73
   },
   "views": {
    "iso": {
     "src": "assets/img/ch340c-usb-uart-iso.webp",
     "w": 1400,
-    "h": 1040
+    "h": 1046
    },
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 1025
+    "h": 950
    },
    "3d": {
     "src": "assets/glb/ch340c-usb-uart.glb"
@@ -251,20 +251,20 @@ window.PCBSMITH_EXAMPLES = [
    "width": 40.0,
    "layers": 2,
    "height": 26.0,
-   "vias": 6,
-   "track": 160.9,
+   "vias": 4,
+   "track": 166.5,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 6,
    "extended": 1,
-   "seconds": 56
+   "seconds": 54
   },
   "views": {
    "iso": {
     "src": "assets/img/usb-c-led-iso.webp",
     "w": 1400,
-    "h": 1059
+    "h": 1060
    },
    "top": {
     "src": "assets/img/usb-c-led-top.webp",
@@ -294,28 +294,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# The classic: an NE555 astable LED blinker (~1.4 Hz), powered from a 2-pin header (5-12 V).\nname: ne555-blinker\ndescription: NE555 astable multivibrator blinking an LED, 5-12 V input.\n\nboard:\n  corner_radius: 1\n\nparts:\n  J1: {part: header, count: 2, edge: left}         # power in: 1 = VCC, 2 = GND\n  U1: {part: ne555}\n  R1: {part: resistor, value: 10k}                 # RA\n  R2: {part: resistor, value: 47k}                 # RB -> f = 1.44 / ((10k + 94k) * 10uF) ~ 1.4 Hz\n  C1: {part: capacitor, value: 10uF}               # timing capacitor\n  C2: {part: capacitor, value: 10nF, near: U1.CONT}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  R3: {part: resistor, value: 1k}\n  D1: {part: led, color: red}\n\nnets:\n  VCC:  [J1.1, U1.VCC, U1.RST, R1.1, C3.1]\n  GND:  [J1.2, U1.GND, C1.2, C2.2, C3.2, D1.K]\n  DIS:  [U1.DISCH, R1.2, R2.1]\n  THR:  [U1.THRES, U1.TRIG, R2.2, C1.1]\n  CTL:  [U1.CONT, C2.1]\n  OUT:  [U1.OUT, R3.1]\n  LED:  [R3.2, D1.A]\n",
   "stats": {
    "parts": 9,
-   "width": 18.0,
+   "width": 20.0,
    "layers": 2,
    "height": 16.0,
-   "vias": 3,
-   "track": 80.6,
+   "vias": 4,
+   "track": 82.6,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 58
+   "seconds": 56
   },
   "views": {
    "iso": {
     "src": "assets/img/ne555-blinker-iso.webp",
     "w": 1400,
-    "h": 1005
+    "h": 1013
    },
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1123
+    "h": 1121
    },
    "3d": {
     "src": "assets/glb/ne555-blinker.glb"
@@ -342,25 +342,25 @@ window.PCBSMITH_EXAMPLES = [
    "parts": 11,
    "width": 26.0,
    "layers": 2,
-   "height": 31.0,
-   "vias": 5,
-   "track": 127.3,
+   "height": 35.0,
+   "vias": 8,
+   "track": 136.7,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 5,
    "extended": 3,
-   "seconds": 61
+   "seconds": 60
   },
   "views": {
    "iso": {
     "src": "assets/img/lipo-charger-iso.webp",
     "w": 1400,
-    "h": 1113
+    "h": 1178
    },
    "top": {
     "src": "assets/img/lipo-charger-top.webp",
-    "w": 1345,
+    "w": 1197,
     "h": 1320
    },
    "3d": {
@@ -389,25 +389,25 @@ window.PCBSMITH_EXAMPLES = [
    "width": 47.0,
    "layers": 2,
    "height": 51.0,
-   "vias": 10,
-   "track": 290.7,
+   "vias": 9,
+   "track": 299.6,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 67
+   "seconds": 63
   },
   "views": {
    "iso": {
     "src": "assets/img/motor-driver-iso.webp",
     "w": 1400,
-    "h": 1109
+    "h": 1110
    },
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1306
+    "h": 1305
    },
    "3d": {
     "src": "assets/glb/motor-driver.glb"
@@ -442,12 +442,12 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 123
+   "seconds": 169
   },
   "views": {
    "iso": {
     "src": "assets/img/macropad-32u4-iso.webp",
-    "w": 1364,
+    "w": 1363,
     "h": 1245
    },
    "top": {
@@ -488,7 +488,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 159
+   "seconds": 199
   },
   "views": {
    "iso": {
