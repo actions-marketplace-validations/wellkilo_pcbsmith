@@ -45,3 +45,13 @@ def test_curated_mapping_needs_a_match():
     assert spec["parts"]["U1"]["symbol"] == "Regulator_Linear:LM1117-5.0"    # same footprint only: kept as is
     assert spec["parts"]["C1"]["near"] in ("U1.3", "U2.3")
     assert set(spec["nets"]) == {"GND", "VIN"}
+
+
+def test_lcsc_only_parts_import_by_number():
+    net = """(export (components
+      (comp (ref "U1") (value "CH340C") (fields (field (name "LCSC") "C84681")) (libsource (lib "x") (part "CH340C")))
+      (comp (ref "C1") (value "100nF") (footprint "Capacitor_SMD:C_0603_1608Metric") (libsource (lib "Device") (part "C"))))
+     (nets (net (code "1") (name "GND") (node (ref "U1") (pin "1")) (node (ref "C1") (pin "2")))
+           (net (code "2") (name "VCC") (node (ref "U1") (pin "16")) (node (ref "C1") (pin "1")))))"""
+    spec, notes = netlist_to_spec(net, "x")
+    assert spec["parts"]["U1"] == {"lcsc": "C84681"} and not any("U1" in n for n in notes)

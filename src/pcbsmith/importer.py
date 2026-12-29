@@ -62,6 +62,10 @@ def netlist_to_spec(text: str, name: str = "board") -> tuple[dict, list[str]]:
             entry["lcsc"] = lcsc.strip()
         if fields.get("DNP") or _val(comp, "dnp") == "yes":
             entry["dnp"] = True
+        if not footprint and entry.get("lcsc"):
+            # no KiCad footprint, but an LCSC number: pcbsmith imports footprint and pins from LCSC
+            entry = {"lcsc": entry["lcsc"], **({"dnp": True} if entry.get("dnp") else {})}
+            notes[:] = [n for n in notes if not n.startswith(f"{ref}: no footprint")]
         norm = value.replace(" ", "").lower()
         key = next((k for k in curated.get(footprint, []) if (entry.get("lcsc") == k[1] if entry.get("lcsc") else
                                                              norm == (k[2] or "").replace(" ", "").lower())), None)
