@@ -1,0 +1,58 @@
+# A heart-shaped LED badge. The outline is SVG path data in mm -- draw the shape in Inkscape or Figma
+# and paste the path's `d` (or point `outline:` at the .svg file; holes in the drawing become cut-outs).
+# Twelve red LEDs follow the edge, each with its own 1k resistor (about 1 mA each from a CR2032); the
+# coin cell holder (Keystone 3034, at JLCPCB) sits on the back and a slide switch turns the badge on.
+name: heart-badge
+description: Heart-shaped LED badge — outline from SVG path data, 12 LEDs along the edge, CR2032 on the back.
+
+board:
+  outline: {path: "M28 50.3 C11.67 38.64 0 28.14 0 14.14 A15.17 15.17 0 0 1 28 7.14 A15.17 15.17 0 0 1 56 14.14 C56 28.14 44.33 38.64 28 50.3 Z"}
+  color: red
+  text: I <3 PCBS
+
+parts:
+  BT1: {symbol: Device:Battery_Cell, footprint: Battery:BatteryHolder_Keystone_3034_1x20mm, value: CR2032,
+        lcsc: C5213768, side: bottom, at: [28, 26]}     # pad 1 = + (the two tabs), pad 2 = - (centre)
+  SW1: {symbol: Switch:SW_SPDT, footprint: Button_Switch_SMD:SW_SPDT_PCM12, value: PCM12SMTR,
+        lcsc: C221841}                                    # slide switch: 2 = common, 1 = on
+  D1: {part: led, color: red, at: [28, 16.05, 0]}
+  D2: {part: led, color: red, at: [35.33, 6.65, 33]}
+  D3: {part: led, color: red, at: [46.64, 6.8, 325]}
+  D4: {part: led, color: red, at: [50.74, 17.32, 261]}
+  D5: {part: led, color: red, at: [45.73, 28.09, 233]}
+  D6: {part: led, color: red, at: [37.41, 36.69, 221]}
+  D7: {part: led, color: red, at: [28, 44.12, 180]}
+  D8: {part: led, color: red, at: [18.58, 36.7, 139]}
+  D9: {part: led, color: red, at: [10.27, 28.08, 127]}
+  D10: {part: led, color: red, at: [5.28, 17.31, 99]}
+  D11: {part: led, color: red, at: [9.36, 6.8, 35]}
+  D12: {part: led, color: red, at: [20.68, 6.65, 327]}
+  R1: {part: resistor, value: 1k, near: D1.A}
+  R2: {part: resistor, value: 1k, near: D2.A}
+  R3: {part: resistor, value: 1k, near: D3.A}
+  R4: {part: resistor, value: 1k, near: D4.A}
+  R5: {part: resistor, value: 1k, near: D5.A}
+  R6: {part: resistor, value: 1k, near: D6.A}
+  R7: {part: resistor, value: 1k, near: D7.A}
+  R8: {part: resistor, value: 1k, near: D8.A}
+  R9: {part: resistor, value: 1k, near: D9.A}
+  R10: {part: resistor, value: 1k, near: D10.A}
+  R11: {part: resistor, value: 1k, near: D11.A}
+  R12: {part: resistor, value: 1k, near: D12.A}
+
+nets:
+  VBAT: [BT1.1, SW1.2]
+  VCC:  [SW1.1, R1.1, R2.1, R3.1, R4.1, R5.1, R6.1, R7.1, R8.1, R9.1, R10.1, R11.1, R12.1]
+  GND:  [BT1.2, D1.K, D2.K, D3.K, D4.K, D5.K, D6.K, D7.K, D8.K, D9.K, D10.K, D11.K, D12.K]
+  LED1: [R1.2, D1.A]
+  LED2: [R2.2, D2.A]
+  LED3: [R3.2, D3.A]
+  LED4: [R4.2, D4.A]
+  LED5: [R5.2, D5.A]
+  LED6: [R6.2, D6.A]
+  LED7: [R7.2, D7.A]
+  LED8: [R8.2, D8.A]
+  LED9: [R9.2, D9.A]
+  LED10: [R10.2, D10.A]
+  LED11: [R11.2, D11.A]
+  LED12: [R12.2, D12.A]

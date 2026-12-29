@@ -10,6 +10,10 @@ from pathlib import Path
 
 from .version import __version__
 
+# editors with YAML language support (VS Code + Red Hat YAML, JetBrains, Neovim) complete and check
+# a spec against the published JSON schema when its first line says so
+SCHEMA_MODELINE = "# yaml-language-server: $schema=https://wellkilo.github.io/pcbsmith/schema.json\n"
+
 EXAMPLE_SPEC = """\
 # pcbsmith design spec -- edit and run: pcbsmith build {name}.yaml
 name: {name}
@@ -94,7 +98,7 @@ def cmd_build(a) -> int:
         out = Path(report.out_dir)
         layers = report.board.get("layers", 2)
         print(("✅ " if report.ok else "⚠️  ") + f"{report.name}: "
-              f"{report.board['width_mm']:g}×{report.board['height_mm']:g} mm" +
+              f"{round(report.board['width_mm'], 2):g}×{round(report.board['height_mm'], 2):g} mm" +
               (f", {layers} layers" if layers != 2 else "") + ", "
               f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / "
               f"{report.drc['unconnected']} unconnected" +
@@ -197,7 +201,7 @@ def _check_once(a) -> int:
     else:
         if result["ok"]:
             print(f"✓ {d.name}: {result['parts']} parts, {result['nets']} nets" +
-                  (f", fits on {d.board.width:g}×{d.board.height:g} mm" if "board" in result else ""))
+                  (f", fits on {round(d.board.width, 2):g}×{round(d.board.height, 2):g} mm" if "board" in result else ""))
         else:
             for x in result.get("errors", []):
                 _err(f"✗ {x}")
@@ -492,6 +496,8 @@ def cmd_init(a) -> int:
     if path.exists() and not a.force:
         _err(f"{path} exists (use --force to overwrite)")
         return 2
+    if "yaml-language-server" not in text:
+        text = SCHEMA_MODELINE + text
     path.write_text(text, encoding="utf-8")
     print(f"wrote {path}; next: pcbsmith build {path}")
     return 0

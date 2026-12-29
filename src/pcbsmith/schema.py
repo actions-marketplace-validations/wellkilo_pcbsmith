@@ -13,6 +13,11 @@ board:
   size: [40, 30]                  # mm (width, height). Omit to auto-size.
   # shape: round                  # a circle (size [d, d] or `diameter: d`); `at:` and edges work as usual
   # outline: [[18, 0], [36, 11], [36, 33], [18, 44], [0, 33], [0, 11]]   # any polygon (mm, y down)
+  # outline: badge.svg            # or a drawing: an .svg file next to the spec (holes in it become
+  #                               # cut-outs; with `size:` it is scaled to fit), or SVG path data in mm:
+  # outline: {path: "M25 46 C11 36 1 27 1 15 A13 13 0 0 1 25 9 A13 13 0 0 1 49 15 C49 27 39 36 25 46 Z"}
+  # cutouts: [{circle: [20, 15, 4]}, {rect: [2, 2, 8, 6]}]   # holes in the board: circle [x, y, r], rect
+  #                                  [x0, y0, x1, y1] or polygon [[x, y], ...]; parts and tracks keep clear
   mounting_holes: m3              # optional: four M3 holes in the corners
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
@@ -129,12 +134,17 @@ def spec_json_schema() -> dict:
             "at": {"type": "array", "items": num, "minItems": 2, "maxItems": 3},
             "rot": num,
             "side": {"type": "string", "enum": ["top", "bottom"]},
-            "block": {"type": "string"},
+            "block": {"type": "string", "description": "schematic block name"},
+            "facing": {"type": "string", "enum": ["+x", "-x", "+y", "-y"],
+                       "description": "which way the footprint's mating side points (connectors from LCSC)"},
+            "rotation": num, "note": {"type": "string"}, "description": {"type": "string"},
         },
-        "anyOf": [{"required": ["part"]}, {"required": ["symbol"]}, {"required": ["footprint"]}],
+        "anyOf": [{"required": ["part"]}, {"required": ["symbol"]}, {"required": ["footprint"]},
+                  {"required": ["lcsc"]}],
     }
     return {
         "$schema": "http://json-schema.org/draft-07/schema#",
+        "$id": "https://wellkilo.github.io/pcbsmith/schema.json",
         "title": "pcbsmith design spec",
         "type": "object",
         "required": ["parts", "nets"],
@@ -147,9 +157,19 @@ def spec_json_schema() -> dict:
                 "corner_radius": num, "ground_pour": {"type": "boolean"}, "pin_labels": {"type": "boolean"},
                 "color": {"type": "string", "enum": ["green", "black", "blue", "red", "purple", "yellow", "white"]},
                 "shape": {"type": "string", "enum": ["rect", "round"]}, "diameter": num,
-                "outline": {"type": "array", "items": {"type": "array", "items": num, "minItems": 2,
-                                                         "maxItems": 2}, "minItems": 3},
+                "outline": {"oneOf": [
+                    {"type": "array", "items": {"type": "array", "items": num, "minItems": 2, "maxItems": 2},
+                     "minItems": 3},
+                    {"type": "string", "description": "an .svg file, relative to the spec"},
+                    {"type": "object", "properties": {"path": {"type": "string",
+                                                               "description": "SVG path data in mm"}},
+                     "required": ["path"]}]},
                 "text": {"type": "string", "maxLength": 40},
+                "cutouts": {"type": "array", "items": {"type": "object", "properties": {
+                    "circle": {"type": "array", "items": num, "minItems": 3, "maxItems": 3},
+                    "rect": {"type": "array", "items": num, "minItems": 4, "maxItems": 4},
+                    "polygon": {"type": "array", "items": {"type": "array", "items": num, "minItems": 2,
+                                                           "maxItems": 2}, "minItems": 3}}}},
                 "margin": num,
                 "thickness": num, "layers": {"type": "integer", "enum": [2, 4, 6]},
                 "planes": {"type": "array", "items": {"type": "string"}, "maxItems": 2}}},

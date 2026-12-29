@@ -425,6 +425,27 @@ class BoardWriter:
         return out
 
     def outline_nodes(self) -> list[list]:
+        return self._outer_outline() + self._cutout_nodes()
+
+    def _cutout_nodes(self) -> list[list]:
+        """Holes in the board (board.cutouts): closed shapes on Edge.Cuts inside the outline. KiCad
+        keeps zones and DRC clear of them like of the outer edge."""
+        d = self.design
+        stroke = ["stroke", ["width", 0.05], ["type", "default"]]
+        out = []
+        for i, (kind, g) in enumerate(d.board.cutouts):
+            uid = ["uuid", _uuid(f"{d.name}/cutout/{i}")]
+            if kind == "circle":
+                cx, cy = board_to_kicad(g[0], g[1])
+                ex, ey = board_to_kicad(g[0] + g[2], g[1])
+                out.append(["gr_circle", ["center", _r(cx), _r(cy)], ["end", _r(ex), _r(ey)], stroke,
+                            ["fill", "no"], ["layer", QStr("Edge.Cuts")], uid])
+            else:
+                pts = [["xy", *map(_r, board_to_kicad(x, y))] for x, y in g]
+                out.append(["gr_poly", ["pts", *pts], stroke, ["fill", "no"], ["layer", QStr("Edge.Cuts")], uid])
+        return out
+
+    def _outer_outline(self) -> list[list]:
         d = self.design
         w, h = d.board.width, d.board.height
         x0, y0 = board_to_kicad(0, 0)

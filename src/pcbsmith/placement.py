@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from .geometry import (
     Box,
+    box_hits_cutout,
     box_in_polygon,
     contains,
     convex_overlap,
@@ -171,6 +172,7 @@ class _Placer:
         # the outline, at least the margin away from its edges
         self.round = (width / 2, height / 2, width / 2 - m) if design.board.shape == "round" else None
         self.poly = design.board.outline if design.board.shape == "polygon" else None
+        self.cuts = design.board.cutouts
         self.board: Box = (0.0, 0.0, width, height)
         self.boxes: dict[str, Box] = {}        # placed courtyard bounding boxes (board-local)
         self.rects: dict[str, list[Box]] = {}  # the exact courtyard rectangles, on the part's own side
@@ -257,6 +259,8 @@ class _Placer:
         elif not contains(self.inner, box) or (self.round and not in_circle(box, *self.round)):
             return False
         elif self.poly and not box_in_polygon(box, self.poly, self.d.board.margin):
+            return False
+        if self.cuts and any(box_hits_cutout(box, cut, self.d.board.margin) for cut in self.cuts):
             return False
         g = self.gap
         target = c.hint.near.split(".")[0] if c.hint.near else None
@@ -516,7 +520,7 @@ class _Placer:
         resv_local: list[Box] = []
 
         rnd = self.round
-        poly, margin = self.poly, self.d.board.margin
+        poly, margin, cuts = self.poly, self.d.board.margin, self.cuts
 
         def free(box: Box, x: float = 0.0, y: float = 0.0) -> bool:
             if not (box[0] >= inner[0] - 1e-9 and box[1] >= inner[1] - 1e-9 and
@@ -525,6 +529,8 @@ class _Placer:
             if rnd is not None and not in_circle(box, *rnd):
                 return False
             if poly is not None and not box_in_polygon(box, poly, margin):
+                return False
+            if cuts and any(box_hits_cutout(box, cut, margin) for cut in cuts):
                 return False
             if len(parts_local) == 1:
                 for o in obstacles:
@@ -761,7 +767,7 @@ def reserve_pin_labels(design: Design) -> None:
         c.label_strips = []
     if not design.board.pin_labels:
         return
-    from .silk import PIN_LABEL_SIZE, _pitch_ok
+    from .silk import PIN_LABEL_SIZE, _pitch_ok, text_width
     for c in design.components.values():
         if c.part.kind != "connector" or not c.hint.edge or not _pitch_ok(c):
             continue
@@ -770,7 +776,7 @@ def reserve_pin_labels(design: Design) -> None:
         longest = max((min(len(n), 8) for n in names), default=0)
         if not longest:
             continue
-        reach = 0.15 + longest * PIN_LABEL_SIZE * 0.72 + 0.2            # label length beyond the body
+        reach = 0.15 + text_width("M" * longest, PIN_LABEL_SIZE)        # label length beyond the body
         xs, ys = [p.x for p in pads], [p.y for p in pads]
         half = max(max(p.w, p.h) for p in pads) / 2
         x0, y0, x1, y1 = c.footprint.courtyard
@@ -922,7 +928,13 @@ def _fixed_extent(design: Design) -> tuple[float, float]:
             b = translate_box(_court(c, rot), x, y)
             w, h = max(w, b[2]), max(h, b[3])
     m = design.board.margin
-    return (math.ceil(w + m), math.ceil(h + m)) if w else (0.0, 0.0)
+    fw, fh = (math.ceil(w + m), math.ceil(h + m)) if w else (0.0, 0.0)
+    from .spec import CUTOUT_EDGE, cutout_points
+    for cut in design.board.cutouts:      # cut-outs stay where they are: the board must reach past them
+        pts = cutout_points(cut)
+        fw = max(fw, math.ceil(max(x for x, _ in pts) + max(m, CUTOUT_EDGE) + 0.5))
+        fh = max(fh, math.ceil(max(y for _, y in pts) + max(m, CUTOUT_EDGE) + 0.5))
+    return fw, fh
 
 
 def _place_once(design: Design, width: float, height: float, refine_passes: int) -> PlacementResult:
@@ -944,6 +956,9 @@ def _place_once(design: Design, width: float, height: float, refine_passes: int)
     clash = [f"{a.ref}/{b.ref}" for i, a in enumerate(fixed) for b in fixed[i + 1:]
              if _side(a) == _side(b) and any(overlaps(ra, rb) for ra in pl.rects[a.ref] for rb in pl.rects[b.ref])
              and any(convex_overlap(qa, qb) for qa in quads(a) for qb in quads(b))]
+    for c in fixed:
+        if any(box_hits_cutout(r, cut) for r in pl.rects[c.ref] for cut in design.board.cutouts):
+            notes.append(f"{c.ref} at {c.hint.at} overlaps a board cut-out")
     if clash:
         notes.append(f"parts placed with `at:` overlap: {', '.join(clash[:6])}" + (" ..." if len(clash) > 6 else "")
                      + " -- spread them out (e.g. a bigger ring radius) or KiCad DRC will flag the courtyards")

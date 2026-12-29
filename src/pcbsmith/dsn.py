@@ -82,12 +82,14 @@ def _padstack_shapes(p: Pad, rot_total: float, layers: list[str]) -> tuple[str, 
 
 
 def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
-              prerouted: list[Track] | None = None) -> Path:
+              prerouted: list[Track] | None = None, margin_um: float = 0.1) -> Path:
     """Specctra DSN for Freerouting. ``prerouted`` tracks (coupled differential pairs) are passed as
-    protected wiring: the autorouter keeps them and routes everything else around them."""
+    protected wiring: the autorouter keeps them and routes everything else around them.
+    ``margin_um`` is added to the clearances (not to a pair's own gap): a hair by default, more when
+    routing again after Freerouting left a track a few micrometres too close."""
     d = design
     r = d.rules
-    clearance = _um(r.clearance) + 0.1  # tiny margin so DRC never sees an exact-clearance hit
+    clearance = _um(r.clearance) + margin_um  # a margin so DRC never sees an exact-clearance hit
     W, H = d.board.width, d.board.height
     inset = max(r.edge_clearance - r.clearance, 0.0) + 0.05
     boundary = [(inset, inset), (W - inset, inset), (W - inset, H - inset), (inset, H - inset), (inset, inset)]
@@ -182,7 +184,7 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
     if power_nets:
         classes.append(klass("Power", power_nets, r.power_track))
     if fine_nets:
-        classes.append(klass("Fine", fine_nets, r.fine_track, _um(r.fine_clearance) + 0.1))
+        classes.append(klass("Fine", fine_nets, r.fine_track, _um(r.fine_clearance) + margin_um))
     if diff_nets:   # the pair's own gap; against other classes the larger clearance wins.
         # On 4 layers pairs stay on the outer layers, right above/below a plane (impedance as sized).
         outer = ["F.Cu", "B.Cu"] if len(copper) > 2 else None
@@ -208,6 +210,17 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
         plane_outline = plane_outline + plane_outline[:1]
     for (x, y) in plane_outline:
         plane_pts += [_um(x), -_um(y)]
+    # board cut-outs: keep-outs on every copper layer, grown so tracks keep the edge clearance
+    cut_keepouts = []
+    for kind, g in d.board.cutouts:
+        if kind == "circle":
+            from .geometry import circle_points
+            poly = circle_points(g[0], g[1], g[2] + inset + 0.05)[:-1]
+        else:
+            from .geometry import offset_polygon
+            poly = offset_polygon(list(g), -(inset + 0.05))
+        flat = [v for x, y in poly for v in (_um(x), -_um(y))]
+        cut_keepouts += [["keepout", QStr(""), ["polygon", lay, 0, *flat, *flat[:2]]] for lay in copper]
     planes = [["plane", _name(net), ["polygon", lay, 0, *plane_pts]]
               for lay, net in d.plane_nets().items() if lay in solid and len(net_pins.get(net, [])) >= 1]
     tree = [
@@ -220,6 +233,7 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
          *layer_nodes,
          ["boundary", ["path", "pcb", 0, *pts]],
          *planes,
+         *cut_keepouts,
          ["via", *[QStr(v) for v in via_names]],
          ["rule", ["width", _um(r.track)], ["clearance", clearance],
           ["clearance", clearance, ["type", "default_smd"]],

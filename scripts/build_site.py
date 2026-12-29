@@ -43,6 +43,7 @@ BOARDS = [
     ("ortho-4x12", "48-key ortho keyboard", "48 键直列键盘"),
     ("ws2812-ring", "Round LED ring", "圆形 LED 灯环"),
     ("hex-led-tile", "Hexagonal LED tile", "六边形 LED 拼块"),
+    ("heart-badge", "Heart badge (SVG outline)", "爱心徽章（SVG 板框）"),
 ]
 SUMMARY_ZH = {
     "esp32c3-weather": "ESP32-C3-WROOM-02 + BME280 Wi-Fi 气象站，USB-C 供电并直接通过原生 USB 烧录。",
@@ -56,8 +57,9 @@ SUMMARY_ZH = {
     "motor-driver": "TB6612FNG 双路直流电机驱动（每路 1.2 A），接线端子接电机和电源，排针接控制信号。",
     "macropad-32u4": "可直接刷 QMK 的 3×3 机械键盘小键盘：ATmega32U4、USB-C、旋钮编码器，每个按键一个二极管。",
     "ortho-4x12": "可直接刷 QMK 的 48 键直列（4×12，Planck 布局）键盘：ATmega32U4、USB-C，每个按键一个二极管。",
-    "ws2812-ring": "50 mm 圆形板上的 12 颗 WS2812B 灯环，每颗灯一个去耦电容，排针可级联。",
+    "ws2812-ring": "50 mm 圆形板上的 12 颗 WS2812B 灯环，中间开 16 mm 圆孔，每颗灯一个去耦电容，排针可级联。",
     "hex-led-tile": "六边形板上的 7 颗 WS2812B，每颗灯一个去耦电容，左右两侧排针可以拼接级联。",
+    "heart-badge": "爱心形 LED 徽章：板框直接用 SVG 路径数据画出，12 颗红色 LED 沿边排列，背面 CR2032 电池座，拨动开关供电。",
 }
 
 
@@ -255,6 +257,12 @@ def og_card(hero: Path, dest: Path) -> None:
     card.convert("RGB").save(dest, "PNG", optimize=True)
 
 
+def schema_json() -> None:
+    """docs/schema.json: the spec's JSON schema, for editors (`# yaml-language-server: $schema=...`)."""
+    from pcbsmith.schema import spec_json_schema
+    (ROOT / "docs" / "schema.json").write_text(json.dumps(spec_json_schema(), indent=1) + "\n", encoding="utf-8")
+
+
 def llms_txt() -> None:
     """docs/llms.txt (what pcbsmith is, for AI agents) and docs/llms-full.txt (the spec reference, the
     curated parts with their pin names, and an example) -- what an agent needs to write a spec."""
@@ -374,6 +382,7 @@ def main() -> int:
         "window.PCBSMITH_EXAMPLES = " + json.dumps(data, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
     og_card(BUILD / "esp32c3-weather" / "hero-transparent.png", OUT / "og.png")
     llms_txt()
+    schema_json()
     print(f"wrote {OUT / 'examples.js'} and {OUT / 'og.png'}")
     return 0
 

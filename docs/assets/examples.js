@@ -23,7 +23,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 11,
    "extended": 3,
-   "seconds": 75
+   "seconds": 76
   },
   "views": {
    "iso": {
@@ -70,18 +70,18 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 9,
    "extended": 4,
-   "seconds": 80
+   "seconds": 88
   },
   "views": {
    "iso": {
     "src": "assets/img/esp32s3-4layer-iso.webp",
     "w": 1400,
-    "h": 1053
+    "h": 1052
    },
    "top": {
     "src": "assets/img/esp32s3-4layer-top.webp",
     "w": 1400,
-    "h": 966
+    "h": 965
    },
    "bottom": {
     "src": "assets/img/esp32s3-4layer-bottom.webp",
@@ -112,28 +112,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# STM32F103C8T6 board with USB-C (USB full-speed), 3.3 V LDO, 8 MHz crystal, SWD header,\n# reset button and an LED on PC13 -- a \"blue pill\" done properly.\nname: stm32f103-usb\ndescription: STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: stm32f103c8t6}\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U2: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U2.VIN}\n  C2: {part: capacitor, value: 1uF, near: U2.VOUT}\n  C3: {part: capacitor, value: 10uF, near: U2.VOUT}\n  C4: {part: capacitor, value: 100nF, near: U1.24}      # one 100 nF per VDD pin\n  C5: {part: capacitor, value: 100nF, near: U1.36}\n  C6: {part: capacitor, value: 100nF, near: U1.48}\n  C7: {part: capacitor, value: 4.7uF, near: U1.VDD}     # bulk\n  C8: {part: capacitor, value: 100nF, near: U1.VDDA}\n  C9: {part: capacitor, value: 1uF, near: U1.VDDA}\n  Y1: {part: crystal-8mhz, near: U1.OSC_IN}\n  C10: {part: capacitor, value: 18pF, near: Y1.X1}\n  C11: {part: capacitor, value: 18pF, near: Y1.X2}\n  R3: {part: resistor, value: 10k, near: U1.BOOT0}      # BOOT0 low = run from flash\n  C12: {part: capacitor, value: 100nF, near: U1.NRST}\n  SW1: {part: button-ts1187a}                           # RESET\n  R4: {part: resistor, value: 1.5k, near: U1.USB_DP}    # D+ pull-up announces a full-speed device\n  R5: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                         # PC13, active low\n  J2: {part: header, count: 4, edge: right}             # SWD: 3V3 SWDIO SWCLK GND\n\nnets:\n  VBUS:    [J1.VBUS, U2.VIN, U2.EN, C1.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2,\n            C10.2, C11.2, C12.2, U1.VSS, U1.VSSA, Y1.GND, R3.2, SW1.2, J2.4]\n  3V3:     [U2.VOUT, C2.1, C3.1, U1.VDD, U1.VBAT, U1.VDDA, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, R4.1, R5.1, J2.1]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, U1.USB_DP, R4.2]\n  USB_DN:  [J1.DN, U1.USB_DM]\n  OSC_IN:  [U1.OSC_IN, Y1.X1, C10.1]\n  OSC_OUT: [U1.OSC_OUT, Y1.X2, C11.1]\n  BOOT0:   [U1.BOOT0, R3.1]\n  NRST:    [U1.NRST, C12.1, SW1.1]\n  SWDIO:   [U1.SWDIO, J2.2]\n  SWCLK:   [U1.SWCLK, J2.3]\n  LED_A:   [R5.2, D1.A]\n  LED_K:   [D1.K, U1.PC13]\n",
   "stats": {
    "parts": 24,
-   "width": 31.0,
+   "width": 35.0,
    "layers": 2,
    "height": 30.0,
-   "vias": 18,
-   "track": 409.3,
+   "vias": 20,
+   "track": 418.4,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 136
+   "seconds": 101
   },
   "views": {
    "iso": {
     "src": "assets/img/stm32f103-usb-iso.webp",
     "w": 1400,
-    "h": 1062
+    "h": 1077
    },
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1192
+    "h": 1155
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -162,25 +162,25 @@ window.PCBSMITH_EXAMPLES = [
    "width": 50.0,
    "layers": 2,
    "height": 38.0,
-   "vias": 48,
-   "track": 808.7,
+   "vias": 39,
+   "track": 822.3,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 349
+   "seconds": 374
   },
   "views": {
    "iso": {
     "src": "assets/img/rp2040-minimal-iso.webp",
     "w": 1400,
-    "h": 1061
+    "h": 1062
    },
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 1089
+    "h": 1088
    },
    "3d": {
     "src": "assets/glb/rp2040-minimal.glb"
@@ -209,14 +209,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 32.0,
    "layers": 2,
    "height": 21.0,
-   "vias": 5,
-   "track": 241.0,
+   "vias": 8,
+   "track": 269.5,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 71
+   "seconds": 89
   },
   "views": {
    "iso": {
@@ -227,7 +227,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 950
+    "h": 951
    },
    "3d": {
     "src": "assets/glb/ch340c-usb-uart.glb"
@@ -300,28 +300,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# The classic: an NE555 astable LED blinker (~1.4 Hz), powered from a 2-pin header (5-12 V).\nname: ne555-blinker\ndescription: NE555 astable multivibrator blinking an LED, 5-12 V input.\n\nboard:\n  corner_radius: 1\n\nparts:\n  J1: {part: header, count: 2, edge: left}         # power in: 1 = VCC, 2 = GND\n  U1: {part: ne555}\n  R1: {part: resistor, value: 10k}                 # RA\n  R2: {part: resistor, value: 47k}                 # RB -> f = 1.44 / ((10k + 94k) * 10uF) ~ 1.4 Hz\n  C1: {part: capacitor, value: 10uF}               # timing capacitor\n  C2: {part: capacitor, value: 10nF, near: U1.CONT}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  R3: {part: resistor, value: 1k}\n  D1: {part: led, color: red}\n\nnets:\n  VCC:  [J1.1, U1.VCC, U1.RST, R1.1, C3.1]\n  GND:  [J1.2, U1.GND, C1.2, C2.2, C3.2, D1.K]\n  DIS:  [U1.DISCH, R1.2, R2.1]\n  THR:  [U1.THRES, U1.TRIG, R2.2, C1.1]\n  CTL:  [U1.CONT, C2.1]\n  OUT:  [U1.OUT, R3.1]\n  LED:  [R3.2, D1.A]\n",
   "stats": {
    "parts": 9,
-   "width": 20.0,
+   "width": 22.0,
    "layers": 2,
-   "height": 16.0,
+   "height": 14.0,
    "vias": 4,
-   "track": 82.6,
+   "track": 95.1,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 59
+   "seconds": 64
   },
   "views": {
    "iso": {
     "src": "assets/img/ne555-blinker-iso.webp",
     "w": 1400,
-    "h": 1013
+    "h": 1028
    },
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1120
+    "h": 943
    },
    "3d": {
     "src": "assets/glb/ne555-blinker.glb"
@@ -350,14 +350,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 26.0,
    "layers": 2,
    "height": 35.0,
-   "vias": 8,
-   "track": 136.7,
+   "vias": 9,
+   "track": 149.2,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 5,
    "extended": 3,
-   "seconds": 68
+   "seconds": 69
   },
   "views": {
    "iso": {
@@ -367,7 +367,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/lipo-charger-top.webp",
-    "w": 1197,
+    "w": 1198,
     "h": 1320
    },
    "3d": {
@@ -397,14 +397,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 47.0,
    "layers": 2,
    "height": 51.0,
-   "vias": 9,
-   "track": 299.6,
+   "vias": 10,
+   "track": 298.4,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 65
+   "seconds": 74
   },
   "views": {
    "iso": {
@@ -451,12 +451,12 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 168
+   "seconds": 175
   },
   "views": {
    "iso": {
     "src": "assets/img/macropad-32u4-iso.webp",
-    "w": 1364,
+    "w": 1363,
     "h": 1245
    },
    "top": {
@@ -498,13 +498,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 201
+   "seconds": 202
   },
   "views": {
    "iso": {
     "src": "assets/img/ortho-4x12-iso.webp",
-    "w": 1273,
-    "h": 870
+    "w": 1272,
+    "h": 871
    },
    "top": {
     "src": "assets/img/ortho-4x12-top.webp",
@@ -529,23 +529,23 @@ window.PCBSMITH_EXAMPLES = [
    "zh": "圆形 LED 灯环"
   },
   "summary": {
-   "en": "12x WS2812B LED ring on a 50 mm round board, per-LED decoupling, chainable header.",
-   "zh": "50 mm 圆形板上的 12 颗 WS2812B 灯环，每颗灯一个去耦电容，排针可级联。"
+   "en": "12x WS2812B LED ring on a 50 mm round board with a 16 mm centre hole, per-LED decoupling, chainable header.",
+   "zh": "50 mm 圆形板上的 12 颗 WS2812B 灯环，中间开 16 mm 圆孔，每颗灯一个去耦电容，排针可级联。"
   },
-  "spec": "# Twelve WS2812B RGB LEDs on a 50 mm round board (a \"NeoPixel ring\"): `ring:` puts an LED every\n# 30 degrees on a 17 mm radius, each turned along the circle with its own 100 nF and chained DOUT to\n# DIN; a 4-pin header (5V, GND, DIN, DOUT) on the bottom edge chains rings. `shape: round` makes the\n# outline, the copper pour and the router's boundary a circle.\nname: ws2812-ring\ndescription: 12x WS2812B LED ring on a 50 mm round board, per-LED decoupling, chainable header.\n\nboard:\n  shape: round\n  size: [50, 50]\n  color: black\n  text: WS2812 RING\n\nparts:\n  J1: {part: header, count: 4, edge: bottom}   # 1 = 5V, 2 = GND, 3 = DIN, 4 = DOUT\n  R1: {part: resistor, value: 330, near: D1.DIN}\n\nring:                          # D1-D12 every 30 degrees from the top, clockwise, C1-C12 next to them\n  part: ws2812b\n  count: 12\n  radius: 17\n  power: {VDD: 5V, VSS: GND}\n  chain: [DOUT, DIN]\n  first: D0\n  last: DOUT\n  decouple: {value: 100nF, pin: VDD}\n\nnets:\n  5V:   [J1.1]\n  GND:  [J1.2]\n  DIN:  [J1.3, R1.1]\n  D0:   [R1.2]\n  DOUT: [J1.4]\n",
+  "spec": "# Twelve WS2812B RGB LEDs on a 50 mm round board (a \"NeoPixel ring\"): `ring:` puts an LED every\n# 30 degrees on a 17 mm radius, each turned along the circle with its own 100 nF and chained DOUT to\n# DIN; a 4-pin header (5V, GND, DIN, DOUT) on the bottom edge chains rings. `shape: round` makes the\n# outline, the copper pour and the router's boundary a circle; `cutouts:` opens the middle.\nname: ws2812-ring\ndescription: 12x WS2812B LED ring on a 50 mm round board with a 16 mm centre hole, per-LED decoupling, chainable header.\n\nboard:\n  shape: round\n  size: [50, 50]\n  cutouts: [{circle: [25, 25, 8]}]   # a 16 mm hole in the middle (a lamp, a clock shaft)\n  color: black\n  text: WS2812 RING\n\nparts:\n  J1: {part: header, count: 4, edge: bottom}   # 1 = 5V, 2 = GND, 3 = DIN, 4 = DOUT\n  R1: {part: resistor, value: 330, near: D1.DIN}\n\nring:                          # D1-D12 every 30 degrees from the top, clockwise, C1-C12 next to them\n  part: ws2812b\n  count: 12\n  radius: 17\n  power: {VDD: 5V, VSS: GND}\n  chain: [DOUT, DIN]\n  first: D0\n  last: DOUT\n  decouple: {value: 100nF, pin: VDD}\n\nnets:\n  5V:   [J1.1]\n  GND:  [J1.2]\n  DIN:  [J1.3, R1.1]\n  D0:   [R1.2]\n  DOUT: [J1.4]\n",
   "stats": {
    "parts": 26,
    "width": 50.0,
    "layers": 2,
    "height": 50.0,
-   "vias": 21,
-   "track": 609.9,
+   "vias": 26,
+   "track": 617.0,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 78
+   "seconds": 71
   },
   "views": {
    "iso": {
@@ -564,7 +564,7 @@ window.PCBSMITH_EXAMPLES = [
    "sch": {
     "src": "assets/img/ws2812-ring-sch.webp",
     "w": 1800,
-    "h": 1256
+    "h": 1236
    }
   },
   "fab": "assets/fab/ws2812-ring.zip"
@@ -592,17 +592,17 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 65
+   "seconds": 71
   },
   "views": {
    "iso": {
     "src": "assets/img/hex-led-tile-iso.webp",
-    "w": 1291,
+    "w": 1290,
     "h": 1005
    },
    "top": {
     "src": "assets/img/hex-led-tile-top.webp",
-    "w": 1246,
+    "w": 1247,
     "h": 1320
    },
    "3d": {
@@ -615,5 +615,57 @@ window.PCBSMITH_EXAMPLES = [
    }
   },
   "fab": "assets/fab/hex-led-tile.zip"
+ },
+ {
+  "key": "heart-badge",
+  "title": {
+   "en": "Heart badge (SVG outline)",
+   "zh": "爱心徽章（SVG 板框）"
+  },
+  "summary": {
+   "en": "Heart-shaped LED badge — outline from SVG path data, 12 LEDs along the edge, CR2032 on the back.",
+   "zh": "爱心形 LED 徽章：板框直接用 SVG 路径数据画出，12 颗红色 LED 沿边排列，背面 CR2032 电池座，拨动开关供电。"
+  },
+  "spec": "# A heart-shaped LED badge. The outline is SVG path data in mm -- draw the shape in Inkscape or Figma\n# and paste the path's `d` (or point `outline:` at the .svg file; holes in the drawing become cut-outs).\n# Twelve red LEDs follow the edge, each with its own 1k resistor (about 1 mA each from a CR2032); the\n# coin cell holder (Keystone 3034, at JLCPCB) sits on the back and a slide switch turns the badge on.\nname: heart-badge\ndescription: Heart-shaped LED badge — outline from SVG path data, 12 LEDs along the edge, CR2032 on the back.\n\nboard:\n  outline: {path: \"M28 50.3 C11.67 38.64 0 28.14 0 14.14 A15.17 15.17 0 0 1 28 7.14 A15.17 15.17 0 0 1 56 14.14 C56 28.14 44.33 38.64 28 50.3 Z\"}\n  color: red\n  text: I <3 PCBS\n\nparts:\n  BT1: {symbol: Device:Battery_Cell, footprint: Battery:BatteryHolder_Keystone_3034_1x20mm, value: CR2032,\n        lcsc: C5213768, side: bottom, at: [28, 26]}     # pad 1 = + (the two tabs), pad 2 = - (centre)\n  SW1: {symbol: Switch:SW_SPDT, footprint: Button_Switch_SMD:SW_SPDT_PCM12, value: PCM12SMTR,\n        lcsc: C221841}                                    # slide switch: 2 = common, 1 = on\n  D1: {part: led, color: red, at: [28, 16.05, 0]}\n  D2: {part: led, color: red, at: [35.33, 6.65, 33]}\n  D3: {part: led, color: red, at: [46.64, 6.8, 325]}\n  D4: {part: led, color: red, at: [50.74, 17.32, 261]}\n  D5: {part: led, color: red, at: [45.73, 28.09, 233]}\n  D6: {part: led, color: red, at: [37.41, 36.69, 221]}\n  D7: {part: led, color: red, at: [28, 44.12, 180]}\n  D8: {part: led, color: red, at: [18.58, 36.7, 139]}\n  D9: {part: led, color: red, at: [10.27, 28.08, 127]}\n  D10: {part: led, color: red, at: [5.28, 17.31, 99]}\n  D11: {part: led, color: red, at: [9.36, 6.8, 35]}\n  D12: {part: led, color: red, at: [20.68, 6.65, 327]}\n  R1: {part: resistor, value: 1k, near: D1.A}\n  R2: {part: resistor, value: 1k, near: D2.A}\n  R3: {part: resistor, value: 1k, near: D3.A}\n  R4: {part: resistor, value: 1k, near: D4.A}\n  R5: {part: resistor, value: 1k, near: D5.A}\n  R6: {part: resistor, value: 1k, near: D6.A}\n  R7: {part: resistor, value: 1k, near: D7.A}\n  R8: {part: resistor, value: 1k, near: D8.A}\n  R9: {part: resistor, value: 1k, near: D9.A}\n  R10: {part: resistor, value: 1k, near: D10.A}\n  R11: {part: resistor, value: 1k, near: D11.A}\n  R12: {part: resistor, value: 1k, near: D12.A}\n\nnets:\n  VBAT: [BT1.1, SW1.2]\n  VCC:  [SW1.1, R1.1, R2.1, R3.1, R4.1, R5.1, R6.1, R7.1, R8.1, R9.1, R10.1, R11.1, R12.1]\n  GND:  [BT1.2, D1.K, D2.K, D3.K, D4.K, D5.K, D6.K, D7.K, D8.K, D9.K, D10.K, D11.K, D12.K]\n  LED1: [R1.2, D1.A]\n  LED2: [R2.2, D2.A]\n  LED3: [R3.2, D3.A]\n  LED4: [R4.2, D4.A]\n  LED5: [R5.2, D5.A]\n  LED6: [R6.2, D6.A]\n  LED7: [R7.2, D7.A]\n  LED8: [R8.2, D8.A]\n  LED9: [R9.2, D9.A]\n  LED10: [R10.2, D10.A]\n  LED11: [R11.2, D11.A]\n  LED12: [R12.2, D12.A]\n",
+  "stats": {
+   "parts": 26,
+   "width": 56.0,
+   "layers": 2,
+   "height": 50.2841,
+   "vias": 6,
+   "track": 355.0,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 2,
+   "extended": 0,
+   "seconds": 58
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/heart-badge-iso.webp",
+    "w": 1257,
+    "h": 1028
+   },
+   "top": {
+    "src": "assets/img/heart-badge-top.webp",
+    "w": 1400,
+    "h": 1273
+   },
+   "bottom": {
+    "src": "assets/img/heart-badge-bottom.webp",
+    "w": 1367,
+    "h": 1240
+   },
+   "3d": {
+    "src": "assets/glb/heart-badge.glb"
+   },
+   "sch": {
+    "src": "assets/img/heart-badge-sch.webp",
+    "w": 1716,
+    "h": 1164
+   }
+  },
+  "fab": "assets/fab/heart-badge.zip"
  }
 ];

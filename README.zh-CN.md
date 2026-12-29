@@ -35,12 +35,12 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 ```
 
 * **为 Agent 设计**：每条错误都写明该怎么改；设计检查会指出 ERC 发现不了的问题（USB-C CC 电阻、去耦电容、
-  I2C 上拉、晶振负载电容）；所有命令支持 `--json`；MCP 服务器的构建工具会把渲染图直接返回给模型看。
+  I2C 上拉、晶振负载电容、没有任何来源的电源网络）；所有命令支持 `--json`；MCP 服务器的构建工具会把渲染图直接返回给模型看。
 * **真实元件**：精选库里的每个料号都在立创商城和嘉立创接口上核对过（含基础库/扩展库标记），
   可以直接用 **KiCad 全部约 2.3 万个符号和封装**，按引脚名连线（`U1.TXD`、`U2.VDDIO`），
   还能**按料号使用任意立创元件**：写 `U1: {lcsc: C2040}` 就会自动导入封装、引脚名和 3D 模型。
 * **双层、四层或六层，双面贴装，方板圆板都行**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
-  `side: bottom` 把元件放到背面，`shape: round` 做圆形板、`outline: [[x, y], ...]` 做任意多边形板，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
+  `side: bottom` 把元件放到背面，`shape: round` 做圆形板、`outline: [[x, y], ...]` 做任意多边形板，也可以直接用**矢量图**做板框（`outline: badge.svg` 或 SVG 路径数据），`cutouts:` 在板内开孔，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
   等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走），等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
 * **键盘也能做**：`matrix: {rows: 4, cols: 12, ...}` 一行就能把 Cherry MX 轴按 19.05 mm 网格排好，
   每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
@@ -63,8 +63,8 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 |---|---|
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/macropad-32u4-iso.png" width="400"><br>**QMK 机械键盘小键盘**：9 个 Cherry MX 轴（每键一个二极管）、EC11 旋钮、ATmega32U4 + USB-C | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ortho-4x12-iso.png" width="400"><br>**48 键直列键盘**：117 个元件，234×105 mm，整个按键矩阵只是 6 行 `matrix:` |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 四层板**：完整地平面，90 Ω 耦合等长 USB 差分对，58×38 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**它的背面**：模组去耦电容、EN 上拉和 CC 电阻都贴在底面 |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：32×21 mm，13 个元件，排针印有引脚名 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED 闪烁灯**：20×16 mm，9 个元件 |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**圆形 LED 灯环**：`shape: round`，12 颗 WS2812B，直径 50 mm |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：32×21 mm，13 个元件，排针印有引脚名 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/heart-badge-iso.png" width="400"><br>**爱心徽章**：板框直接用 SVG 路径数据画出，12 颗 LED，背面 CR2032 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**圆形 LED 灯环**：`shape: round` 加 `cutouts:` 中心开孔，12 颗 WS2812B |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图**（ESP32-C3 气象站），ERC 通过 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**顶视图**：GND 铺铜避开天线下方，USB-C 贴边 |
 
 ## 快速开始
@@ -72,7 +72,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # 下载 Freerouting；没装 KiCad 时通过 Docker 获取 KiCad 元件库
-pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（只写 `--example` 会列出全部 16 个）
+pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（只写 `--example` 会列出全部 17 个）
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -117,11 +117,19 @@ docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbs
 
 ## 在 AI Agent 里使用
 
-**Claude Code Skill**：复制技能目录，然后直接提需求：
+**Claude Code 插件**：技能和 MCP 服务器一步装好（服务器通过 [uv](https://docs.astral.sh/uv/) 运行：`uvx pcbsmith mcp`）：
+
+```text
+/plugin install pcbsmith --marketplace wellkilo/pcbsmith
+```
+
+Claude Code 低于 2.1.275 时：先 `/plugin marketplace add wellkilo/pcbsmith`，再 `/plugin install pcbsmith@pcbsmith`。
+然后直接说："帮我设计一块 USB-C 供电的 ESP32-C3 板子，带 BME280 传感器和两个按键"。
+
+**只装 Claude Code Skill**：复制技能目录（它调用 `pcbsmith` 命令行）：
 
 ```bash
 mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
-# 然后说："帮我设计一块 USB-C 供电的 ESP32-C3 板子，带 BME280 传感器和两个按键"
 ```
 
 **MCP 服务器**（Claude Code、Claude Desktop、Cursor、Codex 等）：
@@ -162,7 +170,9 @@ nets:
   LED:  [R3.2, D1.A]
 ```
 
-完整格式见 `pcbsmith schema`。
+完整格式见 `pcbsmith schema`。`pcbsmith init` 生成的规格第一行是
+`# yaml-language-server: $schema=https://wellkilo.github.io/pcbsmith/schema.json`，在 VS Code（装 Red Hat YAML 扩展）、
+JetBrains 或 Neovim 里编辑时会自动补全键名、实时标出写错的地方。
 
 四层板、背面元件和差分对只需要多写几个键（完整示例见
 [`examples/esp32s3-4layer.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml)）：
@@ -180,7 +190,7 @@ diff_pairs:
 [`examples/ws2812-ring.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml)）：
 
 ```yaml
-board: {size: [234, 105], color: black, text: ORTHO 4x12 rev1}   # 或 shape: round / outline: [[x, y], ...]
+board: {size: [234, 105], color: black, text: ORTHO 4x12 rev1}   # 或 shape: round、outline: [[x, y], ...] / badge.svg、cutouts: [...]
 matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 + 行列网络
   rows: 4
   cols: 12
@@ -206,7 +216,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 
 最多六层。差分对按段并行耦合布线，某一段放不下（空间不够，或两端极性相反需要交叉）时退回到逐根布线 + 等长补偿；
 阻抗是解析公式的估算值。USB 2.0、CAN、RS-485 和中低速 LVDS 没问题，DDR、PCIe、射频匹配网络不行（需要保证阻抗请在嘉立创下单时选阻抗管控）。
-板框支持矩形、圆形和多边形，暂不支持板内开孔/开槽，也还没有 BGA 扇出。自动布线是很好的起点，电源类和安全相关的设计请人工复核。
+板框支持矩形、圆形和多边形，板内可开圆形、矩形或多边形孔（暂不支持金属化槽孔），也还没有 BGA 扇出。自动布线是很好的起点，电源类和安全相关的设计请人工复核。
 
 ## 路线图
 
@@ -223,6 +233,8 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 官网上每个示例板都能拖动旋转 3D 模型
 - [x] 键盘：轴按 19.05 mm 网格放置、旋转编码器、QMK 小键盘示例
 - [x] 按嘉立创当天价格估算元件费（`pcbsmith stock`）
+- [x] 任意板形：圆形、多边形、直接用 SVG 矢量图，板内开孔
+- [x] 设计检查：ERC 发现不了的问题（CC 电阻、去耦、上拉、没人供电的电源网络……）
 - [ ] 网页版也能布线（WebAssembly 布线器），而不只是摆放
 - [ ] 除嘉立创外，支持更多板厂的工艺规则（PCBWay、OSH Park、Aisler）
 - [ ] BGA 扇出，并行总线（SDRAM、RGB 屏）的等长组

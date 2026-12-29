@@ -1,0 +1,14 @@
+{
+  "name": "pcbsmith",
+  "description": "pcbsmith for Claude Code: design printed circuit boards from a plain-language request",
+  "owner": {"name": "wellkilo", "url": "https://github.com/wellkilo"},
+  "plugins": [
+    {
+      "name": "pcbsmith",
+      "source": "./",
+      "description": "Text-to-PCB: a skill that writes the board spec and an MCP server that places, routes, checks and exports it for JLCPCB",
+      "category": "hardware",
+      "tags": ["pcb", "kicad", "electronics", "jlcpcb"]
+    }
+  ]
+}

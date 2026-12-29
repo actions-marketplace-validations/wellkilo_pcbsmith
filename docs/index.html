@@ -85,7 +85,7 @@
         </div>
       </div>
       <div class="wrap metrics reveal">
-        <div class="metric"><b>16 / 16</b><span data-i18n="m.routed">example boards fully routed, 0 DRC errors</span></div>
+        <div class="metric"><b>17 / 17</b><span data-i18n="m.routed">example boards fully routed, 0 DRC errors</span></div>
         <div class="metric"><b>~23k</b><span data-i18n="m.kicad">KiCad symbols, connect by pin name</span></div>
         <div class="metric"><b>82</b><span data-i18n="m.lcsc">curated parts with verified LCSC numbers</span></div>
         <div class="metric"><b>10</b><span data-i18n="m.mcp">MCP tools + a Claude Code skill</span></div>
@@ -181,7 +181,7 @@
           <article class="feature reveal"><div class="ico">🤖</div><h3 data-i18n="f1.t">Agent-first</h3><p data-i18n="f1.d">Plain errors with the fix spelled out, --json everywhere, and an MCP build tool that hands the rendered board back to the model as an image.</p></article>
           <article class="feature reveal"><div class="ico">🧾</div><h3 data-i18n="f2.t">Parts you can actually buy</h3><p data-i18n="f2.d">A curated library whose LCSC numbers are verified against LCSC and JLCPCB, with basic/extended flags and design notes.</p></article>
           <article class="feature reveal"><div class="ico">📚</div><h3 data-i18n="f3.t">The whole KiCad library</h3><p data-i18n="f3.d">~23k symbols and footprints. Connect by pin name — U1.TXD, U2.VDDIO — even on multi-unit parts.</p></article>
-          <article class="feature reveal"><div class="ico">🧭</div><h3 data-i18n="f4.t">Smart placement</h3><p data-i18n="f4.d">Connectors on the edge facing out, near: hints that put decoupling caps next to the right pin, compact auto-sizing.</p></article>
+          <article class="feature reveal"><div class="ico">🧭</div><h3 data-i18n="f4.t">Smart placement</h3><p data-i18n="f4.d">Connectors on the edge facing out, near: hints that put decoupling caps next to the right pin, compact auto-sizing — on rectangular, round or polygon boards, with cut-outs.</p></article>
           <article class="feature reveal"><div class="ico">〰️</div><h3 data-i18n="f5.t">Real autorouting</h3><p data-i18n="f5.d">Freerouting on 2, 4 or 6 layers (solid GND planes), parts on both sides, coupled and length-matched USB pairs, antenna keep-outs, 0.4 mm QFNs and key-switch grids.</p></article>
           <article class="feature reveal"><div class="ico">📐</div><h3 data-i18n="f6.t">Schematic included</h3><p data-i18n="f6.d">Real KiCad symbols, net labels and ERC — and the PCB is linked to it, so DRC checks schematic parity.</p></article>
           <article class="feature reveal"><div class="ico">🏭</div><h3 data-i18n="f7.t">JLCPCB-ready</h3><p data-i18n="f7.d">Gerber zip, BOM and CPL in JLCPCB's format with rotation corrections, plus a live stock check and the parts cost at today's prices before you order.</p></article>
@@ -200,9 +200,9 @@
         </div>
         <div class="agents">
           <article class="agent reveal">
-            <h3>Claude Code skill</h3>
-            <p data-i18n="a1.d">Copy the skill, then just describe the board you want.</p>
-            <div class="snippet"><code>cp -r skills/pcbsmith ~/.claude/skills/</code><button class="copy copy-sm" type="button" data-copy="cp -r skills/pcbsmith ~/.claude/skills/" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div>
+            <h3>Claude Code plugin</h3>
+            <p data-i18n="a1.d">The skill and the MCP server in one step, then just describe the board you want.</p>
+            <div class="snippet"><code>/plugin install pcbsmith --marketplace wellkilo/pcbsmith</code><button class="copy copy-sm" type="button" data-copy="/plugin install pcbsmith --marketplace wellkilo/pcbsmith" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div>
             <p class="quote" data-i18n="a1.q">“Design a USB-C powered ESP32-C3 board with a BME280 sensor and two buttons.”</p>
           </article>
           <article class="agent reveal">

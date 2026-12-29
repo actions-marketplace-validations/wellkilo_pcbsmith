@@ -43,7 +43,7 @@ KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_ne
              "diff_pairs", "matrix", "ring"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
-               "outline"}
+               "outline", "cutouts"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -92,6 +92,7 @@ class BoardSpec:
     shape: str = "rect"                   # "rect", "round" (circle, diameter = width) or "polygon"
     outline: list = field(default_factory=list)   # polygon corners (mm, board coordinates)
     text: str = ""                        # a line of silkscreen text (board name, version...)
+    cutouts: list = field(default_factory=list)   # ("circle", (cx, cy, r)) / ("polygon", [(x, y), ...])
     routing_slack_applied: bool = False   # internal: auto-size search already done
     labels_optional: bool = True          # internal: a fixed-size board may drop pin-label room
 
@@ -308,6 +309,43 @@ def _lookup_pin(rp: ResolvedPart, pin: str) -> list[str] | None:
     return None
 
 
+CUTOUT_EDGE = 1.0      # mm of board left between a cut-out and the board edge
+
+
+def cutout_points(cut: tuple) -> list[tuple[float, float]]:
+    """A cut-out's outline as points (circles sampled)."""
+    import math
+    kind, g = cut
+    if kind == "circle":
+        cx, cy, r = g
+        return [(cx + r * math.cos(2 * math.pi * i / 48), cy + r * math.sin(2 * math.pi * i / 48)) for i in range(48)]
+    return list(g)
+
+
+def _check_cutouts(board: BoardSpec, errors: list[str]) -> None:
+    """Cut-outs must sit inside the board (a cut that reaches the edge would be a notch in the outline)."""
+    import math
+    if not board.cutouts or board.width is None or board.height is None:
+        return
+    W, H, e = board.width, board.height, CUTOUT_EDGE
+    inner = None
+    if board.shape == "polygon":
+        from .geometry import offset_polygon
+        inner = offset_polygon(board.outline, e)
+    for i, cut in enumerate(board.cutouts):
+        pts = cutout_points(cut)
+        if board.shape == "round":
+            ok = all(math.hypot(x - W / 2, y - H / 2) <= W / 2 - e for x, y in pts)
+        elif inner is not None:
+            from .geometry import point_in_polygon
+            ok = all(point_in_polygon(x, y, inner) for x, y in pts)
+        else:
+            ok = all(e <= x <= W - e and e <= y <= H - e for x, y in pts)
+        if not ok:
+            errors.append(f"board.cutouts[{i}]: must lie inside the board with at least {e:g} mm of board "
+                          f"around it (coordinates from the top-left corner, in mm)")
+
+
 def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
                 parts: PartLibrary | None = None) -> Design:
     data, path = load_spec_dict(source)
@@ -364,7 +402,33 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     elif shape not in ("rect", "rectangle"):
         errors.append(f"board.shape: rect (default) or round, got {shape!r}")
     outline = b.get("outline")
-    if outline is not None:
+    if isinstance(outline, (str, dict)):
+        # a drawing: an .svg file (next to the spec) or inline SVG path data in mm
+        from .svgshape import SvgError, outline_from_path, outline_from_svg
+        fit = (board.width, board.height) if (board.width or board.height) else None
+        try:
+            if isinstance(outline, dict):
+                if not isinstance(outline.get("path"), str):
+                    raise SvgError("board.outline: a list of [x, y] corners, an .svg file, or "
+                                   "{path: 'M 0 0 H 40 V 30 H 0 Z'} (SVG path data in mm)")
+                pts, holes, notes = outline_from_path(outline["path"], fit)
+            else:
+                f = Path(outline).expanduser()
+                if not f.is_absolute():
+                    f = (path.parent if path else Path.cwd()) / f
+                if f.suffix.lower() != ".svg":
+                    raise SvgError(f"board.outline: {outline!r} -- give an .svg file or a list of [x, y] corners")
+                pts, holes, notes = outline_from_svg(f, fit)
+        except SvgError as e:
+            errors.append(str(e))
+        else:
+            warnings += notes
+            board.shape = "polygon"
+            board.outline = pts
+            board.width = max(x for x, _ in pts)
+            board.height = max(y for _, y in pts)
+            board.cutouts += [("polygon", h) for h in holes]
+    elif outline is not None:
         try:
             pts = [(float(p[0]), float(p[1])) for p in outline]
         except (TypeError, ValueError, IndexError, KeyError):
@@ -401,6 +465,27 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
     board.ground_pour = bool(b.get("ground_pour", True))
     board.pin_labels = bool(b.get("pin_labels", True))
+    for i, cut in enumerate(b.get("cutouts") or []):
+        try:
+            if isinstance(cut, dict) and "circle" in cut:
+                cx, cy, r = (float(v) for v in cut["circle"])
+                if r <= 0:
+                    raise ValueError
+                board.cutouts.append(("circle", (cx, cy, r)))
+            elif isinstance(cut, dict) and "rect" in cut:
+                x0, y0, x1, y1 = (float(v) for v in cut["rect"])
+                x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+                if x1 - x0 <= 0 or y1 - y0 <= 0:
+                    raise ValueError
+                board.cutouts.append(("polygon", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]))
+            elif isinstance(cut, dict) and "polygon" in cut and len(cut["polygon"]) >= 3:
+                board.cutouts.append(("polygon", [(float(x), float(y)) for x, y in cut["polygon"]]))
+            else:
+                raise ValueError
+        except (TypeError, ValueError):
+            errors.append(f"board.cutouts[{i}]: {{circle: [x, y, r]}}, {{rect: [x0, y0, x1, y1]}} or "
+                          f"{{polygon: [[x, y], ...]}} in mm")
+    _check_cutouts(board, errors)
     if b.get("text") is not None:
         board.text = str(b["text"]).strip()
         if len(board.text) > 40:

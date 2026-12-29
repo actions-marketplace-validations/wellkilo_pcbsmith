@@ -92,3 +92,23 @@ def test_floating_enable_pin(kicad_lib):
     spec["nets"]["3V3"].append("R1.1")
     spec["nets"]["EN"] = ["U1.EN", "R1.2"]
     assert not any("U1.EN" in w for w in _review(kicad_lib, spec))
+
+
+def test_unfed_rail_and_floating_ground(kicad_lib):
+    s = copy.deepcopy(GOOD)                     # the regulator is missing: nothing feeds 3V3
+    s["parts"].pop("U1")
+    s["nets"]["VBUS"] = ["J1.VBUS", "C1.1"]
+    s["nets"]["GND"].remove("U1.GND")
+    s["nets"]["3V3"].remove("U1.VOUT")
+    s["nets"]["3V3"].remove("J2.2")             # (a header pin on the rail could be feeding it)
+    assert any("supply 3V3 feeds U2 but nothing supplies it" in w for w in _review(kicad_lib, s))
+
+    s = copy.deepcopy(GOOD)                     # fed through a power switch: fine
+    s["parts"]["SW1"] = {"part": "button-ts1187a"}
+    s["nets"]["VBUS"] = ["J1.VBUS", "SW1.1"]
+    s["nets"]["VIN"] = ["SW1.2", "U1.VIN", "C1.1"]
+    assert not any("nothing supplies" in w for w in _review(kicad_lib, s))
+
+    s = copy.deepcopy(GOOD)                     # ground never reaches a connector
+    s["nets"]["GND"] = [p for p in s["nets"]["GND"] if not p.startswith(("J1", "J2"))]
+    assert any("GND does not reach any connector" in w for w in _review(kicad_lib, s))

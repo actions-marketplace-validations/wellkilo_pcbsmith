@@ -1,13 +1,14 @@
 # Twelve WS2812B RGB LEDs on a 50 mm round board (a "NeoPixel ring"): `ring:` puts an LED every
 # 30 degrees on a 17 mm radius, each turned along the circle with its own 100 nF and chained DOUT to
 # DIN; a 4-pin header (5V, GND, DIN, DOUT) on the bottom edge chains rings. `shape: round` makes the
-# outline, the copper pour and the router's boundary a circle.
+# outline, the copper pour and the router's boundary a circle; `cutouts:` opens the middle.
 name: ws2812-ring
-description: 12x WS2812B LED ring on a 50 mm round board, per-LED decoupling, chainable header.
+description: 12x WS2812B LED ring on a 50 mm round board with a 16 mm centre hole, per-LED decoupling, chainable header.
 
 board:
   shape: round
   size: [50, 50]
+  cutouts: [{circle: [25, 25, 8]}]   # a 16 mm hole in the middle (a lamp, a clock shaft)
   color: black
   text: WS2812 RING
 

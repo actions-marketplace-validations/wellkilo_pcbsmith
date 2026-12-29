@@ -10,10 +10,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .geometry import Box, in_circle, inflate, local_box, overlaps, rotate, to_board, translate_box
+from .geometry import Box, convex_overlap, in_circle, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
-__all__ = ["PinLabel", "SilkLabel", "layout_board_text", "layout_pin_labels", "layout_references", "text_size"]
+__all__ = ["PinLabel", "SilkLabel", "layout_board_text", "layout_pin_labels", "layout_references", "text_size",
+           "text_width"]
 
 
 @dataclass
@@ -30,8 +31,14 @@ def text_size(c: Component) -> float:
     return 0.8 if min(b[2] - b[0], b[3] - b[1]) < 3.2 else 1.0
 
 
+def text_width(text: str, size: float) -> float:
+    """Width of ``text`` in KiCad's stroke font at ``size`` mm, with the stroke and a small margin
+    (measured from kicad-cli SVG exports: capitals and digits advance about 0.95 x size)."""
+    return size * (0.95 * len(text) - 0.25) + 0.2
+
+
 def _text_box(cx: float, cy: float, text: str, size: float) -> Box:
-    w = len(text) * size * 0.72 + 0.2
+    w = text_width(text, size)
     h = size + 0.2
     return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
 
@@ -41,7 +48,7 @@ def _sides(c: Component) -> tuple[str, ...]:
 
 
 def pin_label_box(lab: PinLabel) -> Box:
-    tl = len(lab.text) * lab.size * 0.72 + 0.2
+    tl = text_width(lab.text, lab.size)
     w, h = (tl, lab.size + 0.2) if lab.angle == 0.0 else (lab.size + 0.2, tl)
     return (lab.x - w / 2, lab.y - h / 2, lab.x + w / 2, lab.y + h / 2)
 
@@ -79,7 +86,7 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
         size = text_size(c)
         court = _court(c)
         cx, cy = (court[0] + court[2]) / 2, (court[1] + court[3]) / 2
-        tw = len(c.ref) * size * 0.72 + 0.2
+        tw = text_width(c.ref, size)
         th = size + 0.2
         candidates = [
             (cx, court[1] - th / 2 - 0.1),                 # above
@@ -95,7 +102,8 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
                 continue
             if not _on_board(design, box, rnd, 0.3):
                 continue
-            if any(overlaps(box, pb) for pb in pad_boxes[side]) or any(overlaps(box, q) for q in placed[side]):
+            if any(overlaps(box, pb) for pb in pad_boxes[side]) or \
+                    any(overlaps(inflate(box, 0.25), q) for q in placed[side]):   # a gap between labels
                 continue
             if (tx, ty) != (cx, cy) and any(overlaps(box, cb) for ref, cbs in courts.items()
                                             if ref != c.ref and side in _sides(by_ref[ref]) for cb in cbs):
@@ -180,7 +188,7 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
             if not net:
                 continue
             text = net if len(net) <= 8 else net[:7] + "~"
-            tl = len(text) * size * 0.72 + 0.2
+            tl = text_width(text, size)
             # outward from the row (2-row headers: each row on its own side), then the other side
             if horizontal:
                 first = -1 if py <= mid[1] + 1e-6 else 1
@@ -221,9 +229,13 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
     W, H = design.board.width, design.board.height
     comps = [c for c in design.components.values() if c.placed]
     blocked: list[Box] = []
+    tilted: list[list[tuple[float, float]]] = []     # courtyards of parts turned off the 90-degree grid
     for c in comps:
         if not c.bottom or c.both_sides:
-            blocked += [inflate(b, 0.2) for b in _courts(c)]
+            if abs(c.rot % 90) > 1e-6:                   # LED rings: their bounding boxes would block too much
+                tilted += _court_quads(c, 0.2)
+            else:
+                blocked += [inflate(b, 0.2) for b in _courts(c)]
         for p in c.footprint.pads:
             if p.is_copper and (p.kind == "thru_hole" or not c.bottom):
                 px, py = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
@@ -231,11 +243,11 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
         lab = refs.get(c.ref)
         if lab is not None and not lab.hidden and not c.bottom:
             dx, dy = rotate(lab.local_x, lab.local_y, c.rot)
-            blocked.append(_text_box(c.x + dx, c.y + dy, c.ref, lab.size))
+            blocked.append(inflate(_text_box(c.x + dx, c.y + dy, c.ref, lab.size), 0.3))
     blocked += [pin_label_box(lab) for lab in pins if not lab.bottom]
     rnd = _round(design, 1.0)
     for size in (1.5, 1.2, 1.0):
-        tl = len(text) * size * 0.72 + 0.2
+        tl = text_width(text, size)
         h = size + 0.2
         m = 1.2 + h / 2
         spots = [(W / 2, H - m), (W / 2, m), (W / 2, H / 2),
@@ -243,9 +255,11 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
         if design.board.shape == "round":           # round: the middle, then outwards
             n = int((H / 2 - m) / 0.5)
             spots = [(W / 2, H / 2 + sgn * 0.5 * i) for i in range(n + 1) for sgn in (1, -1)]
-        elif design.board.shape != "rect":          # polygon: scan up from the bottom, centre first
+        elif design.board.shape != "rect":          # polygon: the middle, then up from the bottom
             n = int((H - 2 * m) / 0.5)
-            spots = [(W / 2 + dx, H - m - 0.5 * i) for i in range(n + 1) for dx in (0.0, -W / 6, W / 6)]
+            cx, cy = _centroid(design.board.outline)
+            spots = [(cx, cy + d) for d in (0.0, 1.0, -1.0, 2.0, -2.0)]
+            spots += [(W / 2 + dx, H - m - 0.5 * i) for i in range(n + 1) for dx in (0.0, -W / 6, W / 6)]
         for x, y in spots:
             box = (x - tl / 2, y - h / 2, x + tl / 2, y + h / 2)
             if box[0] < 1.0 or box[1] < 1.0 or box[2] > W - 1.0 or box[3] > H - 1.0:
@@ -254,14 +268,35 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
                 continue
             if any(overlaps(box, b) for b in blocked):
                 continue
+            quad = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])]
+            if any(convex_overlap(quad, q) for q in tilted):
+                continue
             return PinLabel(text, round(x, 4), round(y, 4), 0.0, size)
     return None
 
 
+def _centroid(poly: list[tuple[float, float]]) -> tuple[float, float]:
+    """Area centroid of a polygon."""
+    a = cx = cy = 0.0
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        k = x1 * y2 - x2 * y1
+        a += k
+        cx += (x1 + x2) * k
+        cy += (y1 + y2) * k
+    if abs(a) < 1e-9:
+        return sum(x for x, _ in poly) / len(poly), sum(y for _, y in poly) / len(poly)
+    return cx / (3 * a), cy / (3 * a)
+
+
 def _on_board(design: Design, box: Box, rnd, inset: float) -> bool:
-    """Inside a round board's circle / a polygon board's outline (rectangular boards: always)."""
+    """Inside a round board's circle / a polygon board's outline (rectangular boards: always), and
+    clear of the board's cut-outs."""
     if rnd is not None and not in_circle(box, *rnd):
         return False
+    if design.board.cutouts:
+        from .geometry import box_hits_cutout
+        if any(box_hits_cutout(box, cut, inset) for cut in design.board.cutouts):
+            return False
     if design.board.shape == "polygon":
         from .geometry import box_in_polygon
         return box_in_polygon(box, design.board.outline, inset)
@@ -279,6 +314,16 @@ def _round(design: Design, inset: float):
 def _courts(c: Component) -> list[Box]:
     from .placement import occupancy_local
     return [translate_box(local_box(b, c.rot, c.bottom), c.x, c.y) for b in occupancy_local(c)]
+
+
+def _court_quads(c: Component, grow: float = 0.0) -> list[list[tuple[float, float]]]:
+    """The courtyard rectangles as (possibly rotated) quadrilaterals on the board."""
+    from .placement import occupancy_local
+    out = []
+    for b in occupancy_local(c):
+        x0, y0, x1, y1 = b[0] - grow, b[1] - grow, b[2] + grow, b[3] + grow
+        out.append([to_board(x, y, c.x, c.y, c.rot, c.bottom) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+    return out
 
 
 def _court(c: Component) -> Box:

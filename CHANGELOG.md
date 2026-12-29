@@ -19,6 +19,14 @@
   the outline, copper pour and router boundary follow the shape; parts stay inside it and edge connectors
   slide in until they fit. `ring:` puts parts on a circle (LED rings, clocks): turned along it, chained
   DOUT to DIN, a decoupling capacitor next to each.
+- **Board cut-outs** (`board: {cutouts: [{circle: [x, y, r]}, {rect: [x0, y0, x1, y1]}, {polygon: [...]}]}`):
+  holes in the board on Edge.Cuts; parts, silkscreen and tracks keep clear (router keep-outs grown by the
+  edge clearance), the copper pour follows, auto-sized boards grow around them. The LED ring example now
+  has a 16 mm hole in the middle.
+- **Outlines from drawings**: `board: {outline: badge.svg}` (Inkscape, Figma, Illustrator: paths with
+  lines, Beziers and arcs, rects, circles, ellipses, polygons, group transforms; units from the SVG) or
+  inline SVG path data in mm, `outline: {path: "M25 46 C11 36 ... Z"}`. The largest shape is the board,
+  shapes inside it become cut-outs; `size:` scales the drawing to fit. New example: `heart-badge`.
 - Parts placed with `at:` whose courtyards overlap are reported by `check` (exact test for rotated parts).
 - **Keyboards**: `matrix:` writes out a key-switch matrix (switches on a grid, a diode per key,
   row/column nets, QMK's COL2ROW by default, its own schematic block); `switch-mx` (Cherry MX,
@@ -34,9 +42,14 @@
 - **Design review** in `check`/`build`/MCP: `review:` warnings for the circuit mistakes ERC cannot see
   -- USB-C CC pins without their own 5.1k to GND, supply nets feeding chips without a capacitor to GND,
   I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply, reset /
-  enable / BOOT0 pins left unconnected.
-- Routing is checked for copper clearance right away (Freerouting occasionally leaves a track a few
-  hundredths of a millimetre too close to a via); such a board is routed again instead of failing DRC.
+  enable / BOOT0 pins left unconnected, rails that feed chips but are fed by nothing (no connector,
+  battery, regulator output, or switch/fuse/diode from a fed rail -- a forgotten regulator), and a
+  ground that never reaches a connector or battery.
+- Routing is checked for copper clearance right away -- tracks, vias and pads, to half a micrometre
+  (Freerouting occasionally leaves a track a few micrometres too close). A near miss is fixed on the
+  spot by nudging the segment (a corner slid or pivoted, or the segment moved) where that creates no
+  new conflict; otherwise the board is routed again with 15 um more clearance, so the deterministic
+  router does not repeat it, instead of failing DRC.
 - An auto-sized board that Freerouting cannot finish (no complete route and no progress for minutes) is
   grown instead of waiting for the full timeout; a few connections left means 6 % more room.
 - Auto-sizing also tries shrinking one side at a time and stops at an estimated wiring density the
@@ -45,6 +58,11 @@
   ground pins.
 
 ### Tools
+- **Claude Code plugin**: the repository is a plugin marketplace -- `/plugin install pcbsmith
+  --marketplace wellkilo/pcbsmith` installs the skill and the MCP server (`uvx pcbsmith mcp`) in one step.
+- **Editor support**: the spec's JSON schema is published at
+  https://wellkilo.github.io/pcbsmith/schema.json and `pcbsmith init` writes the `yaml-language-server`
+  line that makes VS Code / JetBrains / Neovim complete keys and flag mistakes as you type.
 - **`pcbsmith import board.kicad_sch`**: a schematic drawn in KiCad becomes a spec (KiCad exports the
   netlist): symbols, footprints, values, LCSC numbers and nets, known footprints mapped to curated parts,
   `near:` hints for decoupling capacitors -- so pcbsmith can place and route hand-drawn schematics.
@@ -75,11 +93,16 @@
   otherwise, white silk, HASL/ENIG pads) that the renders use; stand-in 3-D models for parts KiCad ships
   without one (USB-C receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
 - New examples: a QMK 3×3 macropad (`macropad-32u4`), a 48-key ortholinear keyboard (`ortho-4x12`),
-  a round 12-LED ring (`ws2812-ring`) and a hexagonal LED tile (`hex-led-tile`) -- 16 in all, every
-  one DRC- and ERC-clean in CI.
+  a round 12-LED ring (`ws2812-ring`), a hexagonal LED tile (`hex-led-tile`) and a heart-shaped
+  badge drawn as SVG path data (`heart-badge`) -- 17 in all, every one DRC- and ERC-clean in CI.
 - README demo GIF redrawn at 2× (1600×900) with ffmpeg palettes, plus a 4-layer scene.
 
 ### Fixes
+- Windows: a router that has to be stopped is stopped with everything it started (`taskkill /T`); the
+  test suite runs on Windows and macOS in CI.
+- Silkscreen text is measured with KiCad's real stroke-font width (capitals advance ~0.95 x size, not
+  0.72): board text, reference and pin labels no longer run into each other; board text also avoids the
+  exact courtyards of parts turned off the 90-degree grid (LED rings).
 - The last symbol of a KiCad symbol library failed to parse ("unbalanced ')'").
 - Serpentines are no longer stacked on earlier serpentines.
 - Repeated design notes are grouped (`SW1-SW9`); Freerouting's profile telemetry is off.

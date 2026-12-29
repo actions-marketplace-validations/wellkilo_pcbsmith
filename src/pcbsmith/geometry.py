@@ -123,12 +123,74 @@ def _seg_box_dist(a: tuple[float, float], b: tuple[float, float], box: Box) -> f
     return min(pt_seg(x0, y0), pt_seg(x1, y0), pt_seg(x0, y1), pt_seg(x1, y1), pt_box(*a), pt_box(*b))
 
 
+class _PolyIndex:
+    """Edges of a polygon bucketed on a coarse grid (and in horizontal strips), so that containment
+    tests look at the few edges nearby instead of all of them -- outlines drawn in SVG have hundreds."""
+
+    CELL = 2.0
+
+    def __init__(self, poly: list[tuple[float, float]]):
+        import math
+        from collections import defaultdict
+        self.poly, c = poly, self.CELL
+        self.bbox = (min(x for x, _ in poly), min(y for _, y in poly), max(x for x, _ in poly), max(y for _, y in poly))
+        self.cells: dict[tuple[int, int], list[int]] = defaultdict(list)
+        self.strips: dict[int, list[int]] = defaultdict(list)
+        n = len(poly)
+        for i in range(n):
+            (ax, ay), (bx, by) = poly[i], poly[(i + 1) % n]
+            gx0, gx1 = math.floor(min(ax, bx) / c), math.floor(max(ax, bx) / c)
+            for gy in range(math.floor(min(ay, by) / c), math.floor(max(ay, by) / c) + 1):
+                self.strips[gy].append(i)
+                for gx in range(gx0, gx1 + 1):
+                    self.cells[(gx, gy)].append(i)
+
+    def near(self, box: Box, r: float) -> set[int]:
+        import math
+        c = self.CELL
+        out: set[int] = set()
+        for gx in range(math.floor((box[0] - r) / c), math.floor((box[2] + r) / c) + 1):
+            for gy in range(math.floor((box[1] - r) / c), math.floor((box[3] + r) / c) + 1):
+                out.update(self.cells.get((gx, gy), ()))
+        return out
+
+    def inside(self, x: float, y: float) -> bool:
+        """Even-odd rule over the edges that span y (all of them are in y's strip)."""
+        import math
+        poly, n, inside = self.poly, len(self.poly), False
+        for i in self.strips.get(math.floor(y / self.CELL), ()):
+            x1, y1 = poly[i]
+            x2, y2 = poly[(i + 1) % n]
+            if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+        return inside
+
+
+_POLY_INDEX: dict[int, tuple[list, _PolyIndex]] = {}
+
+
+def _poly_index(poly: list[tuple[float, float]]) -> _PolyIndex:
+    hit = _POLY_INDEX.get(id(poly))
+    if hit is not None and hit[0] is poly:
+        return hit[1]
+    if len(_POLY_INDEX) > 64:
+        _POLY_INDEX.clear()
+    idx = _PolyIndex(poly)
+    _POLY_INDEX[id(poly)] = (poly, idx)          # the polygon is kept alive, so its id stays unique
+    return idx
+
+
 def box_in_polygon(box: Box, poly: list[tuple[float, float]], inset: float = 0.0) -> bool:
     """``box`` inside the polygon and at least ``inset`` away from its edges."""
-    if not all(point_in_polygon(x, y, poly) for x in (box[0], box[2]) for y in (box[1], box[3])):
+    idx = _poly_index(poly)
+    bx0, by0, bx1, by1 = idx.bbox
+    if box[0] < bx0 or box[1] < by0 or box[2] > bx1 or box[3] > by1:
         return False
     n = len(poly)
-    return all(_seg_box_dist(poly[i], poly[(i + 1) % n], box) >= inset - 1e-9 for i in range(n))
+    for i in idx.near(box, inset):             # edges further away than that cannot be within inset
+        if _seg_box_dist(poly[i], poly[(i + 1) % n], box) < inset - 1e-9:
+            return False
+    return all(idx.inside(x, y) for x in (box[0], box[2]) for y in (box[1], box[3]))
 
 
 def offset_polygon(poly: list[tuple[float, float]], d: float) -> list[tuple[float, float]]:
@@ -167,3 +229,20 @@ def convex_overlap(p: list[tuple[float, float]], q: list[tuple[float, float]], e
             if max(pa) <= min(qa) + eps or max(qa) <= min(pa) + eps:
                 return False
     return True
+
+
+def box_hits_cutout(box: Box, cut: tuple, margin: float = 0.0) -> bool:
+    """Does ``box`` come within ``margin`` of a board cut-out: ("circle", (cx, cy, r)) or ("polygon", pts)?"""
+    import math
+    kind, g = cut
+    if kind == "circle":
+        cx, cy, r = g
+        dx = max(box[0] - cx, 0.0, cx - box[2])
+        dy = max(box[1] - cy, 0.0, cy - box[3])
+        return math.hypot(dx, dy) < r + margin
+    n = len(g)
+    if point_in_polygon((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, g):
+        return True
+    if any(box[0] <= x <= box[2] and box[1] <= y <= box[3] for x, y in g):
+        return True
+    return any(_seg_box_dist(g[i], g[(i + 1) % n], box) < margin for i in range(n))

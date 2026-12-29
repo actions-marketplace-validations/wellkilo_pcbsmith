@@ -71,6 +71,14 @@ def parse_unrouted(log: str) -> int | None:
     return int(hits[-1][0]) if hits else None
 
 
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Stop the router and anything it started (on Windows a launcher may leave its JVM running,
+    holding the output pipe open)."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+    proc.kill()
+
+
 class Freerouting:
     def __init__(self, exe: str | os.PathLike):
         self.exe = Path(exe)
@@ -181,7 +189,7 @@ class Freerouting:
                   and time.time() - state["improved"] > patience / 3):     # ...and no recent progress
                 why = f"gave up after {round(el)}s with {state['best']} connection(s) still unrouted"
             if why:
-                proc.kill()
+                _kill_tree(proc)
                 break
             time.sleep(0.5)
         proc.wait()

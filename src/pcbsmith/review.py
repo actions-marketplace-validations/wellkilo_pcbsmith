@@ -18,15 +18,23 @@ _I2C_RE = re.compile(r"^(?:.*_)?(?:I2C\d*_)?(SDA|SCL)\d*$", re.IGNORECASE)
 _POWER_PIN = re.compile(r"^(A|D|IO|U|P)?V(CC|DD|IN|OUT|O$|I$|M|S|BAT|SYS|REG|BUS|IO|\d)", re.IGNORECASE)
 _CONTROL_PIN = re.compile(r"^(EN|CHIP_EN|CHIP_PU|RESET|NRST|RST|NRESET|RUN|XRES|BOOT0)$", re.IGNORECASE)
 _PASSIVE = {"resistor", "capacitor", "inductor", "led", "diode", "crystal", "connector", "switch", "encoder",
-            "mechanical", "fuse", "ferrite", "part"}
+            "mechanical", "fuse", "ferrite", "battery", "testpoint", "part"}
+# pins that can feed a rail: regulator and charger outputs, internal regulators, switch nodes
+_SOURCE_PIN = re.compile(r"^(V?OUT\w*|VO\d?|VREG\w*|REG\w*|V3|V33|\w*_?OUT|LX\d?|SW\d?|VBAT|BAT\+?|VSYS|"
+                         r"\w*CAP\w*|VDDCORE|VCORE|VFB|FB)$", re.IGNORECASE)
+_FEEDS = {"connector", "battery", "testpoint"}
+# parts power may pass through on its way to a rail
+_SERIES = {"switch", "fuse", "ferrite", "inductor", "diode", "mosfet"}
 
 
 def _kind(c: Component) -> str:
     if c.part.kind not in ("part", "", None):
         return c.part.kind
     prefix = "".join(ch for ch in c.ref if ch.isalpha()).upper()
-    return {"R": "resistor", "C": "capacitor", "Y": "crystal", "X": "crystal", "U": "ic",
-            "LED": "led"}.get(prefix, "part")
+    return {"R": "resistor", "C": "capacitor", "Y": "crystal", "X": "crystal", "U": "ic", "IC": "ic",
+            "LED": "led", "J": "connector", "P": "connector", "CN": "connector", "USB": "connector",
+            "BT": "battery", "BAT": "battery", "TP": "testpoint", "SW": "switch", "S": "switch", "F": "fuse",
+            "FB": "ferrite", "L": "inductor", "D": "diode", "Q": "mosfet"}.get(prefix, "part")
 
 
 def review(design: Design) -> list[str]:
@@ -132,6 +140,43 @@ def review(design: Design) -> list[str]:
                 what = "BOOT0 low (10k to GND)" if name.upper().startswith("BOOT") else \
                     "a pull-up (10k to the supply; ESP32 EN also 1 uF to GND)"
                 out.append(f"review: {c.ref}.{name} is not connected -- it usually needs {what}")
+
+    # a rail that feeds chips but has nothing feeding it: no connector, battery, regulator output or
+    # switch / fuse / diode / ferrite from a rail that is fed -- usually a forgotten regulator
+    def pin_names(ref: str, pad: str) -> list[str]:
+        return [n for n, pads in comps[ref].part.pins.items() if pad in pads]
+
+    fed: set[str] = set()
+    for name, net in nets.items():
+        for ref, pad in net.pins:
+            k = _kind(comps[ref])
+            if k in _FEEDS or (k not in _PASSIVE and any(_SOURCE_PIN.match(n) for n in pin_names(ref, pad))):
+                fed.add(name)
+                break
+    grew = True
+    while grew:                                   # through switches, fuses, diodes, ferrites ...
+        grew = False
+        for c in comps.values():
+            if _kind(c) not in _SERIES:
+                continue
+            mine = {net_of[(c.ref, p)] for p in pads_of.get(c.ref, [])}
+            if len(mine) >= 2 and any(is_supply(n) for n in mine & fed) and not mine <= fed:
+                fed |= {n for n in mine if not is_ground(n)}
+                grew = True
+    for name, net in nets.items():
+        if not is_supply(name) or name in fed:
+            continue
+        ics = sorted({ref for ref, pad in net.pins if _kind(comps[ref]) not in _PASSIVE and power_pin(ref, pad)})
+        if ics:
+            out.append(f"review: supply {name} feeds {', '.join(ics)} but nothing supplies it -- connect a "
+                       f"regulator output, a connector pin or a battery to {name}")
+
+    # ground has to leave the board too
+    feeders = [c.ref for c in comps.values() if _kind(c) in ("connector", "battery")]
+    gnd = max((n for n in nets.values() if n.is_ground), key=lambda n: len(n.pins), default=None)
+    if feeders and gnd is not None and not any(_kind(comps[ref]) in ("connector", "battery") for ref, _ in gnd.pins):
+        out.append(f"review: {gnd.name} does not reach any connector or battery ({', '.join(sorted(feeders)[:4])}) "
+                   f"-- without a ground return nothing on the board is powered")
 
     # LED straight across a supply
     for c in comps.values():

@@ -7,9 +7,16 @@ from pcbsmith.router import Freerouting, parse_unrouted
 
 
 def _fake(tmp_path, body: str):
-    exe = tmp_path / "fake-freerouting"
-    exe.write_text(f"#!{sys.executable}\n" + textwrap.dedent(body))
-    exe.chmod(0o755)
+    """A stand-in for the Freerouting CLI: a Python script (a .cmd wrapper on Windows)."""
+    if sys.platform == "win32":
+        script = tmp_path / "fake_freerouting.py"
+        script.write_text(textwrap.dedent(body))
+        exe = tmp_path / "fake-freerouting.cmd"
+        exe.write_text(f'@"{sys.executable}" "{script}" %*\r\n')
+    else:
+        exe = tmp_path / "fake-freerouting"
+        exe.write_text(f"#!{sys.executable}\n" + textwrap.dedent(body))
+        exe.chmod(0o755)
     dsn = tmp_path / "b.dsn"
     dsn.write_text("(pcb b)")
     return Freerouting(exe), dsn, tmp_path / "b.ses"

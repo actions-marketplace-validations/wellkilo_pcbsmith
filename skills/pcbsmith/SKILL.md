@@ -9,6 +9,12 @@ You turn a hardware request into a YAML spec, then `pcbsmith` places parts, auto
 runs KiCad DRC and exports manufacturing files. You do the electrical thinking; the tool
 does the geometry and checks.
 
+When the pcbsmith MCP tools are available (installed with the Claude Code plugin), use them —
+`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+`pcbsmith_check`, `pcbsmith_build` (it returns the report and a render to look at), `pcbsmith_stock`.
+Otherwise run the same steps with the `pcbsmith` command line below (`pip install pcbsmith`; builds
+need KiCad 9/10 or Docker — `pcbsmith setup`).
+
 ## Workflow
 
 1. **Clarify only what changes the circuit**: power source (USB-C, battery, barrel), main
@@ -24,7 +30,7 @@ does the geometry and checks.
    - `pcbsmith parts lcsc C12345` — confirm an LCSC number (model, package, stock, basic/extended).
    - `pcbsmith parts import C12345` — use **any** LCSC part: imports footprint, pin names and 3D
      model; then write `U1: {lcsc: C12345}` and connect by the pin names it prints.
-3. **Write the spec** (`pcbsmith schema` prints the full format; `pcbsmith init --example` lists 16
+3. **Write the spec** (`pcbsmith schema` prints the full format; `pcbsmith init --example` lists 17
    known-good specs — copy the closest one, e.g. `pcbsmith init --example esp32c3-weather`). If the user
    already has a KiCad schematic, start from `pcbsmith import their.kicad_sch` instead. Rules of thumb:
    - Every IC gets a 100 nF decoupling cap with `near: U1.<power pin>` (one per power pin;
@@ -43,7 +49,9 @@ does the geometry and checks.
      `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
    - Looks: `board: {color: black|blue|red|purple|yellow|white, text: "NAME rev1"}`; round boards with
-     `shape: round`, any polygon with `outline: [[x, y], ...]` (mm, y down). Header pins are labelled
+     `shape: round`, any polygon with `outline: [[x, y], ...]` (mm, y down), any drawing with
+     `outline: shape.svg` or `outline: {path: "M0 0 H40 ... Z"}` (SVG path data in mm: arcs and
+     Beziers welcome); holes with `cutouts: [{circle: [x, y, r]}, {rect: [x0, y0, x1, y1]}]`. Header pins are labelled
      with their net names automatically.
    - Keyboards / macropads: `matrix: {rows, cols, at: [x, y] of the top-left key centre, row_pins,
      col_pins}` writes the switches (`switch-mx`, 19.05 mm grid), a diode per key and the row/column

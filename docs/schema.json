@@ -1,0 +1,478 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "$id": "https://wellkilo.github.io/pcbsmith/schema.json",
+ "title": "pcbsmith design spec",
+ "type": "object",
+ "required": [
+  "parts",
+  "nets"
+ ],
+ "properties": {
+  "name": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_.-]+$"
+  },
+  "description": {
+   "type": "string"
+  },
+  "board": {
+   "type": "object",
+   "properties": {
+    "size": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "mounting_holes": {
+     "type": [
+      "string",
+      "boolean"
+     ]
+    },
+    "corner_radius": {
+     "type": "number"
+    },
+    "ground_pour": {
+     "type": "boolean"
+    },
+    "pin_labels": {
+     "type": "boolean"
+    },
+    "color": {
+     "type": "string",
+     "enum": [
+      "green",
+      "black",
+      "blue",
+      "red",
+      "purple",
+      "yellow",
+      "white"
+     ]
+    },
+    "shape": {
+     "type": "string",
+     "enum": [
+      "rect",
+      "round"
+     ]
+    },
+    "diameter": {
+     "type": "number"
+    },
+    "outline": {
+     "oneOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "minItems": 3
+      },
+      {
+       "type": "string",
+       "description": "an .svg file, relative to the spec"
+      },
+      {
+       "type": "object",
+       "properties": {
+        "path": {
+         "type": "string",
+         "description": "SVG path data in mm"
+        }
+       },
+       "required": [
+        "path"
+       ]
+      }
+     ]
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 40
+    },
+    "cutouts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "circle": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "rect": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 4,
+        "maxItems": 4
+       },
+       "polygon": {
+        "type": "array",
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "minItems": 3
+       }
+      }
+     }
+    },
+    "margin": {
+     "type": "number"
+    },
+    "thickness": {
+     "type": "number"
+    },
+    "layers": {
+     "type": "integer",
+     "enum": [
+      2,
+      4,
+      6
+     ]
+    },
+    "planes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 2
+    }
+   }
+  },
+  "rules": {
+   "type": "object",
+   "properties": {
+    "track": {
+     "type": "number"
+    },
+    "power_track": {
+     "type": "number"
+    },
+    "clearance": {
+     "type": "number"
+    },
+    "edge_clearance": {
+     "type": "number"
+    },
+    "placement_gap": {
+     "type": "number"
+    },
+    "hdi": {
+     "type": "boolean"
+    },
+    "via": {
+     "type": "object",
+     "properties": {
+      "diameter": {
+       "type": "number"
+      },
+      "drill": {
+       "type": "number"
+      }
+     }
+    }
+   }
+  },
+  "parts": {
+   "type": "object",
+   "patternProperties": {
+    "^[A-Za-z]+[0-9]+$": {
+     "type": "object",
+     "properties": {
+      "part": {
+       "type": "string",
+       "description": "curated part key (pcbsmith parts list)"
+      },
+      "symbol": {
+       "type": "string",
+       "description": "KiCad symbol id Lib:Name"
+      },
+      "footprint": {
+       "type": "string",
+       "description": "KiCad footprint id Lib:Name"
+      },
+      "value": {
+       "type": [
+        "string",
+        "number"
+       ]
+      },
+      "package": {
+       "type": "string"
+      },
+      "color": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "rows": {
+       "type": "integer",
+       "enum": [
+        1,
+        2
+       ]
+      },
+      "lcsc": {
+       "type": "string",
+       "pattern": "^C[0-9]+$"
+      },
+      "dnp": {
+       "type": "boolean"
+      },
+      "edge": {
+       "type": "string",
+       "enum": [
+        "left",
+        "right",
+        "top",
+        "bottom"
+       ]
+      },
+      "near": {
+       "type": "string"
+      },
+      "at": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 3
+      },
+      "rot": {
+       "type": "number"
+      },
+      "side": {
+       "type": "string",
+       "enum": [
+        "top",
+        "bottom"
+       ]
+      },
+      "block": {
+       "type": "string",
+       "description": "schematic block name"
+      },
+      "facing": {
+       "type": "string",
+       "enum": [
+        "+x",
+        "-x",
+        "+y",
+        "-y"
+       ],
+       "description": "which way the footprint's mating side points (connectors from LCSC)"
+      },
+      "rotation": {
+       "type": "number"
+      },
+      "note": {
+       "type": "string"
+      },
+      "description": {
+       "type": "string"
+      }
+     },
+     "anyOf": [
+      {
+       "required": [
+        "part"
+       ]
+      },
+      {
+       "required": [
+        "symbol"
+       ]
+      },
+      {
+       "required": [
+        "footprint"
+       ]
+      },
+      {
+       "required": [
+        "lcsc"
+       ]
+      }
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "nets": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "pattern": "^[A-Za-z]+[0-9]+\\..+$"
+    }
+   }
+  },
+  "power_nets": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "ring": {
+   "type": "object",
+   "description": "parts on a circle, chained, each with a decoupling cap",
+   "required": [
+    "part",
+    "count",
+    "radius"
+   ],
+   "properties": {
+    "part": {
+     "type": "string"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 2
+    },
+    "radius": {
+     "type": "number"
+    },
+    "center": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "start": {
+     "type": "number"
+    },
+    "clockwise": {
+     "type": "boolean"
+    },
+    "rotate": {
+     "type": "boolean"
+    },
+    "power": {
+     "type": "object"
+    },
+    "chain": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "first": {
+     "type": "string"
+    },
+    "last": {
+     "type": "string"
+    },
+    "decouple": {
+     "type": "object"
+    }
+   }
+  },
+  "matrix": {
+   "type": "object",
+   "description": "key-switch matrix: switches on a grid, a diode per key, row/column nets",
+   "required": [
+    "rows",
+    "cols",
+    "at"
+   ],
+   "properties": {
+    "rows": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "cols": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "at": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "pitch": {
+     "type": [
+      "number",
+      "array"
+     ]
+    },
+    "row_pins": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "col_pins": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "skip": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    },
+    "diode_direction": {
+     "type": "string",
+     "enum": [
+      "col2row",
+      "row2col"
+     ]
+    },
+    "ref_start": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "switch": {
+     "type": "string"
+    },
+    "diode": {
+     "type": "string"
+    },
+    "diodes": {
+     "type": "boolean"
+    },
+    "rot": {
+     "type": "number"
+    }
+   }
+  },
+  "diff_pairs": {
+   "description": "list of [P, N] net names, or name -> {nets: [P, N], impedance, max_skew, gap}",
+   "type": [
+    "array",
+    "object"
+   ]
+  }
+ }
+}

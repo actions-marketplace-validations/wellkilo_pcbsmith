@@ -181,7 +181,7 @@ def test_matrix_spec_loads(kicad_lib):
 def test_init_example(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["init", "--example", "usb-c-led"]) == 0
-    assert (tmp_path / "usb-c-led.yaml").read_text().startswith("# USB-C powered")
+    assert (tmp_path / "usb-c-led.yaml").read_text().splitlines()[1].startswith("# USB-C powered")
     assert main(["init", "--example", "usb-c-led"]) == 2               # no silent overwrite
     assert main(["init", "--example", "macropad-32u4", "pad.yaml"]) == 0 and (tmp_path / "pad.yaml").is_file()
     capsys.readouterr()
@@ -327,3 +327,180 @@ def test_ring_expansion():
     assert out["nets"]["GND"][-2:] == ["D4.VSS", "C4.2"]
     _, errors, _ = expand_ring({"ring": {"part": "ws2812b", "count": 3, "radius": 5}})
     assert errors and "center" in errors[0]                               # no board size to centre on
+
+
+def test_board_cutouts(kicad_lib, tmp_path):
+    import math
+
+    import pytest
+
+    from pcbsmith.board import BoardWriter
+    from pcbsmith.dsn import write_dsn
+    from pcbsmith.placement import _court
+    from pcbsmith.preview import board_svg
+    from pcbsmith.sexpr import dumps
+    from pcbsmith.spec import DesignError
+
+    spec = {"name": "holes", "board": {"size": [40, 30], "text": "HOLES",
+                                       "cutouts": [{"circle": [20, 15, 6]}, {"rect": [4, 4, 10, 8]}]},
+            "parts": {"J1": {"part": "header", "count": 2, "edge": "left"},
+                      **{f"R{k}": {"part": "resistor", "value": "1k"} for k in range(1, 9)}},
+            "nets": {"A": ["J1.1"] + [f"R{k}.1" for k in range(1, 9)],
+                     "B": ["J1.2"] + [f"R{k}.2" for k in range(1, 9)]}}
+    d = load_design(spec, kicad=kicad_lib)
+    assert d.board.cutouts == [("circle", (20.0, 15.0, 6.0)),
+                               ("polygon", [(4.0, 4.0), (10.0, 4.0), (10.0, 8.0), (4.0, 8.0)])]
+    place(d)
+    for c in d.components.values():        # no part over a hole
+        x0, y0, x1, y1 = _court(c, c.rot)
+        box = (c.x + x0, c.y + y0, c.x + x1, c.y + y1)
+        cx, cy = min(max(20, box[0]), box[2]), min(max(15, box[1]), box[3])
+        assert math.hypot(cx - 20, cy - 15) >= 6, c.ref
+        assert box[2] <= 4 or box[0] >= 10 or box[3] <= 4 or box[1] >= 8, c.ref
+    w = BoardWriter(d)
+    pcb = dumps(w.board_node())
+    assert pcb.count("gr_circle") == 1 and pcb.count("gr_poly") == 1     # the two holes on Edge.Cuts
+    if w.board_text:                        # the board text stays off the holes
+        t = w.board_text
+        assert math.hypot(t.x - 20, t.y - 15) > 6
+    dsn = write_dsn(d, tmp_path / "holes.dsn").read_text()
+    assert dsn.count("(keepout") >= 2 * len(d.copper_layers)
+    assert board_svg(d).count('fill="#0b0f0d" stroke=') >= 2
+
+    # a cut-out that reaches the edge (or past it) is an error; so is a malformed one
+    for bad in ({"circle": [3, 15, 5]}, {"rect": [30, 10, 45, 20]}, {"circle": [10, 10]}, {"oval": 1}):
+        spec2 = {**spec, "board": {"size": [40, 30], "cutouts": [bad]}}
+        with pytest.raises(DesignError, match=r"cutouts\[0\]"):
+            load_design(spec2, kicad=kicad_lib)
+
+    # auto-sized boards grow to hold their cut-outs
+    spec3 = {**spec, "board": {"cutouts": [{"circle": [30, 25, 4]}]}}
+    d3 = load_design(spec3, kicad=kicad_lib)
+    place(d3)
+    assert d3.board.width >= 35 and d3.board.height >= 30
+
+
+def test_svg_outline(kicad_lib, tmp_path):
+    import pytest
+
+    from pcbsmith.spec import DesignError
+    from pcbsmith.svgshape import parse_path
+
+    # path data: implicit line-tos, relative commands, arc flags written without separators
+    subs = parse_path("m0 0h40v20a5 5 0 01-5 5H5a5 5 0 01-5-5z M50 0 L60 0 60 10 50 10 Z")
+    assert [closed for _, closed in subs] == [True, True]
+    assert subs[1][0] == [(50.0, 0.0), (60.0, 0.0), (60.0, 10.0), (50.0, 10.0)]
+
+    svg = tmp_path / "heart.svg"
+    svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="46mm" viewBox="0 0 100 92">'
+                   '<g transform="translate(10 0)"><path d="M40 90 C 12 70 -8 52 -8 28 A 26 26 0 0 1 40 16 '
+                   'A 26 26 0 0 1 88 28 C 88 52 68 70 40 90 Z"/><circle cx="40" cy="45" r="6"/></g>'
+                   '<rect x="200" y="0" width="10" height="10"/><defs><rect width="500" height="500"/></defs>'
+                   '</svg>', encoding="utf-8")
+    parts = {"J1": {"part": "header", "count": 2, "edge": "bottom"}, "R1": {"part": "resistor", "value": "1k"},
+             "D1": {"part": "led", "color": "red"}}
+    nets = {"V": ["J1.1", "R1.1"], "A": ["R1.2", "D1.A"], "GND": ["J1.2", "D1.K"]}
+    d = load_design({"name": "heart", "board": {"outline": str(svg)}, "parts": parts, "nets": nets},
+                    kicad=kicad_lib)
+    assert d.board.shape == "polygon" and d.board.width == pytest.approx(48, abs=0.05)
+    assert min(x for x, _ in d.board.outline) == 0 and min(y for _, y in d.board.outline) == 0
+    assert len(d.board.cutouts) == 1                      # the circle; the far rect is ignored, with a note
+    assert any("outside the board outline" in w for w in d.warnings)
+    place(d)
+
+    # a relative path is read next to the spec file; `size` scales the drawing to fit
+    (tmp_path / "b.yaml").write_text("name: b\nboard: {outline: heart.svg, size: [24, 24]}\n"
+                                     "parts: {R1: {part: resistor, value: 1k}}\nnets: {}\n", encoding="utf-8")
+    d2 = load_design(tmp_path / "b.yaml", kicad=kicad_lib)
+    assert max(d2.board.width, d2.board.height) == pytest.approx(24, abs=0.05)
+
+    # inline SVG path data in mm: a rounded slab with a square window
+    d3 = load_design({"name": "slab", "board": {"outline": {"path": "M0 0 H40 V20 A5 5 0 0 1 35 25 H5 "
+                                                                    "A5 5 0 0 1 0 20 Z M10 5 h6 v6 h-6 z"}},
+                      "parts": parts, "nets": nets}, kicad=kicad_lib)
+    assert (d3.board.width, d3.board.height) == (40, 25) and len(d3.board.cutouts) == 1
+    place(d3)
+
+    for bad, msg in (({"path": "M0 0 L10 0"}, "no closed shape"), ("missing.svg", "cannot read"),
+                     ("board.dxf", ".svg file"), ({"path": "0 0 L 1 1"}, "must start with a command")):
+        with pytest.raises(DesignError, match=msg):
+            load_design({"name": "x", "board": {"outline": bad}, "parts": parts, "nets": nets}, kicad=kicad_lib)
+
+
+def test_dsn_clearance_margin(kicad_lib, tmp_path):
+    """The second routing attempt after a clearance near-miss asks Freerouting for 15 um more."""
+    from pcbsmith.dsn import write_dsn
+    spec = {"name": "m", "board": {"size": [20, 15]},
+            "parts": {"R1": {"part": "resistor", "value": "1k"}, "R2": {"part": "resistor", "value": "1k"}},
+            "nets": {"A": ["R1.1", "R2.1"], "B": ["R1.2", "R2.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    base = write_dsn(d, tmp_path / "a.dsn").read_text()
+    more = write_dsn(d, tmp_path / "b.dsn", margin_um=15.0).read_text()
+    c = d.rules.clearance * 1000
+    assert f"(clearance {c + 0.1:g})" in base and f"(clearance {c + 15:g})" in more
+
+
+def test_init_writes_schema_modeline(tmp_path, monkeypatch):
+    import json
+
+    from pcbsmith.schema import spec_json_schema
+    monkeypatch.chdir(tmp_path)
+    assert main(["init", "--example", "heart-badge"]) == 0
+    text = (tmp_path / "heart-badge.yaml").read_text(encoding="utf-8")
+    assert text.startswith("# yaml-language-server: $schema=https://wellkilo.github.io/pcbsmith/schema.json\n")
+    assert spec_json_schema()["$id"] == "https://wellkilo.github.io/pcbsmith/schema.json"
+    json.dumps(spec_json_schema())
+
+
+def test_nudge_fixes_near_miss(kicad_lib):
+    """Two tracks of different nets 6 um closer than the clearance: one segment moves, nothing else."""
+    from pcbsmith.board import Track
+    from pcbsmith.routecheck import clearance_violations, nudge_apart
+    spec = {"name": "n", "board": {"size": [20, 15]},
+            "parts": {"R1": {"part": "resistor", "value": "1k"}, "R2": {"part": "resistor", "value": "1k"}},
+            "nets": {"A": ["R1.1", "R2.1"], "B": ["R1.2", "R2.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    c, w = d.rules.clearance, 0.25
+    y2 = 5 + w + c - 0.006                      # centre lines: width + clearance - 6 um apart
+    tracks = [Track("A", "F.Cu", w, [(2.0, 5.0), (8.0, 5.0), (12.0, 9.0)]),
+              Track("B", "F.Cu", w, [(3.0, y2), (7.0, y2)])]
+    assert len(clearance_violations(d, tracks, [])) == 1
+    assert nudge_apart(d, tracks, []) == 1
+    assert clearance_violations(d, tracks, []) == []
+    moved = [p for t in tracks for p in t.points]
+    assert max(abs(a - b) for p, q in zip(moved, [(2.0, 5.0), (8.0, 5.0), (12.0, 9.0), (3.0, y2), (7.0, y2)])
+               for a, b in zip(p, q)) < 0.02          # micrometres, not millimetres
+
+
+def test_svg_background_rect_is_ignored(tmp_path):
+    from pcbsmith.svgshape import outline_from_svg
+    svg = tmp_path / "figma.svg"
+    svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">'
+                   '<rect width="200" height="100" fill="white"/><circle cx="100" cy="50" r="40"/></svg>',
+                   encoding="utf-8")
+    outline, holes, notes = outline_from_svg(svg)
+    w = max(x for x, _ in outline)
+    assert abs(w - 80 * 25.4 / 96) < 0.05 and holes == [] and any("background" in n for n in notes)
+
+
+def test_clearance_check_sees_pads(kicad_lib):
+    """A track of another net passing too close to a placed pad is a violation; a fair distance is not."""
+    from pcbsmith.board import Track
+    from pcbsmith.geometry import to_board
+    from pcbsmith.routecheck import clearance_violations
+    spec = {"name": "p", "board": {"size": [20, 15]},
+            "parts": {"R1": {"part": "resistor", "value": "1k", "at": [10, 7]},
+                      "R2": {"part": "resistor", "value": "1k", "at": [4, 4]}},
+            "nets": {"A": ["R1.1", "R2.1"], "B": ["R1.2", "R2.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    c = d.components["R1"]
+    pad = next(p for p in c.footprint.pads if p.number == "1")
+    px, py = to_board(pad.x, pad.y, c.x, c.y, c.rot, c.bottom)
+    top = py - pad.h / 2                                   # the pad's top edge (R1 is not rotated)
+    w = 0.25
+    near = Track("B", "F.Cu", w, [(px - 3, top - w / 2 - 0.1), (px + 3, top - w / 2 - 0.1)])
+    far = Track("B", "F.Cu", w, [(px - 3, top - w / 2 - 0.5), (px + 3, top - w / 2 - 0.5)])
+    assert any("pad 1 [A] of R1" in v for v in clearance_violations(d, [near], []))
+    assert clearance_violations(d, [far], []) == []

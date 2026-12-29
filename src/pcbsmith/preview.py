@@ -62,6 +62,13 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
             f'stroke="{EDGE}" stroke-width="0.15"/>') if design.board.shape == "round" else
            (f'<rect x="0" y="0" width="{_f(W)}" height="{_f(H)}" rx="{_f(r)}" fill="{BOARD}" '
             f'stroke="{EDGE}" stroke-width="0.15"/>')]
+    for kind, g in design.board.cutouts:      # holes in the board
+        if kind == "circle":
+            out.append(f'<circle cx="{_f(g[0])}" cy="{_f(g[1])}" r="{_f(g[2])}" fill="#0b0f0d" stroke="{EDGE}" '
+                       f'stroke-width="0.15"/>')
+        else:
+            out.append(f'<polygon points="{" ".join(f"{_f(x)},{_f(y)}" for x, y in g)}" fill="#0b0f0d" '
+                       f'stroke="{EDGE}" stroke-width="0.15"/>')
     comps = [c for c in design.components.values() if c.placed]
 
     # antenna / footprint keep-outs
