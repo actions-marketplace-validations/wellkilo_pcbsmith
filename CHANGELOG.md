@@ -19,6 +19,8 @@
   keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the
   board should do and Claude (with the visitor's own API key, called from the page) writes the spec,
   runs pcbsmith's checks in the page and fixes what they report until the board places cleanly.
+- Website: every example can be opened in the playground and its Gerbers, BOM, CPL and KiCad board
+  downloaded (ready to order); the playground takes `#example=<name>` links.
 - Website: every example can be **spun in 3D** (KiCad's GLB export, Draco-compressed, shown with
   `<model-viewer>`); `KiCadCli.glb()`.
 - **Keyboards**: `matrix:` writes out a key-switch matrix (switches on a grid, a diode per key,

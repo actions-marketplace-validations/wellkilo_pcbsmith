@@ -171,8 +171,11 @@
         sel.appendChild(o);
       });
       const shared = specFromHash();
-      spec.value = shared || manifest.examples[0].yaml;
+      const wanted = (location.hash.match(/^#example=([\w.-]+)$/) || [])[1];
+      const exHash = wanted && manifest.examples.find(e => e.key === wanted);
+      spec.value = shared || (exHash ? exHash.yaml : manifest.examples[0].yaml);
       if (shared) sel.selectedIndex = -1;
+      else if (exHash) sel.value = exHash.key;
       const base = `https://cdn.jsdelivr.net/pyodide/v${manifest.pyodide}/full/`;
       await new Promise((ok, bad) => {
         const s = document.createElement("script");

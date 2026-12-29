@@ -26,7 +26,7 @@
     "s6.t": "产出", "s6.d": "Gerber、钻孔、BOM、CPL、原理图 PDF、3D 渲染，以及写明下一步的报告。",
     "ex.kicker": "示例", "ex.title": "真实的规格，真实的板子",
     "ex.sub": "下面每块板都由 pcbsmith build 直接生成，没有任何手工修改。选一块，读它的规格，在 3D、顶视图（以及底视图）和自动生成的原理图之间切换。",
-    "v.iso": "3D", "v.top": "顶视图", "v.bottom": "底视图", "v.sch": "原理图", "v.3d": "交互 3D", "v.loading3d": "正在加载 3D 模型…",
+    "v.iso": "3D", "v.top": "顶视图", "v.bottom": "底视图", "v.sch": "原理图", "v.3d": "交互 3D", "ex.play": "在网页里修改", "ex.fab": "下载 Gerber + BOM + CPL", "v.loading3d": "正在加载 3D 模型…",
     "f.kicker": "为什么选 pcbsmith", "f.title": "PCB 设计里最繁琐的部分，交给它",
     "f1.t": "为 Agent 设计", "f1.d": "报错直接写明修复办法，所有命令支持 --json，MCP 构建工具会把渲染好的板子作为图片交给模型查看。",
     "f2.t": "买得到的真实元件", "f2.d": "精选元件库的料号都在立创和嘉立创上核对过，附带基础库/扩展库标记和设计注意事项。",
@@ -268,6 +268,10 @@
     ];
     stats.innerHTML = chips.map(([k, v, cls]) =>
       '<span class="stat ' + (cls || "") + '"><b>' + esc(String(v)) + "</b>" + esc(t(k)) + "</span>").join("");
+    document.getElementById("ex-play").href = "playground/#example=" + encodeURIComponent(ex.key);
+    const fab = document.getElementById("ex-fab");
+    fab.hidden = !ex.fab;
+    if (ex.fab) { fab.href = ex.fab; fab.setAttribute("download", ex.key + "-fab.zip"); }
     segButtons.forEach(b => { b.disabled = !ex.views[b.dataset.view]; });
     if (!ex.views[view]) view = "iso";
     segButtons.forEach(b => b.classList.toggle("on", b.dataset.view === view));

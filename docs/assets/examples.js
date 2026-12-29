@@ -44,7 +44,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1247
    }
-  }
+  },
+  "fab": "assets/fab/esp32c3-weather.zip"
  },
  {
   "key": "esp32s3-4layer",
@@ -95,7 +96,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1236
    }
-  }
+  },
+  "fab": "assets/fab/esp32s3-4layer.zip"
  },
  {
   "key": "stm32f103-usb",
@@ -141,7 +143,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1244
    }
-  }
+  },
+  "fab": "assets/fab/stm32f103-usb.zip"
  },
  {
   "key": "rp2040-minimal",
@@ -187,7 +190,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1261
    }
-  }
+  },
+  "fab": "assets/fab/rp2040-minimal.zip"
  },
  {
   "key": "ch340c-usb-uart",
@@ -233,7 +237,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1256
    }
-  }
+  },
+  "fab": "assets/fab/ch340c-usb-uart.zip"
  },
  {
   "key": "usb-c-led",
@@ -279,7 +284,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1678,
     "h": 1164
    }
-  }
+  },
+  "fab": "assets/fab/usb-c-led.zip"
  },
  {
   "key": "ne555-blinker",
@@ -325,7 +331,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1678,
     "h": 1164
    }
-  }
+  },
+  "fab": "assets/fab/ne555-blinker.zip"
  },
  {
   "key": "lipo-charger",
@@ -371,7 +378,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1239
    }
-  }
+  },
+  "fab": "assets/fab/lipo-charger.zip"
  },
  {
   "key": "motor-driver",
@@ -417,7 +425,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1256
    }
-  }
+  },
+  "fab": "assets/fab/motor-driver.zip"
  },
  {
   "key": "macropad-32u4",
@@ -463,7 +472,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1236
    }
-  }
+  },
+  "fab": "assets/fab/macropad-32u4.zip"
  },
  {
   "key": "ortho-4x12",
@@ -509,7 +519,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1261
    }
-  }
+  },
+  "fab": "assets/fab/ortho-4x12.zip"
  },
  {
   "key": "ws2812-ring",
@@ -555,7 +566,8 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1261
    }
-  }
+  },
+  "fab": "assets/fab/ws2812-ring.zip"
  },
  {
   "key": "hex-led-tile",
@@ -601,6 +613,7 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1800,
     "h": 1238
    }
-  }
+  },
+  "fab": "assets/fab/hex-led-tile.zip"
  }
 ];
