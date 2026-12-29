@@ -196,7 +196,7 @@ diff_pairs:
 
 | command | what it does |
 |---|---|
-| `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, renders, `report.json`/`report.md` |
+| `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, renders, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed |
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |

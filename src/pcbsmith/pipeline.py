@@ -66,9 +66,11 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
     """Concrete next steps an agent (or a human) can apply to the spec."""
     tips: list[str] = []
     if unrouted:
+        more = ("" if design.board.layers == 4 else
+                ", or switch to `board: {layers: 4}` (a solid ground plane frees most of the routing space)")
         tips.append(f"{unrouted} connection(s) could not be routed: enlarge board.size by ~15% "
                     f"(currently {design.board.width:g}x{design.board.height:g} mm), raise rules.placement_gap, "
-                    f"or move connected parts closer with `near:` hints.")
+                    f"move connected parts closer with `near:` hints{more}.")
     if drc is None:
         return tips
     kinds = {}
@@ -85,9 +87,12 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
         tips.append("Clearance/short errors: increase rules.clearance slightly (e.g. 0.2 -> 0.25) and rebuild.")
     if "hole_clearance" in kinds or "hole_to_hole" in kinds:
         tips.append("Holes too close: keep parts away from mounting holes (larger board) or remove mounting_holes.")
+    if "skew_out_of_range" in kinds:
+        tips.append("A differential pair is not length-matched: give the pair more room (larger board, fewer parts "
+                    "next to it), or raise its `max_skew` in `diff_pairs:` (USB full-speed tolerates several mm).")
     for v in drc.errors:
         if v.type not in ("courtyards_overlap", "copper_edge_clearance", "clearance", "shorting_items",
-                          "hole_clearance", "hole_to_hole"):
+                          "hole_clearance", "hole_to_hole", "skew_out_of_range"):
             tips.append(f"Fix DRC error '{v.type}': {v.description}")
             break
     return tips

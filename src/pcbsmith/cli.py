@@ -58,8 +58,16 @@ def cmd_build(a) -> int:
                         render_quality=a.quality, kicad_mode=a.kicad, kicad_major=a.kicad_format,
                         schematic=not a.no_schematic, optimize_routes=a.effort != "fast")
     log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
+    spec = a.spec
     try:
-        report = build(a.spec, opts, log=log)
+        if getattr(a, "layers", None):
+            from .spec import load_spec_dict
+            data, path = load_spec_dict(a.spec)
+            data.setdefault("name", path.stem if path else "board")
+            board = data.get("board") if isinstance(data.get("board"), dict) else {}
+            data["board"] = {**board, "layers": a.layers}
+            spec = data
+        report = build(spec, opts, log=log)
     except DesignError as e:
         if a.json:
             _print_json({"ok": False, "stage": "spec", "errors": e.errors, "warnings": e.warnings})
@@ -386,6 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--no-pour", action="store_true", help="no GND copper pour")
     b.add_argument("--no-schematic", action="store_true", help="skip schematic generation")
     b.add_argument("--passes", type=int, default=100, help="Freerouting max passes")
+    b.add_argument("--layers", type=int, choices=[2, 4], help="override board.layers from the spec")
     b.add_argument("--effort", choices=["fast", "normal"], default="normal",
                    help="fast skips Freerouting's optimizer (quicker, a few more vias)")
     b.add_argument("--quality", choices=["basic", "high"], default="high", help="render quality")

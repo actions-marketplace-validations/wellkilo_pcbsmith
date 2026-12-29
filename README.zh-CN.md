@@ -137,7 +137,7 @@ diff_pairs:
 
 | 命令 | 作用 |
 |---|---|
-| `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、渲染图、`report.json`/`report.md` |
+| `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、渲染图、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad |
 | `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索 |
 | `pcbsmith parts lcsc C2040` | 实时查询立创/嘉立创：型号、封装、基础/扩展库、库存 |
