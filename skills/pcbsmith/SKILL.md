@@ -40,10 +40,13 @@ does the geometry and checks.
      `diff_pairs: {USB: {nets: [USB_DP, USB_DN], max_skew: 0.15}}` to tighten it, and check
      `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
-   - Keyboards / macropads: `part: switch-mx` with `at: [x, y]` = the key centre on a 19.05 mm
-     grid, a `diode-1n4148w` per key (`near: SWn.2`, switch pin 2 to the anode, cathode to the
-     row), `encoder-ec11` for a knob, `atmega32u4-au` for QMK; give `board.size`. See
-     examples/macropad-32u4.yaml.
+   - Looks: `board: {color: black|blue|red|purple|yellow|white, text: "NAME rev1"}`; round boards with
+     `shape: round`, any polygon with `outline: [[x, y], ...]` (mm, y down). Header pins are labelled
+     with their net names automatically.
+   - Keyboards / macropads: `matrix: {rows, cols, at: [x, y] of the top-left key centre, row_pins,
+     col_pins}` writes the switches (`switch-mx`, 19.05 mm grid), a diode per key and the row/column
+     nets; `encoder-ec11` for a knob, `atmega32u4-au` for QMK; give `board.size`. See
+     examples/macropad-32u4.yaml and examples/ortho-4x12.yaml.
 4. **Validate fast**: `pcbsmith check board.yaml --json`. Fix *every* error; each one says what to do.
 5. **Build**: `pcbsmith build board.yaml --json` (15-60 s for simple boards, a few minutes for
    dense QFN boards; add `--effort fast` while iterating). Then read the JSON:
