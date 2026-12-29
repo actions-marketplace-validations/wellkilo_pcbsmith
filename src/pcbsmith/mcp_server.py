@@ -191,10 +191,17 @@ def call_tool(name: str, args: dict) -> list[dict]:
         d["parts"].pop("placement", None)
         content = [_text(d)]
         if args.get("include_image", True):
-            img = rep.outputs.get("render_top")
-            if img:
-                p = Path(rep.out_dir) / img
-                if p.is_file():
+            views = ["render_top"]
+            from .spec import load_design as _ld
+            try:   # boards with parts on the back: show that side too
+                if any(c.bottom for c in _ld(src).components.values()):
+                    views.append("render_bottom")
+            except Exception:
+                pass
+            for key in views:
+                img = rep.outputs.get(key)
+                p = Path(rep.out_dir) / img if img else None
+                if p is not None and p.is_file():
                     content.append({"type": "image", "data": base64.b64encode(p.read_bytes()).decode(),
                                     "mimeType": "image/png"})
         return content

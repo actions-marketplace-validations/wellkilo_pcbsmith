@@ -17,6 +17,7 @@ description: USB-C powered 3.3 V board with a power LED.
 
 board:
   # size: [40, 26]      # mm; omit to let pcbsmith choose
+  # layers: 4           # solid GND plane on In1 (JLC04161H-7628 stackup)
   mounting_holes: m3
 
 parts:
@@ -25,7 +26,7 @@ parts:
   R2: {{part: resistor, value: 5.1k, near: J1}}
   U1: {{part: ams1117-3.3}}
   C1: {{part: capacitor, value: 10uF, near: U1.VIN}}
-  C2: {{part: capacitor, value: 22uF, near: U1.VOUT}}
+  C2: {{part: capacitor, value: 22uF, near: U1.VOUT}}   # add `side: bottom` to mount it on the back
   R3: {{part: resistor, value: 1k}}
   D1: {{part: led, color: green}}
 

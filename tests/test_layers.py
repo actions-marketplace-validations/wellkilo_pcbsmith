@@ -212,3 +212,20 @@ def test_vias_count_towards_length():
 def test_parts_library_has_side_aware_resolution():
     # sanity: the curated library still loads (guards against YAML edits in this feature)
     assert "esp32-s3-wroom-1" in PartLibrary().entries
+
+
+def test_kicad_skew_violations_become_length_offsets():
+    from pcbsmith.diffpair import kicad_offsets
+    from pcbsmith.kicad import DrcItem
+
+    class _D:  # minimal design stand-in: only the board thickness is used
+        class board:
+            thickness = 1.6
+
+    tracks = [Track("USB_DP", "F.Cu", 0.2, [(0, 0), (10, 0)]), Track("USB_DN", "F.Cu", 0.2, [(0, 1), (10.3, 1)])]
+    v = DrcItem(type="skew_out_of_range", severity="error",
+                description="Skew between tracks out of range (rule 'diff pair USB: skew' max skew 0.1500 mm; "
+                            "actual -0.2738 mm; target net length 10.5000 mm (from USB_DN); actual 9.9000 mm)",
+                items=[{"description": "Track [USB_DP] on F.Cu, length 0.7850 mm"}])
+    off = kicad_offsets(_D, tracks, [], [v])
+    assert off["USB_DN"] == pytest.approx(0.2) and off["USB_DP"] == pytest.approx(-0.1)
