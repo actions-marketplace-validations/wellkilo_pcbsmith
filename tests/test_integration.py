@@ -22,6 +22,7 @@ def test_build_tiny_board(kicad_lib, have_backend, tmp_out):
     bom = (tmp_out / rep.outputs["bom"]).read_text().splitlines()
     assert bom[0] == "Comment,Designator,Footprint,LCSC Part #" and any("C21190" in ln for ln in bom)
     assert (tmp_out / rep.outputs["render_top"]).stat().st_size > 10_000
+    assert (tmp_out / rep.outputs["assembly_pdf"]).read_bytes()[:5] == b"%PDF-"
     assert json.loads((tmp_out / "report.json").read_text())["ok"] is True
 
 

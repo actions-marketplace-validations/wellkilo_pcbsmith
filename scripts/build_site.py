@@ -292,8 +292,8 @@ def fab_zip(key: str, dest: Path) -> Path | None:
     """The files to order an example: Gerbers zip, BOM, CPL, the KiCad board and the report."""
     import zipfile
     b = BUILD / key
-    files = [b / f"{key}-gerbers.zip", b / f"{key}-bom.csv", b / f"{key}-cpl.csv", b / f"{key}.kicad_pcb",
-             b / "report.md"]
+    files = [b / f"{key}-gerbers.zip", b / f"{key}-bom.csv", b / f"{key}-cpl.csv", b / f"{key}-assembly.pdf",
+             b / f"{key}-assembly-bottom.pdf", b / f"{key}.kicad_pcb", b / "report.md"]
     if not files[0].is_file():
         return None
     dest.parent.mkdir(parents=True, exist_ok=True)

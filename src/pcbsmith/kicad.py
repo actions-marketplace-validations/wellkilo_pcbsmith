@@ -260,6 +260,20 @@ class KiCadCli:
         self.run(args, board.parent, timeout=900)
         return out_png
 
+    def assembly_pdf(self, board: Path, out_pdf: Path, bottom: bool = False) -> Path:
+        """Assembly drawing: outline, silkscreen and fabrication layers (pads sketched, references) of
+        one side, scaled to the page -- for soldering the hand-placed parts and checking orientation."""
+        board = Path(board).resolve()
+        out_pdf = out_pdf.resolve()
+        side = "B" if bottom else "F"
+        args = ["pcb", "export", "pdf", "--mode-single", "-o", str(out_pdf),
+                "-l", f"{side}.Fab,{side}.SilkS,Edge.Cuts", "--sketch-pads-on-fab-layers", "--black-and-white",
+                "--scale", "0"]
+        if bottom:
+            args.append("--mirror")
+        self.run(args + [str(board)], board.parent)
+        return out_pdf
+
     def svg(self, board: Path, out_svg: Path, layers: str = "F.Cu,B.Cu,F.SilkS,Edge.Cuts") -> Path:
         board = Path(board).resolve()
         out_svg = out_svg.resolve()

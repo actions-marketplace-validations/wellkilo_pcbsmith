@@ -361,6 +361,14 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             write_cpl(design, out / f"{design.name}-cpl.csv")
             outputs.update({"gerbers_zip": f"{design.name}-gerbers.zip", "bom": f"{design.name}-bom.csv",
                             "cpl": f"{design.name}-cpl.csv"})
+            try:            # assembly drawing(s): which part goes where, for the parts you solder yourself
+                cli.assembly_pdf(board_path, out / f"{design.name}-assembly.pdf")
+                outputs["assembly_pdf"] = f"{design.name}-assembly.pdf"
+                if any(c.bottom for c in design.components.values()):
+                    cli.assembly_pdf(board_path, out / f"{design.name}-assembly-bottom.pdf", bottom=True)
+                    outputs["assembly_bottom_pdf"] = f"{design.name}-assembly-bottom.pdf"
+            except RuntimeError as e:
+                report.warnings.append(f"assembly drawing failed: {str(e)[:160]}")
     if opt.render:
         with _stage(report, "render"):
             log("rendering previews")

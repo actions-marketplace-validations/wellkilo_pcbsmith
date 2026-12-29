@@ -57,6 +57,8 @@
 - `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`), with the
   connector pin labels.
 - MCP: `pcbsmith_example` (known-good example specs), `pcbsmith_import_schematic`.
+- Every build writes an assembly drawing (`<name>-assembly.pdf`, and `-assembly-bottom.pdf` for parts on
+  the back): outline, silkscreen and fab layers in black and white, for soldering the hand-placed parts.
 - Docker mode works on Windows (board folder mounted at /work).
 
 ### Web
