@@ -255,6 +255,13 @@ from pcbsmith.playground import run
         showResult(r, lastMs);
         return r;
       },
+      route(text) {                      // the same, routed by the in-page grid router
+        const t0 = performance.now();
+        const r = JSON.parse(runSpec(text, true));
+        lastResult = r; lastMs = performance.now() - t0;
+        showResult(r, lastMs);
+        return r;
+      },
       status(text, state = "") {
         statusKey = ""; statusState = state; statusExtra = "";
         $("status").className = "pg-status" + (state ? " " + state : "");

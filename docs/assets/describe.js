@@ -16,6 +16,7 @@ const ZH = {
   "d.stop": "停止", "d.need": "请先填写 API Key（在 console.anthropic.com 创建）。",
   "d.thinking": "Claude 正在思考…", "d.writing": "Claude 正在写规格…", "d.checking": "pcbsmith 正在检查并摆放…",
   "d.fixing": "有 {n} 个问题，Claude 正在修改…", "d.ok": "摆放成功", "d.done": "完成：",
+  "d.routing": "正在浏览器里布线…", "d.routed": "浏览器布线（预览）：",
   "d.bad": "API Key 无效或没有权限。", "d.rate": "请求太频繁，请稍后再试。", "d.refusal": "这个请求被拒绝了。",
   "d.gaveup": "试了 {n} 轮还没通过，可以修改描述再试，或者直接编辑左边的规格。", "d.cost": "本次用量：{i} 输入 / {o} 输出 token",
 };
@@ -24,6 +25,7 @@ const EN = {
   "d.thinking": "Claude is thinking…", "d.writing": "Claude is writing the spec…",
   "d.checking": "pcbsmith is checking and placing it…", "d.fixing": "{n} problem(s) — Claude is fixing them…",
   "d.ok": "Placed", "d.done": "Done:", "d.bad": "The API key was rejected.", "d.rate": "Rate limited — try again in a moment.",
+  "d.routing": "Routing it in your browser…", "d.routed": "Routed in the browser (a preview):",
   "d.refusal": "The request was declined.", "d.gaveup": "Still not clean after {n} rounds — refine the description, or edit the spec on the left.",
   "d.cost": "Usage: {i} input / {o} output tokens",
 };
@@ -132,7 +134,8 @@ async function design() {
   $("agent-log").innerHTML = "";
   $("gen").hidden = true; $("stopgen").hidden = false;
   controller = new AbortController();
-  let usageIn = 0, usageOut = 0, lastOk = null;
+  let usageIn = 0, usageOut = 0, lastOk = null, lastSpec = null;
+  const mm = v => +Number(v).toFixed(2);
 
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
@@ -179,7 +182,16 @@ async function design() {
       if (message.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: message.content }); continue; }
       const calls = message.content.filter(b => b.type === "tool_use");
       if (calls.length === 0) {                  // end_turn: the summary has been streamed above
-        if (lastOk) logLine(`${t("d.done")} ${lastOk.name} — ${lastOk.stats.width}×${lastOk.stats.height} mm, ${lastOk.stats.parts} parts`, "ok");
+        if (lastOk) {
+          logLine(`${t("d.done")} ${lastOk.name} — ${mm(lastOk.stats.width)}×${mm(lastOk.stats.height)} mm, ${lastOk.stats.parts} parts`, "ok");
+          if (pg.route && lastSpec) {            // and route the final board right here
+            pg.status(t("d.routing"));
+            await new Promise(r => setTimeout(r, 30));
+            const rr = pg.route(lastSpec);
+            const ro = rr.ok && rr.stats.routing;
+            if (ro) logLine(`${t("d.routed")} ${ro.routed}/${ro.total} connections, ${ro.vias} vias`, ro.routed === ro.total ? "ok" : "warn");
+          }
+        }
         break;
       }
       messages.push({ role: "assistant", content: message.content });
@@ -197,7 +209,8 @@ async function design() {
         const r = pg.check(spec);
         if (r.ok) {
           lastOk = r;
-          logLine(`✓ ${t("d.ok")}: ${r.stats.width}×${r.stats.height} mm, ${r.stats.parts} parts`, "ok");
+          lastSpec = spec;
+          logLine(`✓ ${t("d.ok")}: ${mm(r.stats.width)}×${mm(r.stats.height)} mm, ${r.stats.parts} parts`, "ok");
         } else {
           logLine(`✗ ${t("d.fixing", { n: r.errors.length })}`, "warn");
         }
