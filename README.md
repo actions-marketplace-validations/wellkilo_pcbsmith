@@ -45,8 +45,8 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (with *basic*/*extended* status), **all ~23k KiCad symbols and footprints** with pin names
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
   footprint, pin names and 3D model automatically.
-* **2, 4 or 6 layers, both sides**: `layers: 4|6` adds solid ground planes (JLCPCB's stackups),
-  `side: bottom` puts parts on the back, `rules: {hdi: true}` allows laser microvias and buried vias,
+* **2, 4 or 6 layers, both sides, round or rectangular**: `layers: 4|6` adds solid ground planes
+  (JLCPCB's stackups), `side: bottom` puts parts on the back, `shape: round` makes a circular board, `rules: {hdi: true}` allows laser microvias and buried vias,
   and USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
   stackup, routed side by side) — the skew is re-checked by KiCad's own DRC.
 * **Keyboards too**: `matrix: {rows: 4, cols: 12, ...}` lays out Cherry MX switches on a 19.05 mm
@@ -69,7 +69,7 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # downloads Freerouting; fetches KiCad libraries via Docker if KiCad isn't installed
-pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 14)
+pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 15)
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -115,7 +115,7 @@ On the [website](https://wellkilo.github.io/pcbsmith/#examples) you can read eac
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/macropad-32u4-iso.png" width="400"><br>**QMK macropad** — 9 Cherry MX keys with a diode each, EC11 knob, ATmega32U4 + USB-C | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ortho-4x12-iso.png" width="400"><br>**48-key ortholinear keyboard** — 117 parts, 234×105 mm; the key matrix is a 6-line `matrix:` block |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 on 4 layers** — solid GND plane, coupled 90 Ω USB pair, 58×38 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**…and its back side** — module decoupling, EN pull-up and CC resistors on the bottom |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C to UART** — 32×21 mm, 13 parts, labelled header | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED blinker** — 20×16 mm, 9 parts |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 minimal board** — QFN-56 + QSPI flash + crystal, 33 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V supply** — 40×26 mm, mounting holes |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 minimal board** — QFN-56 + QSPI flash + crystal, 33 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**Round LED ring** — `shape: round`, 12 WS2812B, 50 mm |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**Generated schematic** (ESP32-C3 weather station), ERC clean | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**Top view** — GND pour kept out from under the antenna, USB-C on the edge |
 
 ### Example builds
@@ -132,12 +132,13 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 32×21 mm | 5 | 0 / 0 errors | 73 s | USB pair length-matched |
 | [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 32×19 mm | 8 | 0 / 0 errors | 93 s | parts imported by LCSC number |
 | [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 62 s | 8 LEDs at fixed positions |
+| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 47 s | **round board**, 12 LEDs in a circle |
 | [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 9 | 0 / 0 errors | 63 s | TB6612FNG, screw terminals |
 | [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 74 s | module + antenna keep-out |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 31×30 mm | 18 | 0 / 0 errors | 2.3 min | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 76 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
-| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.8 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
-| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 3.3 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
+| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.0 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
+| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 2.7 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
 | [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 48 | 0 / 0 errors | 6.1 min | QFN-56, QSPI flash, two USB pairs |
 
 ## Use it from your AI agent

@@ -510,5 +510,51 @@ window.PCBSMITH_EXAMPLES = [
     "h": 1277
    }
   }
+ },
+ {
+  "key": "ws2812-ring",
+  "title": {
+   "en": "Round LED ring",
+   "zh": "圆形 LED 灯环"
+  },
+  "summary": {
+   "en": "12x WS2812B LED ring on a 50 mm round board, per-LED decoupling, chainable header.",
+   "zh": "50 mm 圆形板上的 12 颗 WS2812B 灯环，每颗灯一个去耦电容，排针可级联。"
+  },
+  "spec": "# Twelve WS2812B RGB LEDs on a 50 mm round board (a \"NeoPixel ring\"): LEDs every 30 degrees on a\n# 17 mm radius, each turned along the circle with its own 100 nF, and a 4-pin header (5V, GND, DIN,\n# DOUT) on the bottom edge so rings can be chained. `shape: round` makes the outline, the copper pour\n# and the router's boundary a circle.\nname: ws2812-ring\ndescription: 12x WS2812B LED ring on a 50 mm round board, per-LED decoupling, chainable header.\n\nboard:\n  shape: round\n  size: [50, 50]\n  color: black\n\nparts:\n  J1: {part: header, count: 4, edge: bottom}   # 1 = 5V, 2 = GND, 3 = DIN, 4 = DOUT\n  R1: {part: resistor, value: 330, near: D1.DIN}\n  D1: {part: ws2812b, at: [25.00, 8.00, 0]}\n  C1: {part: capacitor, value: 100nF, near: D1.VDD}\n  D2: {part: ws2812b, at: [33.50, 10.28, 330]}\n  C2: {part: capacitor, value: 100nF, near: D2.VDD}\n  D3: {part: ws2812b, at: [39.72, 16.50, 300]}\n  C3: {part: capacitor, value: 100nF, near: D3.VDD}\n  D4: {part: ws2812b, at: [42.00, 25.00, 270]}\n  C4: {part: capacitor, value: 100nF, near: D4.VDD}\n  D5: {part: ws2812b, at: [39.72, 33.50, 240]}\n  C5: {part: capacitor, value: 100nF, near: D5.VDD}\n  D6: {part: ws2812b, at: [33.50, 39.72, 210]}\n  C6: {part: capacitor, value: 100nF, near: D6.VDD}\n  D7: {part: ws2812b, at: [25.00, 42.00, 180]}\n  C7: {part: capacitor, value: 100nF, near: D7.VDD}\n  D8: {part: ws2812b, at: [16.50, 39.72, 150]}\n  C8: {part: capacitor, value: 100nF, near: D8.VDD}\n  D9: {part: ws2812b, at: [10.28, 33.50, 120]}\n  C9: {part: capacitor, value: 100nF, near: D9.VDD}\n  D10: {part: ws2812b, at: [8.00, 25.00, 90]}\n  C10: {part: capacitor, value: 100nF, near: D10.VDD}\n  D11: {part: ws2812b, at: [10.28, 16.50, 60]}\n  C11: {part: capacitor, value: 100nF, near: D11.VDD}\n  D12: {part: ws2812b, at: [16.50, 10.28, 30]}\n  C12: {part: capacitor, value: 100nF, near: D12.VDD}\n\nnets:\n  5V:  [J1.1, D1.VDD, C1.1, D2.VDD, C2.1, D3.VDD, C3.1, D4.VDD, C4.1, D5.VDD, C5.1, D6.VDD, C6.1, D7.VDD, C7.1, D8.VDD, C8.1, D9.VDD, C9.1, D10.VDD, C10.1, D11.VDD, C11.1, D12.VDD, C12.1]\n  GND: [J1.2, D1.VSS, C1.2, D2.VSS, C2.2, D3.VSS, C3.2, D4.VSS, C4.2, D5.VSS, C5.2, D6.VSS, C6.2, D7.VSS, C7.2, D8.VSS, C8.2, D9.VSS, C9.2, D10.VSS, C10.2, D11.VSS, C11.2, D12.VSS, C12.2]\n  DIN: [J1.3, R1.1]\n  D0:  [R1.2, D1.DIN]\n  D1_2: [D1.DOUT, D2.DIN]\n  D2_3: [D2.DOUT, D3.DIN]\n  D3_4: [D3.DOUT, D4.DIN]\n  D4_5: [D4.DOUT, D5.DIN]\n  D5_6: [D5.DOUT, D6.DIN]\n  D6_7: [D6.DOUT, D7.DIN]\n  D7_8: [D7.DOUT, D8.DIN]\n  D8_9: [D8.DOUT, D9.DIN]\n  D9_10: [D9.DOUT, D10.DIN]\n  D10_11: [D10.DOUT, D11.DIN]\n  D11_12: [D11.DOUT, D12.DIN]\n  DOUT: [D12.DOUT, J1.4]\n",
+  "stats": {
+   "parts": 26,
+   "width": 50.0,
+   "layers": 2,
+   "height": 50.0,
+   "vias": 21,
+   "track": 609.9,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 2,
+   "extended": 1,
+   "seconds": 47
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/ws2812-ring-iso.webp",
+    "w": 1277,
+    "h": 1091
+   },
+   "top": {
+    "src": "assets/img/ws2812-ring-top.webp",
+    "w": 1386,
+    "h": 1320
+   },
+   "3d": {
+    "src": "assets/glb/ws2812-ring.glb"
+   },
+   "sch": {
+    "src": "assets/img/ws2812-ring-sch.webp",
+    "w": 1800,
+    "h": 1261
+   }
+  }
  }
 ];

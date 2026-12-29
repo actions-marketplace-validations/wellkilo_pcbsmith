@@ -64,3 +64,16 @@ def local_box(b: Box, rot: float, bottom: bool = False) -> Box:
     if bottom:
         b = (b[0], -b[3], b[2], -b[1])
     return rotate_box(b, rot)
+
+
+def in_circle(box: Box, cx: float, cy: float, r: float) -> bool:
+    """All four corners of ``box`` within the circle."""
+    return all((x - cx) ** 2 + (y - cy) ** 2 <= r * r + 1e-9
+               for x in (box[0], box[2]) for y in (box[1], box[3]))
+
+
+def circle_points(cx: float, cy: float, r: float, n: int = 72) -> list[tuple[float, float]]:
+    """Closed polygon (first point repeated) approximating a circle, counter-clockwise on screen."""
+    import math
+    pts = [(cx + r * math.cos(2 * math.pi * i / n), cy - r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    return pts + [pts[0]]

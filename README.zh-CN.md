@@ -39,8 +39,8 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 * **真实元件**：精选库里的每个料号都在立创商城和嘉立创接口上核对过（含基础库/扩展库标记），
   可以直接用 **KiCad 全部约 2.3 万个符号和封装**，按引脚名连线（`U1.TXD`、`U2.VDDIO`），
   还能**按料号使用任意立创元件**：写 `U1: {lcsc: C2040}` 就会自动导入封装、引脚名和 3D 模型。
-* **双层、四层或六层，双面贴装**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
-  `side: bottom` 把元件放到背面，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
+* **双层、四层或六层，双面贴装，方板圆板都行**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
+  `side: bottom` 把元件放到背面，`shape: round` 做圆形板，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
   等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走），等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
 * **键盘也能做**：`matrix: {rows: 4, cols: 12, ...}` 一行就能把 Cherry MX 轴按 19.05 mm 网格排好，
   每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
@@ -63,7 +63,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/macropad-32u4-iso.png" width="400"><br>**QMK 机械键盘小键盘**：9 个 Cherry MX 轴（每键一个二极管）、EC11 旋钮、ATmega32U4 + USB-C | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ortho-4x12-iso.png" width="400"><br>**48 键直列键盘**：117 个元件，234×105 mm，整个按键矩阵只是 6 行 `matrix:` |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 四层板**：完整地平面，90 Ω 耦合等长 USB 差分对，58×38 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**它的背面**：模组去耦电容、EN 上拉和 CC 电阻都贴在底面 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：32×21 mm，13 个元件，排针印有引脚名 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED 闪烁灯**：20×16 mm，9 个元件 |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V 电源板**：40×26 mm，带安装孔 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**圆形 LED 灯环**：`shape: round`，12 颗 WS2812B，直径 50 mm |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图**（ESP32-C3 气象站），ERC 通过 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**顶视图**：GND 铺铜避开天线下方，USB-C 贴边 |
 
 ## 快速开始
@@ -71,7 +71,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # 下载 Freerouting；没装 KiCad 时通过 Docker 获取 KiCad 元件库
-pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（只写 `--example` 会列出全部 14 个）
+pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（只写 `--example` 会列出全部 15 个）
 pcbsmith build usb-c-led.yaml
 ```
 

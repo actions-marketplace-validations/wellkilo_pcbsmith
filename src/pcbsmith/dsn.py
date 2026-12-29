@@ -91,6 +91,9 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
     W, H = d.board.width, d.board.height
     inset = max(r.edge_clearance - r.clearance, 0.0) + 0.05
     boundary = [(inset, inset), (W - inset, inset), (W - inset, H - inset), (inset, H - inset), (inset, inset)]
+    if d.board.shape == "round":
+        from .geometry import circle_points
+        boundary = circle_points(W / 2, H / 2, W / 2 - inset)
 
     copper = d.copper_layers
     plane_nets = {net for lay, net in d.plane_nets().items() if lay in d.solid_planes()}
@@ -191,7 +194,11 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
                    for i, lay in enumerate(copper)]
     pe = d.rules.edge_clearance + 0.05
     plane_pts = []
-    for (x, y) in [(pe, pe), (W - pe, pe), (W - pe, H - pe), (pe, H - pe), (pe, pe)]:
+    plane_outline = [(pe, pe), (W - pe, pe), (W - pe, H - pe), (pe, H - pe), (pe, pe)]
+    if d.board.shape == "round":
+        from .geometry import circle_points
+        plane_outline = circle_points(W / 2, H / 2, W / 2 - pe)
+    for (x, y) in plane_outline:
         plane_pts += [_um(x), -_um(y)]
     planes = [["plane", _name(net), ["polygon", lay, 0, *plane_pts]]
               for lay, net in d.plane_nets().items() if lay in solid and len(net_pins.get(net, [])) >= 1]

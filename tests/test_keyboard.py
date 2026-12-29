@@ -215,3 +215,43 @@ def test_connector_pin_labels(kicad_lib):
     d = load_design(spec, kicad=kicad_lib)
     place(d)
     assert layout_pin_labels(d) == [] and "gr_text" not in dumps(BoardWriter(d).board_node())
+
+
+def test_round_board(kicad_lib):
+    import math
+
+    from pcbsmith.board import BoardWriter
+    from pcbsmith.dsn import write_dsn
+    from pcbsmith.placement import _court
+    from pcbsmith.sexpr import dumps
+
+    leds = {f"D{k + 1}": {"part": "ws2812b", "at": [20 + 13 * math.cos(math.radians(90 - 60 * k)),
+                                                    20 - 13 * math.sin(math.radians(90 - 60 * k)), (-60 * k) % 360]}
+            for k in range(6)}
+    spec = {"name": "ring", "board": {"shape": "round", "diameter": 40},
+            "parts": {**leds, "J1": {"part": "header", "count": 3, "edge": "bottom"},
+                      "C1": {"part": "capacitor", "value": "10uF"}},
+            "nets": {"5V": ["J1.1", "C1.1"] + [f"D{k + 1}.VDD" for k in range(6)],
+                     "GND": ["J1.2", "C1.2"] + [f"D{k + 1}.VSS" for k in range(6)],
+                     "DIN": ["J1.3", "D1.DIN"], **{f"L{k}": [f"D{k}.DOUT", f"D{k + 1}.DIN"] for k in range(1, 6)}}}
+    d = load_design(spec, kicad=kicad_lib)
+    assert d.board.shape == "round" and d.board.width == d.board.height == 40
+    place(d)
+    for ref in ("J1", "C1"):                  # inside the circle, not just inside the square
+        c = d.components[ref]
+        x0, y0, x1, y1 = _court(c, c.rot)
+        for x in (c.x + x0, c.x + x1):
+            for y in (c.y + y0, c.y + y1):
+                assert math.hypot(x - 20, y - 20) <= 20.0, (ref, x, y)
+    pcb = dumps(BoardWriter(d).board_node())
+    assert "gr_circle" in pcb and "gr_rect" not in pcb
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as tmp:
+        dsn = write_dsn(d, Path(tmp) / "ring.dsn").read_text()
+    assert dsn.count("(boundary") == 1 and len(dsn.split("(boundary")[1].split(")")[0].split()) > 100
+    import pytest
+
+    from pcbsmith.spec import DesignError
+    with pytest.raises(DesignError, match="diameter"):
+        load_design({**spec, "board": {"shape": "round", "size": [40, 30]}}, kicad=kicad_lib)

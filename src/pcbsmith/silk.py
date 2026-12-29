@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .geometry import Box, inflate, local_box, overlaps, rotate, to_board, translate_box
+from .geometry import Box, in_circle, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
 __all__ = ["PinLabel", "SilkLabel", "layout_pin_labels", "layout_references", "text_size"]
@@ -63,6 +63,7 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
                 pad_boxes[side].append(box)
     courts: dict[str, list[Box]] = {c.ref: [inflate(b, -0.1) for b in _courts(c)] for c in comps}
     board: Box = (0.3, 0.3, design.board.width - 0.3, design.board.height - 0.3)
+    rnd = _round(design, 0.3)
     placed: dict[str, list[Box]] = {"top": [], "bottom": []}
     for lab in avoid:
         placed["bottom" if lab.bottom else "top"].append(pin_label_box(lab))
@@ -91,6 +92,8 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
         for (tx, ty) in candidates:
             box = _text_box(tx, ty, c.ref, size)
             if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
+                continue
+            if rnd is not None and not in_circle(box, *rnd):
                 continue
             if any(overlaps(box, pb) for pb in pad_boxes[side]) or any(overlaps(box, q) for q in placed[side]):
                 continue
@@ -155,6 +158,7 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
             dx, dy = rotate(lab.local_x, lab.local_y, c.rot)
             taken.append(_text_box(c.x + dx, c.y + dy, c.ref, lab.size))
     board: Box = (0.4, 0.4, design.board.width - 0.4, design.board.height - 0.4)
+    rnd = _round(design, 0.4)
     out: list[PinLabel] = []
     size = PIN_LABEL_SIZE
     for c in sorted(comps, key=lambda c: c.ref):
@@ -191,6 +195,8 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
                 box = (tx - w / 2, ty - h / 2, tx + w / 2, ty + h / 2)
                 if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
                     continue
+                if rnd is not None and not in_circle(box, *rnd):
+                    continue
                 if any(overlaps(box, b) for b in pad_boxes) or any(overlaps(box, b) for b in taken + boxes):
                     continue
                 if any(overlaps(box, b) for b in others):
@@ -204,6 +210,14 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
             taken += boxes
             out += mine
     return out
+
+
+def _round(design: Design, inset: float):
+    """(cx, cy, r) of a round board shrunk by ``inset``, else None."""
+    if design.board.shape != "round":
+        return None
+    w = design.board.width
+    return (w / 2, design.board.height / 2, w / 2 - inset)
 
 
 def _courts(c: Component) -> list[Box]:

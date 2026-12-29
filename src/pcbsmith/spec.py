@@ -42,7 +42,7 @@ BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
              "diff_pairs", "matrix"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
-               "ground_pour", "origin", "planes", "pin_labels", "color"}
+               "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -88,6 +88,7 @@ class BoardSpec:
     planes: list[str] = field(default_factory=list)   # 4-layer: nets poured on In1.Cu / In2.Cu
     pin_labels: bool = True               # net names on the silkscreen next to connector pins
     color: str = "green"                  # solder mask colour (renders; tell the fab when ordering)
+    shape: str = "rect"                   # "rect" or "round" (a circle of diameter width == height)
     routing_slack_applied: bool = False   # internal: auto-size search already done
     labels_optional: bool = True          # internal: a fixed-size board may drop pin-label room
 
@@ -344,6 +345,17 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         board.width = _num(b["width"], "board.width", errors)
     if b.get("height") is not None:
         board.height = _num(b["height"], "board.height", errors)
+    shape = str(b.get("shape", "rect")).lower()
+    if shape in ("round", "circle", "circular"):
+        board.shape = "round"
+        if b.get("diameter") is not None:
+            board.width = board.height = _num(b["diameter"], "board.diameter", errors)
+        if board.width is not None and board.height is not None and abs(board.width - board.height) > 1e-6:
+            errors.append("board.shape round: give the diameter, e.g. `size: [50, 50]` or `diameter: 50`")
+        elif (board.width is None) != (board.height is None):
+            board.width = board.height = board.width or board.height
+    elif shape not in ("rect", "rectangle"):
+        errors.append(f"board.shape: rect (default) or round, got {shape!r}")
     for dim in (board.width, board.height):
         if dim is not None and not 5 <= dim <= 500:
             errors.append(f"board size {dim} mm is out of range (5..500 mm)")

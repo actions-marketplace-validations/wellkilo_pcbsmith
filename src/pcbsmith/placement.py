@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .geometry import Box, contains, inflate, local_box, overlaps, rotate, to_board, translate_box
+from .geometry import Box, contains, in_circle, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
 __all__ = ["place", "PlacementError", "PlacementResult", "estimate_board_size", "pad_positions", "occupancy_local"]
@@ -154,6 +154,8 @@ class _Placer:
         self.gap = design.rules.placement_gap
         m = design.board.margin
         self.inner: Box = (m, m, width - m, height - m)
+        # round boards: parts must also sit inside the circle (minus the margin)
+        self.round = (width / 2, height / 2, width / 2 - m) if design.board.shape == "round" else None
         self.board: Box = (0.0, 0.0, width, height)
         self.boxes: dict[str, Box] = {}        # placed courtyard bounding boxes (board-local)
         self.rects: dict[str, list[Box]] = {}  # the exact courtyard rectangles, on the part's own side
@@ -224,7 +226,14 @@ class _Placer:
         if edge_part:
             if not contains(self.board, inflate(box, -1e-6)) and not self._edge_ok(box):
                 return False
-        elif not contains(self.inner, box):
+            if self.round:
+                cx, cy, r = self.round
+                if c.part.facing:            # a connector that mates outwards may overhang the circle
+                    if math.hypot((box[0] + box[2]) / 2 - cx, (box[1] + box[3]) / 2 - cy) > r:
+                        return False
+                elif not in_circle(box, cx, cy, r + self.d.board.margin - 0.3):
+                    return False             # headers, terminals...: on the board, against its edge
+        elif not contains(self.inner, box) or (self.round and not in_circle(box, *self.round)):
             return False
         g = self.gap
         target = c.hint.near.split(".")[0] if c.hint.near else None
@@ -483,9 +492,13 @@ class _Placer:
         parts_local: list[Box] = []
         resv_local: list[Box] = []
 
+        rnd = self.round
+
         def free(box: Box, x: float = 0.0, y: float = 0.0) -> bool:
             if not (box[0] >= inner[0] - 1e-9 and box[1] >= inner[1] - 1e-9 and
                     box[2] <= inner[2] + 1e-9 and box[3] <= inner[3] + 1e-9):
+                return False
+            if rnd is not None and not in_circle(box, *rnd):
                 return False
             if len(parts_local) == 1:
                 for o in obstacles:
@@ -583,6 +596,19 @@ class _Placer:
         for v in cands:
             px, py = pose(v)
             box = self.box_at(c, px, py, rot)
+            if self.round and not c.part.facing:
+                # round board: slide the part inwards until its corners are on the board
+                cx, cy, r = self.round
+                reach = r + self.d.board.margin - 0.3
+                if edge in ("top", "bottom"):
+                    lim = math.sqrt(max(0.0, reach ** 2 - max(abs(box[0] - cx), abs(box[2] - cx)) ** 2))
+                    py += (cy + lim - box[3]) if edge == "bottom" and box[3] > cy + lim else 0.0
+                    py += (cy - lim - box[1]) if edge == "top" and box[1] < cy - lim else 0.0
+                else:
+                    lim = math.sqrt(max(0.0, reach ** 2 - max(abs(box[1] - cy), abs(box[3] - cy)) ** 2))
+                    px += (cx + lim - box[2]) if edge == "right" and box[2] > cx + lim else 0.0
+                    px += (cx - lim - box[0]) if edge == "left" and box[0] < cx - lim else 0.0
+                box = self.box_at(c, px, py, rot)
             if not self.feasible(c, box, edge_part=True, thru=self.thru_at(c, px, py, rot),
                                  rects=self.rects_at(c, px, py, rot), pose=(px, py, rot)):
                 continue
@@ -632,6 +658,11 @@ def _rotations(c: Component) -> list[float]:
 
 
 def _corner_holes(design: Design, width: float, height: float) -> list[tuple[float, float]]:
+    if design.board.shape == "round":           # four holes on the diagonals, 4 mm in from the edge
+        r = width / 2 - 4.0
+        d = r / math.sqrt(2)
+        cx, cy = width / 2, height / 2
+        return [(cx - d, cy - d), (cx + d, cy - d), (cx - d, cy + d), (cx + d, cy + d)]
     inset = 3.5
     return [(inset, inset), (width - inset, inset), (inset, height - inset), (width - inset, height - inset)]
 
@@ -762,9 +793,12 @@ def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     # an auto-sized board grows to keep the room for connector pin labels; a fixed one may drop it
     design.board.labels_optional = not auto_size and not design.board.routing_slack_applied
     min_w, min_h = _fixed_extent(design)          # parts placed with `at:` set a lower bound
+    round_board = design.board.shape == "round"
     if auto_size:
         w, h = estimate_board_size(design)
         w, h = max(w, min_w), max(h, min_h)
+        if round_board:                  # a circle holds about as much as its inscribed square
+            w = h = math.ceil(max(w, h) * 1.3)
         if design.board.width is not None:
             w = design.board.width
         if design.board.height is not None:
@@ -808,7 +842,9 @@ def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     aspect = max(w / h, h / w, 1.8)
     for _ in range(12):
         sw, sh = max(math.floor(best[0] * 0.92), min_w), max(math.floor(best[1] * 0.92), min_h)
-        for tw, th in ((sw, sh), (sw, best[1]), (best[0], sh)):
+        if round_board:
+            sw = sh = max(sw, sh)
+        for tw, th in (((sw, sh),) if round_board else ((sw, sh), (sw, best[1]), (best[0], sh))):
             if (tw, th) == best or tw < 10 or th < 10 or max(tw / th, th / tw) > aspect:
                 continue
             res = attempt(tw, th)

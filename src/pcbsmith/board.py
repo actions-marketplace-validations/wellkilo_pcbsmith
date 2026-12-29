@@ -427,6 +427,11 @@ class BoardWriter:
         x0, y0 = board_to_kicad(0, 0)
         x1, y1 = board_to_kicad(w, h)
         stroke = ["stroke", ["width", 0.05], ["type", "default"]]
+        if d.board.shape == "round":
+            cx, cy = board_to_kicad(w / 2, h / 2)
+            ex, ey = board_to_kicad(w, h / 2)
+            return [["gr_circle", ["center", _r(cx), _r(cy)], ["end", _r(ex), _r(ey)], stroke, ["fill", "no"],
+                     ["layer", QStr("Edge.Cuts")], ["uuid", _uuid(d.name + "/outline")]]]
         r = min(d.board.corner_radius, w / 2 - 0.1, h / 2 - 0.1)
         if r <= 0:
             return [["gr_rect", ["start", x0, y0], ["end", x1, y1], stroke, ["fill", "no"],
@@ -451,8 +456,12 @@ class BoardWriter:
         d = self.design
         inset = d.rules.edge_clearance
         w, h = d.board.width, d.board.height
-        pts = [board_to_kicad(inset, inset), board_to_kicad(w - inset, inset),
-               board_to_kicad(w - inset, h - inset), board_to_kicad(inset, h - inset)]
+        if d.board.shape == "round":
+            from .geometry import circle_points
+            pts = [board_to_kicad(x, y) for x, y in circle_points(w / 2, h / 2, w / 2 - inset)[:-1]]
+        else:
+            pts = [board_to_kicad(inset, inset), board_to_kicad(w - inset, inset),
+                   board_to_kicad(w - inset, h - inset), board_to_kicad(inset, h - inset)]
         zone = ["zone", ["net", QStr(net_name)] if self.kicad_major >= 10 else ["net", self.net_index[net_name]]]
         if self.kicad_major < 10:
             zone.append(["net_name", QStr(net_name)])
