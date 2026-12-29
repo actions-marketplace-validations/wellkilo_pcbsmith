@@ -230,7 +230,7 @@ diff_pairs:
 
 | | input | placement | routing | DRC'd fab files | headless |
 |---|---|---|---|---|---|
-| **pcbsmith** | YAML spec (agent-written) | ✅ auto | ✅ auto (Freerouting) | ✅ schematic + Gerbers + BOM + CPL | ✅ CLI / MCP / Docker |
+| **pcbsmith** | YAML spec (agent-written) | ✅ auto, both sides | ✅ auto (Freerouting), 2/4 layers, length-matched pairs | ✅ schematic + Gerbers + BOM + CPL | ✅ CLI / MCP / Docker |
 | KiCad MCP servers | chat → GUI actions | manual / agent-driven | partial | via KiCad | needs KiCad running |
 | atopile / tscircuit / SKiDL | code (own language) | manual in KiCad / own editor | manual / experimental | via KiCad | partial |
 | text-to-schematic tools | prompt | — | — | schematic only | ✅ |
