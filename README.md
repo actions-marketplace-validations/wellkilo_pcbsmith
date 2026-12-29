@@ -321,8 +321,9 @@ pcbsmith happily coexists with these: its output is a plain KiCad project.
 Up to 6 layers. Coupled pair routing works joint by joint and falls back to length matching where the
 pair cannot run side by side (no room, or the polarity flips between the ends); impedance numbers are
 closed-form estimates — fine for USB 2.0, CAN, RS-485, LVDS at modest speeds, not for DDR, PCIe or RF
-matching networks (order JLCPCB impedance control for guaranteed values). Autorouted boards are a strong
-start; review power and safety-critical designs.
+matching networks (order JLCPCB impedance control for guaranteed values). Outlines are rectangles,
+circles or polygons — no internal cut-outs or slots yet — and there is no BGA fan-out. Autorouted boards
+are a strong start; review power and safety-critical designs.
 
 ## Roadmap
 
