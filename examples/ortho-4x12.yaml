@@ -8,6 +8,7 @@ description: QMK-ready 48-key ortholinear (4x12) keyboard — ATmega32U4, USB-C,
 board:
   size: [234, 105]
   corner_radius: 3
+  color: black                # solder mask (pick the same when ordering)
 
 parts:
   J1: {part: usb-c-16p, edge: top}

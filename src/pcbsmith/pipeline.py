@@ -368,8 +368,12 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                                      ("top", "-35,0,30", "iso")):
                 p = out / f"{design.name}-{fname}.png"
                 try:
+                    # long boards (keyboards, LED bars) look tiny in the 3-D view at the usual zoom
+                    aspect = max(design.board.width, design.board.height) / min(design.board.width,
+                                                                                 design.board.height)
+                    zoom = 0.9 if fname != "iso" else (0.85 if aspect < 1.8 else min(1.35, 0.85 * aspect / 1.6))
                     cli.render(board_path, p, side=side, rotate=rot, quality=opt.render_quality,
-                               width=1600, height=1200, zoom=0.9 if fname != "iso" else 0.85)
+                               width=1600, height=1200, zoom=zoom)
                     outputs[f"render_{fname}"] = p.name
                 except RuntimeError as e:
                     report.warnings.append(f"render {fname} failed: {str(e)[:200]}")

@@ -19,6 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import yaml
 from PIL import Image, ImageDraw, ImageFont, ImageOps  # noqa: I001
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +70,17 @@ def render_transparent(board: Path, dest_png: Path, view: str) -> Path:
     return dest_png
 
 
-def board_glb(board: Path, dest: Path) -> Path | None:
+def _mask_linear(color: str) -> list[float]:
+    """The board's solder mask colour (pcbsmith.board.MASK_COLORS) in linear RGB, a bit darker than the
+    print colour: in a web viewer the mask is lit directly, in KiCad's renders it sits on FR4."""
+    from pcbsmith.board import MASK_COLORS
+    hexa = MASK_COLORS.get(color, MASK_COLORS["green"]).lstrip("#")
+    srgb = [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+    return [round(c * (0.85 if color != "white" else 0.92), 4) for c in lin]
+
+
+def board_glb(board: Path, dest: Path, color: str = "green") -> Path | None:
     """Interactive 3-D model for the site: KiCad's GLB export with the materials tuned for a web
     viewer (KiCad's translucent mask and all-metal parts look washed out there), then Draco-compressed
     with gltf-transform (npx) when Node is available -- 3-4 MB becomes ~0.1-0.2 MB."""
@@ -87,11 +98,27 @@ def board_glb(board: Path, dest: Path) -> Path | None:
         data = raw.read_bytes()
         jlen = struct.unpack("<I", data[12:16])[0]
         gltf = json.loads(data[20:20 + jlen])
+        mask = _mask_linear(color)
+        # KiCad stacks mask and silkscreen 15-40 microns above the copper: from a few hundred mm away
+        # that is below the depth-buffer resolution and the copper flickers through. Lift them a bit.
+        for node in gltf.get("nodes", []):
+            mesh = gltf["meshes"][node["mesh"]] if "mesh" in node else None
+            name = (mesh or {}).get("name", "")
+            lift = 0.0001 if name.endswith("_soldermask") else 0.00015 if name.endswith("_silkscreen") else 0
+            if lift and "translation" not in node:
+                acc = gltf["accessors"][mesh["primitives"][0]["attributes"]["POSITION"]]
+                top = acc["max"][1] > 0.0008                    # above mid-board: the top side
+                node["translation"] = [0.0, lift if top else -lift, 0.0]
         for m in gltf.get("materials", []):
             pbr = m.setdefault("pbrMetallicRoughness", {})
             r, g, b, a = pbr.get("baseColorFactor", [1, 1, 1, 1])
-            if m.get("alphaMode") == "BLEND" and g > r and g > b and g < 0.5:       # solder mask
-                pbr.update(baseColorFactor=[0.008, 0.09, 0.04, 0.94], metallicFactor=0.0, roughnessFactor=0.38)
+            # translucent layers: the silkscreen (white; black on white boards) and the solder mask
+            silk = (max(r, g, b) < 0.2) if color == "white" else (min(r, g, b) > 0.8)
+            if m.get("alphaMode") == "BLEND" and not silk:                            # solder mask
+                # opaque: a translucent mask a few microns above the copper flickers (depth fighting)
+                # in web viewers, worst on big dark boards
+                m.pop("alphaMode", None)
+                pbr.update(baseColorFactor=[*mask, 1.0], metallicFactor=0.0, roughnessFactor=0.38)
             elif "metallicFactor" not in pbr:
                 # KiCad leaves part materials at the glTF default (fully metallic, fully rough), which
                 # renders muddy: make bright greys (pins, shields) metal, everything else plastic
@@ -276,7 +303,8 @@ def main() -> int:
                         shutil.copy(png, hero)
                 views[view] = {"src": f"assets/img/{dest.name}", "w": w, "h": h}
         glb_dest = OUT / "glb" / f"{key}.glb"
-        glb = glb_dest if fresh(glb_dest, board) else board_glb(board, glb_dest)
+        color = ((yaml.safe_load(spec) or {}).get("board") or {}).get("color", "green")
+        glb = glb_dest if fresh(glb_dest, board) else board_glb(board, glb_dest, color)
         if glb:
             views["3d"] = {"src": f"assets/glb/{glb.name}"}
         pdf = BUILD / key / f"{key}-schematic.pdf"
@@ -301,7 +329,6 @@ def main() -> int:
         })
         print(f"{key}: {', '.join(views)}  ({total} s)")
     # descriptions live in the specs; pull them from there for the English summary
-    import yaml
     for item in data:
         item["summary"]["en"] = (yaml.safe_load(item["spec"]) or {}).get("description", "")
     (OUT / "examples.js").write_text(

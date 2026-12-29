@@ -56,7 +56,10 @@ STACKUPS = {4: ("JLC04161H-7628", STACKUP_4), 6: ("JLC06161H-2116", STACKUP_6)}
 GRAPHIC_POINTS = ("start", "end", "mid", "center", "xy")
 
 
-MASK_COLOR = "#0D5C34E6"      # JLCPCB-style green solder mask (RGBA) for the 3-D renders
+# solder mask colours JLCPCB offers (RGBA, for the 3-D renders) and the silkscreen that goes with them
+MASK_COLORS = {"green": "#0D5C34E6", "black": "#151515F2", "blue": "#123A8AE6", "red": "#A0181CE6",
+               "purple": "#4A2270E6", "yellow": "#D9AE00E6", "white": "#F2F2F0F2"}
+MASK_COLOR = MASK_COLORS["green"]
 
 
 def flip_layer(name: str) -> str:
@@ -529,7 +532,9 @@ class BoardWriter:
         else:   # plain 2-layer board
             core = round(d.board.thickness - 2 * 0.035 - 2 * 0.01, 4)
             layers = [("F.Cu", "copper", 0.035), ("dielectric 1", "core", core, 4.5), ("B.Cu", "copper", 0.035)]
-        silk, mask = ["color", QStr("White")], ["color", QStr(MASK_COLOR)]
+        color = d.board.color if d.board.color in MASK_COLORS else "green"
+        silk = ["color", QStr("Black" if color == "white" else "White")]
+        mask = ["color", QStr(MASK_COLORS[color])]
         st: list = ["stackup",
                     ["layer", QStr("F.SilkS"), ["type", QStr("Top Silk Screen")], silk],
                     ["layer", QStr("F.Paste"), ["type", QStr("Top Solder Paste")]],

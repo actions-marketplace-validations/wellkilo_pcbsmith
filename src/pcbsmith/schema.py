@@ -15,6 +15,8 @@ board:
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
   pin_labels: true                # net names on the silkscreen next to header/terminal pins (default true)
+  color: green                    # solder mask: green, black, blue, red, purple, yellow, white (renders;
+                                  # pick the same colour when ordering)
   margin: 0.8                     # keep-out from the board edge for parts (mm)
   layers: 2                       # 2, 4 or 6 (JLCPCB stackups JLC04161H-7628 / JLC06161H-2116).
                                   # 4: In1 solid GND plane, In2 signals + main supply pour (a second
@@ -132,6 +134,7 @@ def spec_json_schema() -> dict:
                 "size": {"type": "array", "items": num, "minItems": 2, "maxItems": 2},
                 "mounting_holes": {"type": ["string", "boolean"]},
                 "corner_radius": num, "ground_pour": {"type": "boolean"}, "pin_labels": {"type": "boolean"},
+                "color": {"type": "string", "enum": ["green", "black", "blue", "red", "purple", "yellow", "white"]},
                 "margin": num,
                 "thickness": num, "layers": {"type": "integer", "enum": [2, 4, 6]},
                 "planes": {"type": "array", "items": {"type": "string"}, "maxItems": 2}}},

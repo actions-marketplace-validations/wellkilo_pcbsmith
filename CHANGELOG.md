@@ -31,8 +31,8 @@
 - **Labelled connectors**: header, JST and screw-terminal pins get their net names on the silkscreen
   (GND, 3V3, TXD, ...), like a commercial breakout board; placement keeps room for the labels next to
   edge connectors (`board: {pin_labels: false}` turns it off).
-- **Better-looking renders**: every board carries a stackup with a JLCPCB-green mask, white silk and
-  HASL/ENIG pads, and renders use it; stand-in 3-D models for parts KiCad ships without one (USB-C
+- **Better-looking renders**: every board carries a stackup with a JLCPCB-green mask (or
+  `board: {color: black|blue|red|purple|yellow|white}`), white silk and HASL/ENIG pads, and renders use it; stand-in 3-D models for parts KiCad ships without one (USB-C
   receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
 - The examples ship in the wheel: `pcbsmith init --example usb-c-led` copies one (the README's quick
   start now works after a plain `pip install`); `--example` alone lists them.
