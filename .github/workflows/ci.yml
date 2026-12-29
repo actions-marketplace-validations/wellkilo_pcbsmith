@@ -26,6 +26,25 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q tests/test_core.py
 
+  portability:
+    # Windows and macOS: everything that runs without the KiCad libraries (the library and pipeline
+    # tests skip there -- `pcbsmith setup` gets the libraries through Docker)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q -m "not integration"
+      - run: pcbsmith --version
+      - run: pcbsmith init --example ne555-blinker --force
+        working-directory: ${{ runner.temp }}
+
   action:
     # the GitHub Action (action.yml) end to end, with the published all-in-one image
     runs-on: ubuntu-latest
