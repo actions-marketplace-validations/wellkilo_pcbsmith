@@ -1,0 +1,43 @@
+# Eight WS2812B RGB LEDs on a 76 x 16 mm bar, 8 mm pitch, with a decoupling cap per LED and
+# 3-pin in/out headers so bars can be chained.
+name: ws2812-bar
+description: 8x WS2812B addressable RGB LED bar with per-LED decoupling and chainable headers.
+
+board:
+  size: [76, 16]
+  corner_radius: 2
+
+parts:
+  J1: {part: header, count: 3, edge: left}    # 1 = 5V, 2 = GND, 3 = DIN
+  J2: {part: header, count: 3, edge: right}   # 1 = 5V, 2 = GND, 3 = DOUT
+  R1: {part: resistor, value: 330, near: D1.DIN}
+  D1: {part: ws2812b, at: [10, 7]}
+  C1: {part: capacitor, value: 100nF, near: D1.VDD}
+  D2: {part: ws2812b, at: [18, 7]}
+  C2: {part: capacitor, value: 100nF, near: D2.VDD}
+  D3: {part: ws2812b, at: [26, 7]}
+  C3: {part: capacitor, value: 100nF, near: D3.VDD}
+  D4: {part: ws2812b, at: [34, 7]}
+  C4: {part: capacitor, value: 100nF, near: D4.VDD}
+  D5: {part: ws2812b, at: [42, 7]}
+  C5: {part: capacitor, value: 100nF, near: D5.VDD}
+  D6: {part: ws2812b, at: [50, 7]}
+  C6: {part: capacitor, value: 100nF, near: D6.VDD}
+  D7: {part: ws2812b, at: [58, 7]}
+  C7: {part: capacitor, value: 100nF, near: D7.VDD}
+  D8: {part: ws2812b, at: [66, 7]}
+  C8: {part: capacitor, value: 100nF, near: D8.VDD}
+
+nets:
+  5V:  [J1.1, J2.1, D1.VDD, C1.1, D2.VDD, C2.1, D3.VDD, C3.1, D4.VDD, C4.1, D5.VDD, C5.1, D6.VDD, C6.1, D7.VDD, C7.1, D8.VDD, C8.1]
+  GND: [J1.2, J2.2, D1.VSS, C1.2, D2.VSS, C2.2, D3.VSS, C3.2, D4.VSS, C4.2, D5.VSS, C5.2, D6.VSS, C6.2, D7.VSS, C7.2, D8.VSS, C8.2]
+  DIN: [J1.3, R1.1]
+  D0:  [R1.2, D1.DIN]
+  D1:  [D1.DOUT, D2.DIN]
+  D2:  [D2.DOUT, D3.DIN]
+  D3:  [D3.DOUT, D4.DIN]
+  D4:  [D4.DOUT, D5.DIN]
+  D5:  [D5.DOUT, D6.DIN]
+  D6:  [D6.DOUT, D7.DIN]
+  D7:  [D7.DOUT, D8.DIN]
+  DOUT: [D8.DOUT, J2.3]

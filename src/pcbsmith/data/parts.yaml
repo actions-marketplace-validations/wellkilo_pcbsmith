@@ -37,6 +37,7 @@ resistor:
         "330": C23138
         "470": C23179
         "1k": C21190
+        "1.5k": C22843    # USB full-speed D+ pull-up (STM32F1)
         "2k": C22975
         "2.2k": C4190
         "3.3k": C22978
@@ -382,3 +383,212 @@ w25q128:
   value: W25Q128JVSIQ
   required: [VCC, GND]
   notes: 100 nF decoupling on VCC. Pull CS up with 10k.
+
+diode-ss14:
+  kind: diode
+  prefix: D
+  description: Schottky diode, 40 V 1 A, SMA
+  footprint: Diode_SMD:D_SMA
+  lcsc: C2480
+  jlc: basic
+  value: SS14
+  pins: {A: "2", K: "1"}
+
+stm32f103c8t6:
+  kind: ic
+  prefix: U
+  description: STM32F103C8T6 Arm Cortex-M3 MCU, 64 KB flash, 72 MHz, USB full-speed, LQFP-48
+  symbol: MCU_ST_STM32F1:STM32F103C8Tx
+  footprint: Package_QFP:LQFP-48_7x7mm_P0.5mm
+  lcsc: C8734
+  jlc: extended
+  value: STM32F103C8T6
+  pins: {OSC_IN: "5", OSC_OUT: "6", USB_DM: "32", USB_DP: "33", SWDIO: "34", SWCLK: "37"}
+  required: [VDD, VSS, VDDA, VSSA, VBAT, NRST, BOOT0]
+  notes: >-
+    100 nF on every VDD pin plus 4.7 uF bulk, 100 nF + 1 uF on VDDA; BOOT0 to GND through 10k;
+    100 nF from NRST to GND; 8 MHz crystal on OSC_IN/OSC_OUT (PD0/PD1) with two load caps;
+    USB needs a 1.5k pull-up from USB_DP (PA12) to 3.3 V. SWD is PA13 (SWDIO) / PA14 (SWCLK).
+
+stm32g030f6p6:
+  kind: ic
+  prefix: U
+  description: STM32G030F6P6 Arm Cortex-M0+ MCU, 32 KB flash, 64 MHz, TSSOP-20
+  symbol: MCU_ST_STM32G0:STM32G030F6Px
+  footprint: Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+  lcsc: C529330
+  jlc: extended
+  value: STM32G030F6P6
+  pins: {SWDIO: "18", SWCLK: "19"}
+  required: [VDD, VSS, NRST]
+  notes: 100 nF + 4.7 uF on VDD; 100 nF from NRST to GND. Runs from its internal 16 MHz RC oscillator.
+
+ch32v003j4m6:
+  kind: ic
+  prefix: U
+  description: WCH CH32V003J4M6 RISC-V MCU, 16 KB flash, 48 MHz, SOP-8
+  symbol: MCU_WCH_RiscV:CH32V003JxMx
+  footprint: Package_SO:JEITA_SOIC-8_3.9x4.9mm_P1.27mm
+  lcsc: C5346354
+  jlc: extended
+  value: CH32V003J4M6
+  pins: {SWIO: "8"}
+  required: [VDD, VSS]
+  notes: >-
+    100 nF on VDD; runs from 3.3 V or 5 V on its internal 24 MHz RC oscillator. Programming and
+    debugging use the single-wire SWIO pin (PD1, pin 8) with a WCH-LinkE.
+
+ch32v203c8t6:
+  kind: ic
+  prefix: U
+  description: WCH CH32V203C8T6 RISC-V MCU, 64 KB flash, 144 MHz, USB, LQFP-48 (STM32F103 footprint-compatible)
+  symbol: MCU_WCH_RiscV:CH32V203CxTx
+  footprint: Package_QFP:LQFP-48_7x7mm_P0.5mm
+  lcsc: C3001172
+  jlc: extended
+  value: CH32V203C8T6
+  required: [VDD, VDD_VIO, VSS, VDDA, VSSA, VBAT]
+  notes: 100 nF on every supply pin; BOOT0 to GND through 10k; 8 MHz crystal on OSC_IN/OSC_OUT.
+
+atmega328p-au:
+  kind: ic
+  prefix: U
+  description: Microchip ATmega328P-AU 8-bit AVR MCU (Arduino Uno chip), TQFP-32
+  symbol: MCU_Microchip_ATmega:ATmega328P-A
+  footprint: Package_QFP:TQFP-32_7x7mm_P0.8mm
+  lcsc: C14877
+  jlc: extended
+  value: ATmega328P-AU
+  required: [VCC, GND, AVCC]
+  notes: >-
+    100 nF on each VCC/AVCC pin; RESET pulled up with 10k; 16 MHz crystal on XTAL1/XTAL2 with two
+    22 pF caps (or use the internal 8 MHz oscillator).
+
+mcp73831:
+  kind: ic
+  prefix: U
+  description: MCP73831 single-cell Li-ion/LiPo charger, up to 500 mA, SOT-23-5
+  symbol: Battery_Management:MCP73831-2-OT
+  footprint: Package_TO_SOT_SMD:SOT-23-5
+  lcsc: C424093
+  jlc: extended
+  value: MCP73831T-2ACI/OT
+  required: [VDD, VSS, VBAT, PROG]
+  notes: >-
+    Charge current = 1000 V / R_PROG (2k -> 500 mA, 10k -> 100 mA). 4.7 uF on VDD and on VBAT.
+    STAT pulls low while charging: LED + 1k from VDD to STAT shows charge status.
+
+ap2112k-3.3:
+  kind: regulator
+  prefix: U
+  description: 3.3 V 600 mA low-dropout regulator with enable, SOT-23-5
+  symbol: Regulator_Linear:AP2112K-3.3
+  footprint: Package_TO_SOT_SMD:SOT-23-5
+  lcsc: C51118
+  jlc: extended
+  value: AP2112K-3.3
+  required: [VIN, GND, EN, VOUT]
+  notes: 1 uF ceramic on VIN and VOUT; tie EN to VIN to keep it always on.
+
+usblc6-2sc6:
+  kind: protection
+  prefix: U
+  description: USBLC6-2SC6 two-line ESD protection for USB data lines, SOT-23-6
+  symbol: Power_Protection:USBLC6-2SC6
+  footprint: Package_TO_SOT_SMD:SOT-23-6
+  lcsc: C7519
+  jlc: extended
+  value: USBLC6-2SC6
+  pins: {IO1: ["1", "6"], IO2: ["3", "4"]}
+  required: [GND, VBUS]
+  notes: Pins 1/6 (IO1) and 3/4 (IO2) are flow-through lines; place it right next to the USB connector.
+
+tb6612fng:
+  kind: ic
+  prefix: U
+  description: Toshiba TB6612FNG dual DC motor driver, 1.2 A per channel, 2.5-13.5 V motor supply, SSOP-24
+  symbol: Driver_Motor:TB6612FNG
+  footprint: Package_SO:SSOP-24_5.3x8.2mm_P0.65mm
+  lcsc: C88224
+  jlc: extended
+  value: TB6612FNG
+  required: [VM1, VM2, VM3, VCC, GND, PGND1, PGND2, STBY]
+  notes: >-
+    Connect all VM pins to the motor supply with 10 uF + 100 nF; VCC is 2.7-5.5 V logic with 100 nF;
+    STBY high enables the outputs; both PGND pins to GND. Motor A on AO1/AO2, motor B on BO1/BO2.
+
+ch340n:
+  kind: ic
+  prefix: U
+  description: WCH CH340N USB to UART bridge, SOP-8, no crystal
+  symbol: Interface_USB:CH340N
+  footprint: Package_SO:JEITA_SOIC-8_3.9x4.9mm_P1.27mm
+  lcsc: C2977777
+  jlc: extended
+  value: CH340N
+  required: [VCC, GND, V3, UD+, UD-]
+  notes: At 5 V decouple V3 with 100 nF to GND; at 3.3 V tie V3 to VCC. 100 nF on VCC.
+
+ws2812b:
+  kind: led
+  prefix: D
+  description: WS2812B addressable RGB LED, 5050
+  symbol: LED:WS2812B
+  footprint: LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm
+  lcsc: C52941391
+  jlc: extended
+  value: WS2812B-B-V6
+  required: [VDD, VSS]
+  notes: >-
+    5 V supply with 100 nF per LED; chain DOUT -> DIN of the next LED; drive the first DIN through a
+    33-470 ohm resistor.
+
+esp32-s3-wroom-1:
+  kind: module
+  prefix: U
+  description: ESP32-S3 Wi-Fi/BLE module, 8 MB flash + 8 MB PSRAM, PCB antenna
+  symbol: RF_Module:ESP32-S3-WROOM-1
+  footprint: RF_Module:ESP32-S3-WROOM-1
+  lcsc: C2913201
+  jlc: extended
+  value: ESP32-S3-WROOM-1-N8R8
+  facing: -y
+  pins: {USB_DN: "13", USB_DP: "14"}
+  required: [3V3, GND, EN]
+  notes: >-
+    EN needs a 10k pull-up to 3V3 and 1 uF to GND; IO0 low at reset enters download mode. Native USB
+    on USB_D-/USB_D+ (IO19/IO20). Put the antenna end on a board edge.
+
+crystal-8mhz:
+  kind: crystal
+  prefix: Y
+  description: 8 MHz crystal, 3225, 12 pF load
+  footprint: Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
+  lcsc: C57131
+  jlc: extended
+  value: 8MHz
+  pins: {X1: "1", X2: "3", GND: ["2", "4"]}
+  notes: Two 18 pF load capacitors to GND.
+
+jst-ph-2:
+  kind: connector
+  prefix: J
+  description: JST PH 2-pin connector (2.0 mm, side entry) for LiPo batteries
+  footprint: Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal
+  lcsc: C173752
+  jlc: extended
+  value: S2B-PH-K-S
+  pins: {"1": "1", "2": "2"}
+  notes: Battery polarity is not standardised between vendors -- check the pack before plugging it in.
+
+terminal-2p-5mm:
+  kind: connector
+  prefix: J
+  description: 2-pin screw terminal, 5.0 mm pitch (KF301-5.0-2P), through-hole
+  footprint: TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal
+  lcsc: C474881
+  jlc: extended
+  value: KF301-5.0-2P
+  pins: {"1": "1", "2": "2"}
+  notes: "Through-hole -- JLCPCB assembles it at extra cost; set `dnp: true` to solder it yourself."
+

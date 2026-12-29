@@ -203,6 +203,16 @@ def _box_symbol(c: Component) -> list:
             ["symbol", QStr(f"{c.ref}_1_1"), *sub_pins]]
 
 
+def _pin_net(design: Design, c: Component, p: SymPin) -> str | None:
+    """Net of a symbol pin: by pad number, or through the part's pin-name map (USB-C S1 vs SH, ...)."""
+    net = design.net_of(c.ref, p.number)
+    if net is None and p.name:
+        pads = c.part.pins.get(normalize_pin_name(p.name)) or c.part.pins.get(p.name)
+        if pads:
+            net = next((design.net_of(c.ref, pd) for pd in pads if design.net_of(c.ref, pd)), None)
+    return net
+
+
 # --------------------------------------------------------------------- placement on the sheet
 
 def _snap(v: float) -> float:
@@ -274,7 +284,16 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
         lib_symbols.setdefault(sid, node)
         infos[c.ref] = _sym_info(lib_symbols[sid], sid)
 
-    power_nets = sorted(n.name for n in design.nets.values() if n.klass == "Power" and len(n.pins) > 1)
+    # PWR_FLAG wherever a net feeds power inputs but nothing on it drives power (ERC semantics),
+    # never on nets with an output pin (that would be an output-vs-power-output conflict)
+    net_types: dict[str, set[str]] = {}
+    for c in comps:
+        for p in infos[c.ref].pins:
+            net = _pin_net(design, c, p)
+            if net:
+                net_types.setdefault(net, set()).add(p.etype)
+    power_nets = sorted(n for n, t in net_types.items()
+                        if "power_in" in t and not t & {"power_out", "output"})
     flag_node = None
     try:
         flag_node = flatten_symbol(lib, "power:PWR_FLAG")
@@ -316,7 +335,6 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
 
     items: list = []
     labels = ncs = 0
-    driven: set[str] = set()
     for c, u, ox, oy in placed:
         info = infos[c.ref]
         b = info.bbox[u]
@@ -333,15 +351,9 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
                                     ["path", QStr("/" + root), ["reference", QStr(c.ref)], ["unit", u]]]])
         items.append(inst)
         for p in unit_pins:
-            net = design.net_of(c.ref, p.number)
-            if net is None and p.name:
-                pads = c.part.pins.get(normalize_pin_name(p.name)) or c.part.pins.get(p.name)
-                if pads:
-                    net = next((design.net_of(c.ref, pd) for pd in pads if design.net_of(c.ref, pd)), None)
+            net = _pin_net(design, c, p)
             px, py = round(ox + p.x, 4), round(oy - p.y, 4)
             if net:
-                if p.etype == "power_out":
-                    driven.add(net)
                 ang = _label_angle(p.angle)
                 items.append(["label", QStr(net), ["at", px, py, ang],
                               ["effects", ["font", ["size", 1.27, 1.27]], _justify(ang)],
@@ -356,7 +368,6 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
         finfo = _sym_info(flag_node, "power:PWR_FLAG")
         fpin = finfo.pins[0]
         fx = margin + 10
-        power_nets = [n for n in power_nets if n not in driven]
         for i, net in enumerate(power_nets):
             ox, oy = _snap(fx), _snap(y_flags + 6)
             ref = f"#FLG{i + 1:02d}"

@@ -180,7 +180,7 @@ class PartLibrary:
                 near = sorted(table)
                 rp.warnings.append(f"{ref}: no curated JLCPCB part for {kind} {val} ({pkg}); it will be left out "
                                    f"of the assembly BOM unless you add `lcsc: Cxxxx`. Stocked values: {', '.join(near)}")
-        elif kind == "led":
+        elif kind == "led" and "colors" in e:
             colors = e["colors"]
             color = str(entry.get("color") or e.get("default_color", "red")).lower()
             if color not in colors:

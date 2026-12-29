@@ -1,0 +1,21 @@
+# The smallest useful RISC-V board: a 10-cent CH32V003 in SOP-8, an LED, a button and a
+# 3-pin header for power + single-wire debug (WCH-LinkE).
+name: ch32v003-blinky
+description: CH32V003J4M6 RISC-V MCU with an LED, a button and a VDD/GND/SWIO programming header.
+
+parts:
+  U1: {part: ch32v003j4m6}
+  C1: {part: capacitor, value: 100nF, near: U1.VDD}
+  C2: {part: capacitor, value: 4.7uF, near: U1.VDD}
+  R1: {part: resistor, value: 1k}
+  D1: {part: led, color: red}
+  SW1: {part: button-ts1187a}
+  J1: {part: header, count: 3, edge: left}      # 1 VDD (3.3-5 V), 2 GND, 3 SWIO
+
+nets:
+  VDD:  [J1.1, U1.VDD, C1.1, C2.1]
+  GND:  [J1.2, U1.VSS, C1.2, C2.2, D1.K, SW1.2]
+  SWIO: [J1.3, U1.SWIO]
+  LED:  [U1.PC1, R1.1]
+  LED_A: [R1.2, D1.A]
+  BTN:  [U1.PC2, SW1.1]                          # enable the internal pull-up in firmware

@@ -1,0 +1,35 @@
+# Dual DC motor driver: TB6612FNG with screw terminals for the motor supply and both motors,
+# and a 9-pin logic header (VCC GND STBY AIN1 AIN2 PWMA BIN1 BIN2 PWMB).
+name: motor-driver
+description: TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.
+
+board:
+  mounting_holes: m3
+
+parts:
+  U1: {part: tb6612fng}
+  C1: {part: capacitor, value: 10uF, near: U1.VM1}       # motor supply bulk (25 V)
+  C2: {part: capacitor, value: 100nF, near: U1.VM2}
+  C3: {part: capacitor, value: 100nF, near: U1.VCC}
+  J1: {part: terminal-2p-5mm, edge: left}                # motor supply: 1 = VM, 2 = GND
+  J2: {part: terminal-2p-5mm, edge: right}               # motor A
+  J3: {part: terminal-2p-5mm, edge: right}               # motor B
+  J4: {part: header, count: 9, edge: bottom}             # logic
+
+power_nets: [MOTA1, MOTA2, MOTB1, MOTB2]
+
+nets:
+  VM:    [J1.1, U1.VM1, U1.VM2, U1.VM3, C1.1, C2.1]
+  GND:   [J1.2, U1.GND, U1.PGND1, U1.PGND2, C1.2, C2.2, C3.2, J4.2]
+  VCC:   [J4.1, U1.VCC, C3.1]
+  STBY:  [J4.3, U1.STBY]
+  AIN1:  [J4.4, U1.AIN1]
+  AIN2:  [J4.5, U1.AIN2]
+  PWMA:  [J4.6, U1.PWMA]
+  BIN1:  [J4.7, U1.BIN1]
+  BIN2:  [J4.8, U1.BIN2]
+  PWMB:  [J4.9, U1.PWMB]
+  MOTA1: [U1.AO1, J2.1]
+  MOTA2: [U1.AO2, J2.2]
+  MOTB1: [U1.BO1, J3.1]
+  MOTB2: [U1.BO2, J3.2]

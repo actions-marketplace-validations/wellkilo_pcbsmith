@@ -1,0 +1,51 @@
+# STM32F103C8T6 board with USB-C (USB full-speed), 3.3 V LDO, 8 MHz crystal, SWD header,
+# reset button and an LED on PC13 -- a "blue pill" done properly.
+name: stm32f103-usb
+description: STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.
+
+board:
+  corner_radius: 1
+
+parts:
+  U1: {part: stm32f103c8t6}
+  J1: {part: usb-c-16p, edge: left}
+  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)
+  R2: {part: resistor, value: 5.1k, near: J1}
+  U2: {part: ap2112k-3.3}
+  C1: {part: capacitor, value: 1uF, near: U2.VIN}
+  C2: {part: capacitor, value: 1uF, near: U2.VOUT}
+  C3: {part: capacitor, value: 10uF, near: U2.VOUT}
+  C4: {part: capacitor, value: 100nF, near: U1.24}      # one 100 nF per VDD pin
+  C5: {part: capacitor, value: 100nF, near: U1.36}
+  C6: {part: capacitor, value: 100nF, near: U1.48}
+  C7: {part: capacitor, value: 4.7uF, near: U1.VDD}     # bulk
+  C8: {part: capacitor, value: 100nF, near: U1.VDDA}
+  C9: {part: capacitor, value: 1uF, near: U1.VDDA}
+  Y1: {part: crystal-8mhz, near: U1.OSC_IN}
+  C10: {part: capacitor, value: 18pF, near: Y1.X1}
+  C11: {part: capacitor, value: 18pF, near: Y1.X2}
+  R3: {part: resistor, value: 10k, near: U1.BOOT0}      # BOOT0 low = run from flash
+  C12: {part: capacitor, value: 100nF, near: U1.NRST}
+  SW1: {part: button-ts1187a}                           # RESET
+  R4: {part: resistor, value: 1.5k, near: U1.USB_DP}    # D+ pull-up announces a full-speed device
+  R5: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                         # PC13, active low
+  J2: {part: header, count: 4, edge: right}             # SWD: 3V3 SWDIO SWCLK GND
+
+nets:
+  VBUS:    [J1.VBUS, U2.VIN, U2.EN, C1.1]
+  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2,
+            C10.2, C11.2, C12.2, U1.VSS, U1.VSSA, Y1.GND, R3.2, SW1.2, J2.4]
+  3V3:     [U2.VOUT, C2.1, C3.1, U1.VDD, U1.VBAT, U1.VDDA, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, R4.1, R5.1, J2.1]
+  CC1:     [J1.CC1, R1.1]
+  CC2:     [J1.CC2, R2.1]
+  USB_DP:  [J1.DP, U1.USB_DP, R4.2]
+  USB_DN:  [J1.DN, U1.USB_DM]
+  OSC_IN:  [U1.OSC_IN, Y1.X1, C10.1]
+  OSC_OUT: [U1.OSC_OUT, Y1.X2, C11.1]
+  BOOT0:   [U1.BOOT0, R3.1]
+  NRST:    [U1.NRST, C12.1, SW1.1]
+  SWDIO:   [U1.SWDIO, J2.2]
+  SWCLK:   [U1.SWCLK, J2.3]
+  LED_A:   [R5.2, D1.A]
+  LED_K:   [D1.K, U1.PC13]
