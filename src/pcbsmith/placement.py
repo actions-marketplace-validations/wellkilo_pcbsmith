@@ -22,6 +22,7 @@ from .geometry import (
     Box,
     box_in_polygon,
     contains,
+    convex_overlap,
     in_circle,
     inflate,
     local_box,
@@ -935,6 +936,17 @@ def _place_once(design: Design, width: float, height: float, refine_passes: int)
             pl.commit(c, *_fixed_pose(c))
             if not contains(pl.board, pl.boxes[c.ref]):
                 notes.append(f"{c.ref} at {c.hint.at} extends past the board outline")
+    fixed = [c for c in comps.values() if c.hint.at is not None]
+
+    def quads(c: Component) -> list[list[tuple[float, float]]]:   # the courtyard as rotated rectangles
+        return [[to_board(x, y, c.x, c.y, c.rot, c.bottom) for x, y in ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]),
+                                                                      (r[0], r[3]))] for r in occupancy_local(c)]
+    clash = [f"{a.ref}/{b.ref}" for i, a in enumerate(fixed) for b in fixed[i + 1:]
+             if _side(a) == _side(b) and any(overlaps(ra, rb) for ra in pl.rects[a.ref] for rb in pl.rects[b.ref])
+             and any(convex_overlap(qa, qb) for qa in quads(a) for qb in quads(b))]
+    if clash:
+        notes.append(f"parts placed with `at:` overlap: {', '.join(clash[:6])}" + (" ..." if len(clash) > 6 else "")
+                     + " -- spread them out (e.g. a bigger ring radius) or KiCad DRC will flag the courtyards")
 
     # 2. mounting holes
     holes = [c for c in comps.values() if c.part.kind == "mechanical" and not c.placed and c.auto]

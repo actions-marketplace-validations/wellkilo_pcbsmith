@@ -153,3 +153,17 @@ def offset_polygon(poly: list[tuple[float, float]], d: float) -> list[tuple[floa
         t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den
         out.append((p1[0] + t * d1[0], p1[1] + t * d1[1]))
     return out
+
+
+def convex_overlap(p: list[tuple[float, float]], q: list[tuple[float, float]], eps: float = 1e-6) -> bool:
+    """Do two convex polygons overlap (separating axis test; touching edges do not count)?"""
+    for poly in (p, q):
+        n = len(poly)
+        for i in range(n):
+            (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+            nx, ny = y1 - y2, x2 - x1
+            pa = [nx * x + ny * y for x, y in p]
+            qa = [nx * x + ny * y for x, y in q]
+            if max(pa) <= min(qa) + eps or max(qa) <= min(pa) + eps:
+                return False
+    return True

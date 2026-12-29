@@ -17,7 +17,9 @@
   vias, with JLCPCB HDI rules in the custom DRC file; drill files per via span.
 - **Round and polygon boards** (`board: {shape: round, diameter: 50}` or `board: {outline: [[x, y], ...]}`):
   the outline, copper pour and router boundary follow the shape; parts stay inside it and edge connectors
-  slide in until they fit.
+  slide in until they fit. `ring:` puts parts on a circle (LED rings, clocks): turned along it, chained
+  DOUT to DIN, a decoupling capacitor next to each.
+- Parts placed with `at:` whose courtyards overlap are reported by `check` (exact test for rotated parts).
 - **Keyboards**: `matrix:` writes out a key-switch matrix (switches on a grid, a diode per key,
   row/column nets, QMK's COL2ROW by default, its own schematic block); `switch-mx` (Cherry MX,
   hand-soldered), `encoder-ec11`, `atmega32u4-au` and `crystal-16mhz` in the curated library; `at:`

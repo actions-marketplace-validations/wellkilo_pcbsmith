@@ -142,6 +142,8 @@ def cmd_check(a) -> int:
             result["board"] = [d.board.width, d.board.height]
             result["placement"] = {c.ref: [c.x, c.y, c.rot] for c in d.components.values()}
             result["placement_hpwl_mm"] = res.hpwl
+            notes = [n for n in res.notes if not n.startswith("auto-sized board")]
+            d.warnings += notes                      # e.g. fixed parts that overlap
             if a.svg:
                 from .preview import board_svg
                 Path(a.svg).write_text(board_svg(d), encoding="utf-8")

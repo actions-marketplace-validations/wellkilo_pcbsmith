@@ -45,11 +45,11 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (with *basic*/*extended* status), **all ~23k KiCad symbols and footprints** with pin names
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
   footprint, pin names and 3D model automatically.
-* **2, 4 or 6 layers, both sides, round or rectangular**: `layers: 4|6` adds solid ground planes
-  (JLCPCB's stackups), `side: bottom` puts parts on the back, `shape: round` or `outline: [[x, y], ...]` shapes the board,
-  `rules: {hdi: true}` allows laser microvias and buried vias, and USB pairs become **coupled,
-  length-matched differential pairs** (90 Ω width/gap solved for the stackup, routed side by side) —
-  the skew is re-checked by KiCad's own DRC.
+* **2, 4 or 6 layers, both sides, any shape**: `layers: 4|6` adds solid ground planes (JLCPCB's
+  stackups), `side: bottom` puts parts on the back, `shape: round` or `outline: [[x, y], ...]` shapes
+  the board (`ring:` lays out LED rings), `rules: {hdi: true}` allows laser microvias and buried vias,
+  and USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
+  stackup, routed side by side) — the skew is re-checked by KiCad's own DRC.
 * **Keyboards too**: `matrix: {rows: 4, cols: 12, ...}` lays out Cherry MX switches on a 19.05 mm
   grid with a diode per key and the row/column nets; add rotary encoders and a QMK-ready ATmega32U4 —
   the [macropad example](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)

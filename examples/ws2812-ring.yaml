@@ -1,7 +1,7 @@
-# Twelve WS2812B RGB LEDs on a 50 mm round board (a "NeoPixel ring"): LEDs every 30 degrees on a
-# 17 mm radius, each turned along the circle with its own 100 nF, and a 4-pin header (5V, GND, DIN,
-# DOUT) on the bottom edge so rings can be chained. `shape: round` makes the outline, the copper pour
-# and the router's boundary a circle.
+# Twelve WS2812B RGB LEDs on a 50 mm round board (a "NeoPixel ring"): `ring:` puts an LED every
+# 30 degrees on a 17 mm radius, each turned along the circle with its own 100 nF and chained DOUT to
+# DIN; a 4-pin header (5V, GND, DIN, DOUT) on the bottom edge chains rings. `shape: round` makes the
+# outline, the copper pour and the router's boundary a circle.
 name: ws2812-ring
 description: 12x WS2812B LED ring on a 50 mm round board, per-LED decoupling, chainable header.
 
@@ -14,45 +14,20 @@ board:
 parts:
   J1: {part: header, count: 4, edge: bottom}   # 1 = 5V, 2 = GND, 3 = DIN, 4 = DOUT
   R1: {part: resistor, value: 330, near: D1.DIN}
-  D1: {part: ws2812b, at: [25.00, 8.00, 0]}
-  C1: {part: capacitor, value: 100nF, near: D1.VDD}
-  D2: {part: ws2812b, at: [33.50, 10.28, 330]}
-  C2: {part: capacitor, value: 100nF, near: D2.VDD}
-  D3: {part: ws2812b, at: [39.72, 16.50, 300]}
-  C3: {part: capacitor, value: 100nF, near: D3.VDD}
-  D4: {part: ws2812b, at: [42.00, 25.00, 270]}
-  C4: {part: capacitor, value: 100nF, near: D4.VDD}
-  D5: {part: ws2812b, at: [39.72, 33.50, 240]}
-  C5: {part: capacitor, value: 100nF, near: D5.VDD}
-  D6: {part: ws2812b, at: [33.50, 39.72, 210]}
-  C6: {part: capacitor, value: 100nF, near: D6.VDD}
-  D7: {part: ws2812b, at: [25.00, 42.00, 180]}
-  C7: {part: capacitor, value: 100nF, near: D7.VDD}
-  D8: {part: ws2812b, at: [16.50, 39.72, 150]}
-  C8: {part: capacitor, value: 100nF, near: D8.VDD}
-  D9: {part: ws2812b, at: [10.28, 33.50, 120]}
-  C9: {part: capacitor, value: 100nF, near: D9.VDD}
-  D10: {part: ws2812b, at: [8.00, 25.00, 90]}
-  C10: {part: capacitor, value: 100nF, near: D10.VDD}
-  D11: {part: ws2812b, at: [10.28, 16.50, 60]}
-  C11: {part: capacitor, value: 100nF, near: D11.VDD}
-  D12: {part: ws2812b, at: [16.50, 10.28, 30]}
-  C12: {part: capacitor, value: 100nF, near: D12.VDD}
+
+ring:                          # D1-D12 every 30 degrees from the top, clockwise, C1-C12 next to them
+  part: ws2812b
+  count: 12
+  radius: 17
+  power: {VDD: 5V, VSS: GND}
+  chain: [DOUT, DIN]
+  first: D0
+  last: DOUT
+  decouple: {value: 100nF, pin: VDD}
 
 nets:
-  5V:  [J1.1, D1.VDD, C1.1, D2.VDD, C2.1, D3.VDD, C3.1, D4.VDD, C4.1, D5.VDD, C5.1, D6.VDD, C6.1, D7.VDD, C7.1, D8.VDD, C8.1, D9.VDD, C9.1, D10.VDD, C10.1, D11.VDD, C11.1, D12.VDD, C12.1]
-  GND: [J1.2, D1.VSS, C1.2, D2.VSS, C2.2, D3.VSS, C3.2, D4.VSS, C4.2, D5.VSS, C5.2, D6.VSS, C6.2, D7.VSS, C7.2, D8.VSS, C8.2, D9.VSS, C9.2, D10.VSS, C10.2, D11.VSS, C11.2, D12.VSS, C12.2]
-  DIN: [J1.3, R1.1]
-  D0:  [R1.2, D1.DIN]
-  D1_2: [D1.DOUT, D2.DIN]
-  D2_3: [D2.DOUT, D3.DIN]
-  D3_4: [D3.DOUT, D4.DIN]
-  D4_5: [D4.DOUT, D5.DIN]
-  D5_6: [D5.DOUT, D6.DIN]
-  D6_7: [D6.DOUT, D7.DIN]
-  D7_8: [D7.DOUT, D8.DIN]
-  D8_9: [D8.DOUT, D9.DIN]
-  D9_10: [D9.DOUT, D10.DIN]
-  D10_11: [D10.DOUT, D11.DIN]
-  D11_12: [D11.DOUT, D12.DIN]
-  DOUT: [D12.DOUT, J1.4]
+  5V:   [J1.1]
+  GND:  [J1.2]
+  DIN:  [J1.3, R1.1]
+  D0:   [R1.2]
+  DOUT: [J1.4]

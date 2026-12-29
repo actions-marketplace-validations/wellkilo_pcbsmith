@@ -80,6 +80,14 @@ matrix:                           # optional: a key-switch matrix (keyboards, ma
   # skip: [[2, 0]]  (grid positions [row, col] without a key)   diode_direction: col2row | row2col
   # ref_start: 1  (first key number)   switch: switch-mx   diode: diode-1n4148w   diodes: true
 
+ring:                             # optional: parts on a circle (LED rings, clocks)
+  part: ws2812b                   # -> D1..D12 every 30 degrees from the top, clockwise, turned along it
+  count: 12
+  radius: 17                      # mm around `center: [x, y]` (default: the middle of the board)
+  power: {VDD: 5V, VSS: GND}      # pin -> net for every part
+  chain: [DOUT, DIN]              # each part's DOUT to the next one's DIN; `first:` / `last:` name the ends
+  decouple: {value: 100nF, pin: VDD}   # a capacitor next to every part, from that pin's net to ground
+
 diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
   # on 4/6-layer boards both nets are routed side by side first (`coupled: false` to skip that);
@@ -154,6 +162,13 @@ def spec_json_schema() -> dict:
             "nets": {"type": "object", "additionalProperties": {
                 "type": "array", "items": {"type": "string", "pattern": "^[A-Za-z]+[0-9]+\\..+$"}}},
             "power_nets": {"type": "array", "items": {"type": "string"}},
+            "ring": {"type": "object", "description": "parts on a circle, chained, each with a decoupling cap",
+                     "required": ["part", "count", "radius"], "properties": {
+                         "part": {"type": "string"}, "count": {"type": "integer", "minimum": 2},
+                         "radius": num, "center": {"type": "array", "items": num}, "start": num,
+                         "clockwise": {"type": "boolean"}, "rotate": {"type": "boolean"},
+                         "power": {"type": "object"}, "chain": {"type": "array", "items": {"type": "string"}},
+                         "first": {"type": "string"}, "last": {"type": "string"}, "decouple": {"type": "object"}}},
             "matrix": {"type": "object", "description": "key-switch matrix: switches on a grid, a diode per key, "
                        "row/column nets", "required": ["rows", "cols", "at"], "properties": {
                 "rows": {"type": "integer", "minimum": 1}, "cols": {"type": "integer", "minimum": 1},

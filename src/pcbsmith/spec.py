@@ -40,7 +40,7 @@ EDGES = ("left", "right", "top", "bottom")
 BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
-             "diff_pairs", "matrix"}
+             "diff_pairs", "matrix", "ring"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
                "outline"}
@@ -314,7 +314,11 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     kicad = kicad or KiCadLibrary()
     parts = parts or PartLibrary()
     from .keyboard import expand_matrix
+    from .patterns import expand_ring
     data, errors, warnings = expand_matrix(data)       # `matrix:` -> switches, diodes, row/col nets
+    data, e2, w2 = expand_ring(data)                   # `ring:` -> parts on a circle, chained
+    errors += e2
+    warnings += w2
 
     for k in data:
         if k not in KNOWN_TOP:

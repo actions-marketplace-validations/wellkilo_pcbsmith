@@ -305,3 +305,25 @@ def test_polygon_board(kicad_lib):
     from pcbsmith.spec import DesignError
     with pytest.raises(DesignError, match="outline"):
         load_design({**spec, "board": {"outline": [[0, 0], [10, 0]]}}, kicad=kicad_lib)
+
+
+def test_ring_expansion():
+    import math
+
+    from pcbsmith.patterns import expand_ring
+    spec = {"board": {"shape": "round", "size": [50, 50]},
+            "parts": {"J1": {"part": "header", "count": 3}},
+            "ring": {"part": "ws2812b", "count": 4, "radius": 10, "power": {"VDD": "5V", "VSS": "GND"},
+                     "chain": ["DOUT", "DIN"], "first": "DIN", "decouple": {"value": "100nF", "pin": "VDD"}},
+            "nets": {"5V": ["J1.1"], "GND": ["J1.2"], "DIN": ["J1.3"]}}
+    out, errors, warnings = expand_ring(spec)
+    assert not errors and not warnings and "ring" not in out
+    assert out["parts"]["D1"]["at"] == [25.0, 15.0]                       # the top, unrotated
+    x, y, rot = out["parts"]["D2"]["at"]                                   # then clockwise: the right
+    assert math.isclose(x, 35.0) and math.isclose(y, 25.0, abs_tol=1e-6) and rot == 270.0
+    assert out["parts"]["C3"] == {"part": "capacitor", "value": "100nF", "near": "D3.VDD"}
+    assert out["nets"]["DIN"] == ["J1.3", "D1.DIN"] and out["nets"]["RING_3"] == ["D3.DOUT", "D4.DIN"]
+    assert "D4.DOUT" not in sum(out["nets"].values(), [])                  # no `last:`: left open
+    assert out["nets"]["GND"][-2:] == ["D4.VSS", "C4.2"]
+    _, errors, _ = expand_ring({"ring": {"part": "ws2812b", "count": 3, "radius": 5}})
+    assert errors and "center" in errors[0]                               # no board size to centre on
