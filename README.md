@@ -99,6 +99,8 @@ Upload the zip to JLCPCB; for assembly add the BOM and CPL files.
 ## Gallery
 
 Every board below was generated from the spec in [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) with `pcbsmith build`, no manual edits.
+On the [website](https://wellkilo.github.io/pcbsmith/#examples) you can read each spec next to its board and
+**spin the board in 3D**.
 
 | | |
 |---|---|

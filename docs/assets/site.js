@@ -26,7 +26,7 @@
     "s6.t": "产出", "s6.d": "Gerber、钻孔、BOM、CPL、原理图 PDF、3D 渲染，以及写明下一步的报告。",
     "ex.kicker": "示例", "ex.title": "真实的规格，真实的板子",
     "ex.sub": "下面每块板都由 pcbsmith build 直接生成，没有任何手工修改。选一块，读它的规格，在 3D、顶视图（以及底视图）和自动生成的原理图之间切换。",
-    "v.iso": "3D", "v.top": "顶视图", "v.bottom": "底视图", "v.sch": "原理图",
+    "v.iso": "3D", "v.top": "顶视图", "v.bottom": "底视图", "v.sch": "原理图", "v.3d": "交互 3D", "v.loading3d": "正在加载 3D 模型…",
     "f.kicker": "为什么选 pcbsmith", "f.title": "PCB 设计里最繁琐的部分，交给它",
     "f1.t": "为 Agent 设计", "f1.d": "报错直接写明修复办法，所有命令支持 --json，MCP 构建工具会把渲染好的板子作为图片交给模型查看。",
     "f2.t": "买得到的真实元件", "f2.d": "精选元件库的料号都在立创和嘉立创上核对过，附带基础库/扩展库标记和设计注意事项。",
@@ -69,7 +69,8 @@
   const EN_DYNAMIC = {
     "copy": "Copy", "copied": "Copied",
     "st.parts": "parts", "st.board": "board", "st.vias": "vias", "st.track": "track", "st.drc": "DRC errors",
-    "st.erc": "ERC errors", "st.time": "build", "st.jlc": "JLCPCB basic/extended", "lang.btn": "中文"
+    "st.erc": "ERC errors", "st.time": "build", "st.jlc": "JLCPCB basic/extended", "lang.btn": "中文",
+    "v.loading3d": "Loading the 3D model…"
   };
   const EN = Object.assign({}, EN_DYNAMIC);
   document.querySelectorAll("[data-i18n]").forEach(el => { EN[el.dataset.i18n] = el.textContent; });
@@ -173,7 +174,67 @@
     return lang === "zh" ? "约 " + m + " 分钟" : "~" + m + " min";
   }
 
+  // interactive 3-D view: <model-viewer> is loaded the first time someone asks for it. Everything comes
+  // from jsDelivr (the Draco decoder too -- model-viewer's default is gstatic.com, unreachable in places)
+  const MV_URL = "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js";
+  const DRACO_URL = "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/libs/draco/gltf/";
+  let mvLoaded = null, mv = null, mvNote = null;
+  function loadModelViewer() {
+    if (!mvLoaded) {
+      mvLoaded = new Promise((ok, bad) => {
+        const sc = document.createElement("script");
+        sc.type = "module"; sc.onerror = bad;
+        sc.onload = () => customElements.whenDefined("model-viewer").then(() => {
+          customElements.get("model-viewer").dracoDecoderLocation = DRACO_URL;
+          ok();
+        });
+        sc.src = MV_URL;
+        document.head.appendChild(sc);
+      });
+    }
+    return mvLoaded;
+  }
+  function mvStatus(key) {
+    mvNote.textContent = key ? t(key) : "";
+    mvNote.hidden = !key;
+  }
+  function backToRender() {
+    view = "iso";
+    segButtons.forEach(b => b.classList.toggle("on", b.dataset.view === view));
+    setImage(examples[current]);
+  }
+  function show3d(ex) {
+    const v = ex.views["3d"];
+    img.hidden = true;
+    stage.classList.add("is3d");
+    if (!mv) {
+      mv = document.createElement("model-viewer");
+      const attrs = {
+        "camera-controls": "", "auto-rotate": "", "auto-rotate-delay": "0", "rotation-per-second": "18deg",
+        "interaction-prompt": "none", "shadow-intensity": "0.9",
+        "exposure": "0.95", "environment-image": "neutral", "touch-action": "pan-y",
+      };
+      for (const [k, val] of Object.entries(attrs)) mv.setAttribute(k, val);
+      mv.addEventListener("click", e => e.stopPropagation());     // drag to rotate, not the lightbox
+      mv.addEventListener("load", () => mvStatus(null));
+      mv.addEventListener("error", () => { mvStatus(null); backToRender(); });
+      mvNote = document.createElement("div");
+      mvNote.className = "mv-note";
+      stage.append(mv, mvNote);
+    }
+    mv.hidden = false;
+    // a narrow (phone) stage frames the whole bounding sphere, a wide one can zoom in a little
+    mv.setAttribute("camera-orbit", `-30deg 58deg ${stage.clientWidth < 560 ? 105 : 86}%`);
+    mv.setAttribute("alt", ex.title[lang] + " — 3D");
+    if (mv.getAttribute("src") !== v.src) mvStatus("v.loading3d");
+    loadModelViewer().then(() => { mv.setAttribute("src", v.src); }).catch(() => { mvStatus(null); backToRender(); });
+  }
+
   function setImage(ex) {
+    if (view === "3d" && ex.views["3d"]) { show3d(ex); return; }
+    img.hidden = false;
+    stage.classList.remove("is3d");
+    if (mv) { mv.hidden = true; mvStatus(null); }
     const v = ex.views[view] || ex.views.iso;
     stage.classList.toggle("sch", view === "sch");
     img.classList.add("fading");
@@ -228,7 +289,7 @@
   const lb = document.getElementById("lightbox");
   const lbImg = lb.querySelector("img");
   function openLightbox(src, alt) { lbImg.src = src; lbImg.alt = alt || ""; lb.hidden = false; }
-  stage.addEventListener("click", () => openLightbox(img.src, img.alt));
+  stage.addEventListener("click", () => { if (!img.hidden) openLightbox(img.src, img.alt); });
   document.querySelector(".hero-img").addEventListener("click", e => openLightbox(e.target.src, e.target.alt));
   lb.addEventListener("click", () => { lb.hidden = true; });
   document.addEventListener("keydown", e => { if (e.key === "Escape") lb.hidden = true; });

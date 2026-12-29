@@ -51,6 +51,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 ## 示例展示
 
 下面每块板都由 [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) 里的规格通过 `pcbsmith build` 直接生成，没有任何手工修改。
+在[官网](https://wellkilo.github.io/pcbsmith/#examples)上可以对照规格查看每块板，还能**拖动旋转 3D 模型**。
 
 | | |
 |---|---|

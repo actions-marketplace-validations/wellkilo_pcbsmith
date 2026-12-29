@@ -36,6 +36,9 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1365,
     "h": 1045
    },
+   "3d": {
+    "src": "assets/glb/esp32c3-weather.glb"
+   },
    "sch": {
     "src": "assets/img/esp32c3-weather-sch.webp",
     "w": 1800,
@@ -84,6 +87,9 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1400,
     "h": 1083
    },
+   "3d": {
+    "src": "assets/glb/esp32s3-4layer.glb"
+   },
    "sch": {
     "src": "assets/img/esp32s3-4layer-sch.webp",
     "w": 1800,
@@ -126,6 +132,9 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
     "h": 1020
+   },
+   "3d": {
+    "src": "assets/glb/stm32f103-usb.glb"
    },
    "sch": {
     "src": "assets/img/stm32f103-usb-sch.webp",
@@ -170,6 +179,9 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1400,
     "h": 981
    },
+   "3d": {
+    "src": "assets/glb/rp2040-minimal.glb"
+   },
    "sch": {
     "src": "assets/img/rp2040-minimal-sch.webp",
     "w": 1800,
@@ -212,6 +224,9 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
     "h": 1075
+   },
+   "3d": {
+    "src": "assets/glb/ch340c-usb-uart.glb"
    },
    "sch": {
     "src": "assets/img/ch340c-usb-uart-sch.webp",
@@ -256,6 +271,9 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1400,
     "h": 947
    },
+   "3d": {
+    "src": "assets/glb/usb-c-led.glb"
+   },
    "sch": {
     "src": "assets/img/usb-c-led-sch.webp",
     "w": 1678,
@@ -298,6 +316,9 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
     "h": 1042
+   },
+   "3d": {
+    "src": "assets/glb/ne555-blinker.glb"
    },
    "sch": {
     "src": "assets/img/ne555-blinker-sch.webp",
@@ -342,6 +363,9 @@ window.PCBSMITH_EXAMPLES = [
     "w": 1400,
     "h": 1122
    },
+   "3d": {
+    "src": "assets/glb/lipo-charger.glb"
+   },
    "sch": {
     "src": "assets/img/lipo-charger-sch.webp",
     "w": 1800,
@@ -384,6 +408,9 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
     "h": 1054
+   },
+   "3d": {
+    "src": "assets/glb/motor-driver.glb"
    },
    "sch": {
     "src": "assets/img/motor-driver-sch.webp",

@@ -258,6 +258,15 @@ class KiCadCli:
                   "--fit-page-to-board", "--exclude-drawing-sheet", str(board)], board.parent)
         return out_svg
 
+    def glb(self, board: Path, out_glb: Path) -> Path:
+        """Binary glTF of the assembled board (copper, mask, silkscreen, 3-D models) for web viewers."""
+        board = Path(board).resolve()
+        out_glb = out_glb.resolve()
+        self.run(["pcb", "export", "glb", "-o", str(out_glb), "--force", "--subst-models", "--include-tracks",
+                  "--include-pads", "--include-zones", "--include-silkscreen", "--include-soldermask",
+                  "--grid-origin", str(board)], board.parent, timeout=900)
+        return out_glb
+
     def step(self, board: Path, out_step: Path) -> Path:
         board = Path(board).resolve()
         self.run(["pcb", "export", "step", "-o", str(out_step.resolve()), "--subst-models", "--force",

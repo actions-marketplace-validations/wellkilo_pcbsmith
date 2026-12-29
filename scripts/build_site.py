@@ -2,10 +2,11 @@
 
     pcbsmith build examples/<name>.yaml        # for every example (fills build/)
     pip install pillow                         # image tooling, only needed here
-    python scripts/build_site.py
+    python scripts/build_site.py              # --force re-renders images that look up to date
 
 Writes docs/assets/examples.js (specs + stats), compressed renders and schematics in
-docs/assets/img/, and the social preview card docs/assets/og.png. Needs `pdftoppm`
+docs/assets/img/, Draco-compressed 3-D models in docs/assets/glb/ (KiCad's GLB export; Node's npx
+for gltf-transform), and the social preview card docs/assets/og.png. Needs `pdftoppm`
 (poppler) to rasterise the schematic PDFs.
 """
 
@@ -62,6 +63,53 @@ def render_transparent(board: Path, dest_png: Path, view: str) -> Path:
         cli.render(board, dest_png, side=view, zoom=0.95, quality="high", width=1800, height=1350,
                    background="transparent")
     return dest_png
+
+
+def board_glb(board: Path, dest: Path) -> Path | None:
+    """Interactive 3-D model for the site: KiCad's GLB export with the materials tuned for a web
+    viewer (KiCad's translucent mask and all-metal parts look washed out there), then Draco-compressed
+    with gltf-transform (npx) when Node is available -- 3-4 MB becomes ~0.1-0.2 MB."""
+    import struct
+
+    from pcbsmith.kicad import KiCadCli
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=board.parent) as tmp:
+        raw = Path(tmp) / "raw.glb"
+        try:
+            KiCadCli.detect().glb(board, raw)
+        except RuntimeError as e:
+            print(f"  glb export failed: {str(e)[:120]}", file=sys.stderr)
+            return None
+        data = raw.read_bytes()
+        jlen = struct.unpack("<I", data[12:16])[0]
+        gltf = json.loads(data[20:20 + jlen])
+        for m in gltf.get("materials", []):
+            pbr = m.setdefault("pbrMetallicRoughness", {})
+            r, g, b, a = pbr.get("baseColorFactor", [1, 1, 1, 1])
+            if m.get("alphaMode") == "BLEND" and g > r and g > b and g < 0.5:       # solder mask
+                pbr.update(baseColorFactor=[0.008, 0.09, 0.04, 0.94], metallicFactor=0.0, roughnessFactor=0.38)
+            elif "metallicFactor" not in pbr:
+                # KiCad leaves part materials at the glTF default (fully metallic, fully rough), which
+                # renders muddy: make bright greys (pins, shields) metal, everything else plastic
+                metal = min(r, g, b) > 0.35 and max(r, g, b) - min(r, g, b) < 0.12
+                pbr.update(metallicFactor=0.85 if metal else 0.0, roughnessFactor=0.35 if metal else 0.55)
+        js = json.dumps(gltf, separators=(",", ":")).encode()
+        js += b" " * (-len(js) % 4)
+        rest = data[20 + jlen:]
+        body = struct.pack("<II", len(js), 0x4E4F534A) + js + rest
+        fixed = Path(tmp) / "fixed.glb"
+        fixed.write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
+        if shutil.which("npx"):
+            # no palette texture: it is lossy-compressed and smears the colours; plain factors are exact
+            r = subprocess.run(["npx", "-y", "@gltf-transform/cli@4", "optimize", str(fixed), str(dest),
+                                "--compress", "draco", "--palette", "false", "--texture-compress", "false",
+                                "--instance", "false"],     # model-viewer fails on some instanced meshes
+                               capture_output=True, text=True)
+            if r.returncode == 0 and dest.is_file():
+                return dest
+            print(f"  gltf-transform failed, keeping the uncompressed model: {r.stderr[-200:]}", file=sys.stderr)
+        shutil.copy(fixed, dest)
+        return dest
 
 
 def save_webp(src: Path, dest: Path, width: int) -> tuple[int, int]:
@@ -160,6 +208,11 @@ def og_card(hero: Path, dest: Path) -> None:
     card.convert("RGB").save(dest, "PNG", optimize=True)
 
 
+def fresh(dest: Path, src: Path) -> bool:
+    """An output newer than the board it came from is reused (pass --force to redo everything)."""
+    return "--force" not in sys.argv and dest.is_file() and dest.stat().st_mtime > src.stat().st_mtime
+
+
 def main() -> int:
     IMG.mkdir(parents=True, exist_ok=True)
     data = []
@@ -172,19 +225,27 @@ def main() -> int:
         rep = json.loads(rep_path.read_text(encoding="utf-8"))
         views = {}
         board = BUILD / key / f"{key}.kicad_pcb"
+        hero = BUILD / key / "hero-transparent.png"
         with tempfile.TemporaryDirectory(dir=BUILD / key) as tmp:
             # boards with parts on the back also get a bottom view
             for view in ("iso", "top") + (("bottom",) if "side: bottom" in spec else ()):
-                png = render_transparent(board, Path(tmp) / f"{view}.png", view)
                 dest = IMG / f"{key}-{view}.webp"
-                w, h = save_webp(png, dest, 1400)
+                if fresh(dest, board) and (view != "iso" or key != "esp32c3-weather" or fresh(hero, board)):
+                    w, h = Image.open(dest).size
+                else:
+                    png = render_transparent(board, Path(tmp) / f"{view}.png", view)
+                    w, h = save_webp(png, dest, 1400)
+                    if key == "esp32c3-weather" and view == "iso":
+                        shutil.copy(png, hero)
                 views[view] = {"src": f"assets/img/{dest.name}", "w": w, "h": h}
-                if key == "esp32c3-weather" and view == "iso":
-                    shutil.copy(png, BUILD / key / "hero-transparent.png")
+        glb_dest = OUT / "glb" / f"{key}.glb"
+        glb = glb_dest if fresh(glb_dest, board) else board_glb(board, glb_dest)
+        if glb:
+            views["3d"] = {"src": f"assets/glb/{glb.name}"}
         pdf = BUILD / key / f"{key}-schematic.pdf"
         if pdf.is_file():
             dest = IMG / f"{key}-sch.webp"
-            size = schematic_png(pdf, dest)
+            size = Image.open(dest).size if fresh(dest, pdf) else schematic_png(pdf, dest)
             if size:
                 views["sch"] = {"src": f"assets/img/{dest.name}", "w": size[0], "h": size[1]}
         total = round(sum(s["seconds"] for s in rep["stages"]))

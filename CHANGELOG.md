@@ -16,7 +16,11 @@
   vias, with JLCPCB HDI rules in the custom DRC file; drill files per via span.
 - **Web playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
   footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
-  keep-outs, an unrouted KiCad board to download, shareable links.
+  keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the
+  board should do and Claude (with the visitor's own API key, called from the page) writes the spec,
+  runs pcbsmith's checks in the page and fixes what they report until the board places cleanly.
+- Website: every example can be **spun in 3D** (KiCad's GLB export, Draco-compressed, shown with
+  `<model-viewer>`); `KiCadCli.glb()`.
 - `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`).
 - README demo GIF redrawn at 2× (1600×900) with ffmpeg palettes, plus a 4-layer scene.
 - Fix: the last symbol of a KiCad symbol library failed to parse ("unbalanced ')'").

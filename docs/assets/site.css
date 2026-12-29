@@ -37,6 +37,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 img { max-width: 100%; display: block; }
+[hidden] { display: none !important; }
 a { color: var(--green); text-decoration: none; }
 a:hover { color: #6ff0b6; }
 code, pre { font-family: var(--mono); }
@@ -222,8 +223,8 @@ h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: -.01em; }
   background: radial-gradient(120% 90% at 50% 35%, rgba(61, 220, 151, .1), rgba(14, 26, 22, .55) 60%), rgba(14, 26, 22, .55);
   border: 1px solid var(--line-2); box-shadow: var(--shadow);
 }
-.seg { display: inline-flex; align-self: center; padding: 4px; border-radius: 12px; background: #08100d; border: 1px solid var(--line-2); }
-.seg button { font: 600 13.5px var(--sans); color: var(--muted); background: transparent; border: 0; padding: 7px 16px; border-radius: 9px; cursor: pointer; }
+.seg { display: inline-flex; align-self: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px; border-radius: 12px; background: #08100d; border: 1px solid var(--line-2); }
+.seg button { font: 600 13.5px var(--sans); color: var(--muted); background: transparent; border: 0; padding: 7px 16px; border-radius: 9px; cursor: pointer; white-space: nowrap; flex: none; }
 .seg button.on { color: var(--text); background: #16271f; box-shadow: inset 0 0 0 1px var(--line-2); }
 .seg button:disabled { opacity: .35; cursor: not-allowed; }
 .stage { flex: 1; min-height: 340px; display: grid; place-items: center; border-radius: 12px; overflow: hidden; cursor: zoom-in; }
@@ -349,8 +350,17 @@ details p { margin: 0 0 18px; color: var(--muted); }
   .gh span[data-i18n] { display: none; }
   .lead { font-size: 17px; }
   .stage { min-height: 240px; }
+  .seg button { padding: 7px 11px; font-size: 13px; }
+  .stage model-viewer { min-height: 300px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* interactive 3-D board (model-viewer) */
+.stage { position: relative; }
+.stage.is3d { cursor: grab; }
+.stage.is3d:active { cursor: grabbing; }
+.stage model-viewer { width: 100%; height: 100%; min-height: 420px; background: transparent; --poster-color: transparent; --progress-bar-color: var(--green); }
+.mv-note { position: absolute; inset: auto 0 18px; text-align: center; color: var(--muted); font-size: 13.5px; pointer-events: none; }
