@@ -111,9 +111,12 @@ def cmd_build(a) -> int:
             print(f"   ✗ {x}")
         for x in report.advice:
             print(f"   → {x}")
-        if a.verbose:
-            for x in report.warnings:
-                print(f"   ! {x}")
+        # the design review is about whether the board works: always shown; the rest with --verbose
+        review = [x for x in report.warnings if x.startswith("review:")]
+        for x in (report.warnings if a.verbose else review):
+            print(f"   ! {x}")
+        if not a.verbose and len(report.warnings) > len(review):
+            print(f"   ({len(report.warnings) - len(review)} more notes: --verbose or report.md)")
         print(f"   report         {out / 'report.md'}")
     return 0 if report.ok else 1
 
