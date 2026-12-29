@@ -32,6 +32,7 @@ EXAMPLES = [  # (file, title) -- specs that only use bundled parts
     ("stm32f103-usb", "STM32F103 USB board"), ("rp2040-minimal", "RP2040 minimal board"),
     ("ne555-blinker", "NE555 LED blinker"), ("ch32v003-blinky", "CH32V003 blinky"),
     ("lipo-charger", "LiPo charger"), ("motor-driver", "Dual motor driver"), ("ws2812-bar", "WS2812 LED bar"),
+    ("macropad-32u4", "3x3 macropad (QMK)"),
 ]
 
 

@@ -11,6 +11,9 @@ parts:
   C1: {lcsc: C14663, near: U2.VCC}              # 100nF
   C2: {lcsc: C14663, near: U2.V3}
   J2: {part: header, count: 4, edge: right}
+diff_pairs:            # USB full speed (12 Mbit/s): millimetres of skew are harmless, and the connector
+  USB:   {nets: [DP, DN], max_skew: 6}      # side's totals include the links between the A6/B6, A7/B7 pins
+  USB_F: {nets: [DP_F, DN_F], max_skew: 3}
 nets:
   VBUS: [J1.VBUS, U1.5, U2.VCC, C1.1, J2.1]
   GND:  [J1.GND, J1.EH, R1.2, R2.2, U1.2, U2.GND, C1.2, C2.2, J2.4]

@@ -142,6 +142,8 @@ def build_renders(tmp: Path, cache: Path, skip: set[str]) -> None:
     for src, name in ((BUILD / KEY, "final"), (BUILD4 / KEY4, "l4")):   # kicad-cli (Docker) sees one folder
         shutil.copy(src.with_suffix(".kicad_pcb"), work / f"{name}.kicad_pcb")
         shutil.copy(src.with_suffix(".kicad_pro"), work / f"{name}.kicad_pro")
+        if (src.parent / "3dmodels").is_dir():       # ${KIPRJMOD}/3dmodels: pcbsmith's stand-in models
+            shutil.copytree(src.parent / "3dmodels", work / "3dmodels", dirs_exist_ok=True)
 
     cli = KiCadCli.detect()
 
@@ -437,13 +439,26 @@ def main() -> int:
     d.text((u(718), u(500)), "back side: decoupling, pull-ups", font=F_SMALL, fill=DIM, anchor="mt")
     frames.append((im, 3000))
 
-    # 5. end card
+    # 5. end card: more of the example boards (the site's transparent renders, scripts/build_site.py)
     im = base_frame()
-    glow(im, 480, 292, 470, 212)
-    paste_center(im, r["iso00"], (230, 124, 730, 446))
+    glow(im, 480, 280, 470, 200)
     d = ImageDraw.Draw(im)
-    centered(d, "pcbsmith", font(46, bold=True), TEXT, 32)
-    centered(d, "text-to-PCB for AI agents · KiCad · JLCPCB · pip install pcbsmith", font(16), MUTED, 92)
+    centered(d, "pcbsmith", font(46, bold=True), TEXT, 22)
+    n_examples = len(list((ROOT / "examples").glob("*.yaml")))
+    centered(d, f"text-to-PCB for AI agents · KiCad · JLCPCB · {n_examples} example boards, all DRC-clean",
+             font(16), MUTED, 80)
+    gallery = [(ROOT / "docs" / "assets" / "img" / f"{k}-iso.webp", t) for k, t in
+               (("macropad-32u4", "QMK macropad"), ("rp2040-minimal", "RP2040 + QSPI flash"),
+                ("esp32s3-4layer", "ESP32-S3 · 4 layers"))]
+    gallery = [(Image.open(f).convert("RGBA"), t) for f, t in gallery if f.is_file()]
+    if gallery:
+        w = 912 / len(gallery)
+        for i, (g, t) in enumerate(gallery):
+            box = (24 + i * w + 8, 112, 24 + (i + 1) * w - 8, 396)
+            paste_center(im, g, box)
+            d.text((u((box[0] + box[2]) / 2), u(406)), t, font=F_SMALL, fill=DIM, anchor="mt")
+    else:
+        paste_center(im, r["iso00"], (230, 124, 730, 446))
     centered(d, "github.com/wellkilo/pcbsmith", font(24, bold=True), GREEN, 456)
     star = ImageFont.truetype(str(_dejavu()), u(16)) if _dejavu() else font(16)   # Roboto has no ★
     centered(d, "★ star it if it saves you an evening of EDA", star, COPPER, 494)

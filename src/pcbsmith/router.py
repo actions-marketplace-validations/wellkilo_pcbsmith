@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import tarfile
+import threading
 import time
 import urllib.request
 import zipfile
@@ -59,6 +60,9 @@ def _download(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "pcbsmith"})
     with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()
+
+
+_UNROUTED = re.compile(r"\((\d+) unrouted and (\d+) violations\)")
 
 
 def parse_unrouted(log: str) -> int | None:
@@ -122,7 +126,12 @@ class Freerouting:
         return exe
 
     def route(self, dsn: Path, ses: Path, passes: int = 100, threads: int | None = None,
-              timeout: int = 900, optimize: bool = True) -> RouteRun:
+              timeout: int = 900, optimize: bool = True, patience: float | None = None) -> RouteRun:
+        """Run Freerouting on ``dsn``, writing ``ses``.
+
+        ``patience``: give up once that many seconds have passed without ever reaching 0 unrouted
+        connections (Freerouting 2.6 keeps trying alternative strategies for many minutes on a board
+        that is simply too tight; a caller that can enlarge the board would rather do that)."""
         dsn, ses = Path(dsn).resolve(), Path(ses).resolve()
         if ses.exists():
             ses.unlink()
@@ -132,6 +141,7 @@ class Freerouting:
         env.update({
             "FREEROUTING__USAGE_AND_DIAGNOSTIC_DATA__DISABLE_ANALYTICS": "true",
             "FREEROUTING__USAGE_AND_DIAGNOSTIC_DATA__ALLOW_TELEMETRY": "false",
+            "FREEROUTING__PROFILE__ALLOW_TELEMETRY": "false",
             "FREEROUTING__LOGGING__FILE__ENABLED": "false",
             "FREEROUTING__GUI__ENABLED": "false",
             "FREEROUTING__API_SERVER__ENABLED": "false",
@@ -144,13 +154,39 @@ class Freerouting:
         if not optimize:
             cmd.append("--router.optimizer.enabled=false")
         t0 = time.time()
-        try:
-            proc = subprocess.run(cmd, cwd=str(dsn.parent), capture_output=True, text=True, timeout=timeout, env=env)
-            out = (proc.stdout or "") + (proc.stderr or "")
-        except subprocess.TimeoutExpired as e:
-            out = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-            return RouteRun(ok=False, seconds=time.time() - t0, unrouted=None,
-                            log_tail=out.splitlines()[-20:] + [f"timed out after {timeout}s"])
+        proc = subprocess.Popen(cmd, cwd=str(dsn.parent), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, errors="replace", env=env)
+        lines: list[str] = []
+        state = {"best": None, "complete": False}
+
+        def reader():
+            for line in proc.stdout:            # type: ignore[union-attr]
+                lines.append(line.rstrip("\n"))
+                m = _UNROUTED.search(line)
+                if m:
+                    n = int(m.group(1))
+                    state["best"] = n if state["best"] is None else min(state["best"], n)
+                    state["complete"] = state["complete"] or n == 0
+
+        th = threading.Thread(target=reader, daemon=True)
+        th.start()
+        why = None
+        while proc.poll() is None:
+            el = time.time() - t0
+            if el > timeout:
+                why = f"timed out after {timeout}s"
+            elif patience and el > patience and not state["complete"]:
+                why = f"gave up after {round(el)}s with {state['best']} connection(s) still unrouted"
+            if why:
+                proc.kill()
+                break
+            time.sleep(0.5)
+        proc.wait()
+        th.join(timeout=5)
+        out = "\n".join(lines)
+        if why:
+            return RouteRun(ok=False, seconds=round(time.time() - t0, 2), unrouted=state["best"],
+                            log_tail=lines[-20:] + [why])
         lines = out.splitlines()
         # Freerouting reports progress as "(N unrouted and M violations)"; the last one is the final state.
         # (Lines also contain "started with K unrouted nets", which must not be mistaken for the result.)

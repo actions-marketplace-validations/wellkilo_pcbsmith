@@ -718,12 +718,19 @@ def _between(q, a, b) -> bool:
     return 0.05 < t < 0.95 and off < 0.3
 
 
+ROUTE_PITCH = 0.45          # mm of board per mm of wire (track + clearance), for the density estimate
+MAX_ROUTE_DEMAND = 0.14     # auto-sizing stops shrinking at this wiring density: the RP2040 example
+                            # routes about half the time at 0.15 and reliably at 0.13
+
+
 def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     """Place every component of ``design`` in place (sets x/y/rot). Returns board size."""
     reserve_pair_escapes(design)
     auto_size = design.board.width is None or design.board.height is None
+    min_w, min_h = _fixed_extent(design)          # parts placed with `at:` set a lower bound
     if auto_size:
         w, h = estimate_board_size(design)
+        w, h = max(w, min_w), max(h, min_h)
         if design.board.width is not None:
             w = design.board.width
         if design.board.height is not None:
@@ -761,13 +768,23 @@ def place(design: Design, refine_passes: int = 3) -> PlacementResult:
         grow += 1
     if result is None:
         raise PlacementError(f"{attempt.err}; could not fit the parts even on a {w:g} x {h:g} mm board")
-    # shrink while everything still fits, then leave ~10 % room for the router
+    # shrink while everything still fits -- both sides, else one side at a time (a board that only
+    # fits when shrunk along one axis would otherwise stay big) -- then leave ~10 % for the router
     best = (w, h)
-    for _ in range(8):
-        tw, th = math.floor(best[0] * 0.92), math.floor(best[1] * 0.92)
-        if tw < 10 or th < 10 or attempt(tw, th) is None:
+    aspect = max(w / h, h / w, 1.8)
+    for _ in range(12):
+        sw, sh = max(math.floor(best[0] * 0.92), min_w), max(math.floor(best[1] * 0.92), min_h)
+        for tw, th in ((sw, sh), (sw, best[1]), (best[0], sh)):
+            if (tw, th) == best or tw < 10 or th < 10 or max(tw / th, th / tw) > aspect:
+                continue
+            res = attempt(tw, th)
+            # stop before the wiring gets too dense to route (a failed route costs far more than
+            # the few millimetres): estimated track area = HPWL x (track + clearance) vs board area
+            if res is not None and res.hpwl * ROUTE_PITCH <= MAX_ROUTE_DEMAND * (tw * 1.1) * (th * 1.1):
+                best = (tw, th)
+                break
+        else:
             break
-        best = (tw, th)
     fw, fh = max(math.ceil(best[0] * 1.1), 10), max(math.ceil(best[1] * 1.1), 10)
     result = attempt(fw, fh)
     if result is None:
@@ -779,6 +796,29 @@ def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     return result
 
 
+def _fixed_pose(c: Component) -> tuple[float, float, float]:
+    """Origin and rotation of a part with an `at:` hint."""
+    rot = c.hint.rot or 0.0
+    x, y = c.hint.at[0], c.hint.at[1]
+    if c.part.anchor == "center":       # `at:` names the courtyard centre (key switches)
+        x0, y0, x1, y1 = c.footprint.courtyard
+        dx, dy = to_board((x0 + x1) / 2, (y0 + y1) / 2, 0.0, 0.0, rot, c.bottom)
+        x, y = x - dx, y - dy
+    return x, y, rot
+
+
+def _fixed_extent(design: Design) -> tuple[float, float]:
+    """Smallest board (from the top-left corner) that still holds every part placed with `at:`."""
+    w = h = 0.0
+    for c in design.components.values():
+        if c.hint.at is not None:
+            x, y, rot = _fixed_pose(c)
+            b = translate_box(_court(c, rot), x, y)
+            w, h = max(w, b[2]), max(h, b[3])
+    m = design.board.margin
+    return (math.ceil(w + m), math.ceil(h + m)) if w else (0.0, 0.0)
+
+
 def _place_once(design: Design, width: float, height: float, refine_passes: int) -> PlacementResult:
     pl = _Placer(design, width, height)
     comps = design.components
@@ -787,13 +827,7 @@ def _place_once(design: Design, width: float, height: float, refine_passes: int)
     # 1. fixed parts
     for c in comps.values():
         if c.hint.at is not None:
-            rot = c.hint.rot or 0.0
-            x, y = c.hint.at[0], c.hint.at[1]
-            if c.part.anchor == "center":       # `at:` names the courtyard centre (key switches)
-                x0, y0, x1, y1 = c.footprint.courtyard
-                dx, dy = to_board((x0 + x1) / 2, (y0 + y1) / 2, 0.0, 0.0, rot, c.bottom)
-                x, y = x - dx, y - dy
-            pl.commit(c, x, y, rot)
+            pl.commit(c, *_fixed_pose(c))
             if not contains(pl.board, pl.boxes[c.ref]):
                 notes.append(f"{c.ref} at {c.hint.at} extends past the board outline")
 

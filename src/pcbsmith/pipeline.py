@@ -19,6 +19,7 @@ from .kicadlib import KiCadLibrary
 from .pairroute import route_pairs
 from .parts import PartLibrary
 from .placement import add_mounting_holes, place
+from .routecheck import clearance_violations
 from .router import Freerouting
 from .schematic import write_schematic
 from .spec import Design, load_design
@@ -98,6 +99,38 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
             tips.append(f"Fix DRC error '{v.type}': {v.description}")
             break
     return tips
+
+
+ROUTE_PATIENCE = 240   # seconds without a complete route before an auto-sized board is grown instead
+
+
+def _autoroute(design, out: Path, fr, opt, prerouted: list, pair_routes: list, log, patience=None):
+    """One Freerouting run (with the coupled pairs as protected wiring, falling back to routing
+    them with everything else). Returns (run, tracks, vias, prerouted actually kept)."""
+    dsn = write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted)
+    run = fr.route(dsn, out / f"{design.name}.ses", passes=opt.passes, optimize=opt.optimize_routes,
+                   patience=patience)
+    tracks, vias = [], []
+    if prerouted and (not run.ok or run.unrouted):
+        # the autorouter could not finish around the coupled pairs: route this placement again
+        # without them (pairs then only get length-matched, as before) before growing the board
+        log("autorouting around the coupled pairs failed; routing them with everything else")
+        retry = fr.route(write_dsn(design, out / f"{design.name}.dsn"), out / f"{design.name}.ses",
+                         passes=opt.passes, optimize=opt.optimize_routes, patience=patience)
+        if retry.ok and (not retry.unrouted or not run.ok or retry.unrouted < (run.unrouted or 0)):
+            run, prerouted = retry, []
+            for pr in pair_routes:
+                pr.skipped.append("dropped: the autorouter could not finish the board around the pair")
+                pr.tracks, pr.joints = [], 0
+        else:
+            write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted)
+            run = fr.route(out / f"{design.name}.dsn", out / f"{design.name}.ses", passes=opt.passes,
+                           optimize=opt.optimize_routes, patience=patience)
+    if run.ok:
+        ses = read_ses(out / f"{design.name}.ses", design)
+        tracks, vias = ses.tracks, ses.vias
+        tracks += [t for t in prerouted if not _has_track(tracks, t)]
+    return run, tracks, vias, prerouted
 
 
 def ref_ranges(refs: list[str]) -> str:
@@ -200,34 +233,36 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 pair_routes = route_pairs(design)
         prerouted = [t for pr in pair_routes for t in pr.tracks]
         with _stage(report, "route" if attempt == 0 else f"route (retry {attempt})"):
-            log("routing with Freerouting")
-            dsn = write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted)
             fr = Freerouting.locate()
-            run = fr.route(dsn, out / f"{design.name}.ses", passes=opt.passes, optimize=opt.optimize_routes)
-            tracks, vias = [], []
-            if prerouted and (not run.ok or run.unrouted):
-                # the autorouter could not finish around the coupled pairs: route this placement again
-                # without them (pairs then only get length-matched, as before) before growing the board
-                log("autorouting around the coupled pairs failed; routing them with everything else")
-                retry = fr.route(write_dsn(design, out / f"{design.name}.dsn"), out / f"{design.name}.ses",
-                                 passes=opt.passes, optimize=opt.optimize_routes)
-                if retry.ok and (not retry.unrouted or not run.ok or retry.unrouted < (run.unrouted or 0)):
-                    run, prerouted = retry, []
-                    for pr in pair_routes:
-                        pr.skipped.append("dropped: the autorouter could not finish the board around the pair")
-                        pr.tracks, pr.joints = [], 0
-                else:
-                    write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted)
-                    run = fr.route(out / f"{design.name}.dsn", out / f"{design.name}.ses", passes=opt.passes,
-                                   optimize=opt.optimize_routes)
-            if run.ok:
-                ses = read_ses(out / f"{design.name}.ses", design)
-                tracks, vias = ses.tracks, ses.vias
-                tracks += [t for t in prerouted if not _has_track(tracks, t)]
+            best, bad = None, []
+            for clean_try in range(2):
+                log("routing with Freerouting" if clean_try == 0 else
+                    f"the autorouter left {len(bad)} clearance violation(s) ({bad[0]}); routing again")
+                # an auto-sized board that can still grow does not wait for Freerouting's last-ditch
+                # strategies: if it is not fully routed after a few minutes, a slightly bigger board is
+                # the faster way to a finished one
+                patience = ROUTE_PATIENCE if attempt < max_attempts - 1 else None
+                run, tracks, vias, prerouted = _autoroute(design, out, fr, opt, prerouted, pair_routes, log,
+                                                          patience)
+                unrouted = run.unrouted
+                # Freerouting's polygon approximations occasionally leave a track a few hundredths of a
+                # millimetre too close to a via; check right away and route again rather than ship it
+                bad = clearance_violations(design, tracks, vias) if run.ok and not unrouted else []
+                score = (not run.ok, unrouted or 0, len(bad))
+                if best is None or score < best[0]:
+                    best = (score, run, tracks, vias, prerouted, bad)
+                if not bad:
+                    break
+            _, run, tracks, vias, prerouted, bad = best
             unrouted = run.unrouted
             report.routing = {"ok": run.ok and not unrouted, "unrouted": unrouted, "seconds": run.seconds,
                               "segments": sum(max(len(t.points) - 1, 0) for t in tracks), "vias": len(vias),
                               "track_length_mm": round(track_length(tracks), 1), "router": "freerouting"}
+            if clean_try:
+                report.routing["clearance_reroutes"] = clean_try
+            if bad:
+                report.warnings.append(f"the autorouter left {len(bad)} clearance violation(s) in two attempts, "
+                                       f"e.g. {bad[0]} -- see the DRC report")
             if not run.ok:
                 report.routing["log"] = run.log_tail[-10:]
         if report.routing["ok"] or attempt == max_attempts - 1:

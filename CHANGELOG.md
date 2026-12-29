@@ -21,6 +21,21 @@
   runs pcbsmith's checks in the page and fixes what they report until the board places cleanly.
 - Website: every example can be **spun in 3D** (KiCad's GLB export, Draco-compressed, shown with
   `<model-viewer>`); `KiCadCli.glb()`.
+- **Keyboards**: `switch-mx` (Cherry MX, hand-soldered), `encoder-ec11`, `atmega32u4-au` and
+  `crystal-16mhz` in the curated library, `at:` names the key centre for switches (`anchor: center`),
+  and a QMK-ready 3×3 macropad example (`examples/macropad-32u4.yaml`).
+- **Better-looking renders**: every board carries a stackup with a JLCPCB-green mask, white silk and
+  HASL/ENIG pads, and renders use it; stand-in 3-D models for parts KiCad ships without one (USB-C
+  receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
+- `pcbsmith parts show Lib:Name` lists the pins of any KiCad symbol (and says when it needs a footprint).
+- `pcbsmith stock` (and the MCP tool) estimates the parts cost at today's JLCPCB prices, including
+  attrition and JLCPCB's minimum quantities (`-q` boards).
+- Routing is checked for copper clearance right away (Freerouting occasionally leaves a track a few
+  hundredths of a millimetre too close to a via); such a board is routed again instead of failing DRC.
+- Auto-sizing also tries shrinking one side at a time and stops at an estimated wiring density the
+  router can handle: most examples came out 10-35 % smaller.
+- Auto-sized boards now always hold the parts placed with `at:`; edge connectors are no longer pulled
+  towards fixed parts by their ground pins; repeated design notes are grouped (`SW1-SW9`).
 - `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`).
 - README demo GIF redrawn at 2× (1600×900) with ffmpeg palettes, plus a 4-layer scene.
 - Fix: the last symbol of a KiCad symbol library failed to parse ("unbalanced ')'").

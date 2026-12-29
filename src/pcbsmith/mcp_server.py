@@ -76,8 +76,9 @@ TOOLS = [
     },
     {
         "name": "pcbsmith_stock",
-        "description": "Live JLCPCB stock and basic/extended status for every part of a spec, plus the "
-                       "extended-part loading fee estimate. Run before telling the user the board is orderable.",
+        "description": "Live JLCPCB stock and basic/extended status for every part of a spec, the parts cost "
+                       "for `quantity` boards at today's prices (attrition and minimum quantities included) and "
+                       "the extended-part loading fees. Run before telling the user the board is orderable.",
         "inputSchema": {"type": "object", "properties": {
             "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"},
             "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},

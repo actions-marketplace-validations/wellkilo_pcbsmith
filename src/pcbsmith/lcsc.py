@@ -6,7 +6,7 @@ import json
 import re
 import urllib.request
 
-__all__ = ["lookup", "search_jlc"]
+__all__ = ["check_stock", "lookup", "search_jlc", "unit_price"]
 
 _JLC = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
 _LCSC = "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={code}"
@@ -36,8 +36,21 @@ def search_jlc(keyword: str, limit: int = 10) -> list[dict]:
             "jlc_library": {"base": "basic", "expand": "extended"}.get(x.get("componentLibraryType"),
                                                                      x.get("componentLibraryType")),
             "jlc_stock": x.get("stockCount"), "description": (x.get("describe") or "").strip(),
+            "prices": [(p.get("startNumber"), p.get("productPrice")) for p in x.get("componentPrices") or []
+                       if p.get("productPrice") is not None],
+            "assembly_min": x.get("leastPatchNumber") or 0, "attrition": x.get("lossNumber") or 0,
         })
     return out
+
+
+def unit_price(prices: list[tuple[int, float]], qty: int) -> float | None:
+    """Price per piece at ``qty`` from JLCPCB's tiers [(from quantity, USD), ...]."""
+    tiers = sorted((int(n or 1), float(p)) for n, p in prices)
+    best = None
+    for start, price in tiers:
+        if qty >= start:
+            best = price
+    return best if best is not None else (tiers[0][1] if tiers else None)
 
 
 def lookup(code: str) -> dict:
@@ -96,6 +109,11 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
             stock = hit.get("jlc_stock") or 0
             row.update({"model": hit.get("model"), "package": hit.get("package"),
                         "jlc_library": hit.get("jlc_library"), "jlc_stock": stock})
+            # JLCPCB buys the parts it places: what the boards need plus attrition, at least its minimum
+            buy = max(need + int(hit.get("attrition") or 0), int(hit.get("assembly_min") or 0), 1)
+            price = unit_price(hit.get("prices") or [], buy)
+            if price is not None:
+                row.update({"buy": buy, "unit_usd": round(price, 4), "cost_usd": round(buy * price, 2)})
             if stock < need:
                 row["status"] = "OUT OF STOCK" if stock == 0 else "LOW STOCK"
                 problems.append(f"{code} ({value}, {', '.join(refs)}): only {stock} in stock, need {need}")
@@ -103,6 +121,11 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
                 row["status"] = "ok"
         rows.append(row)
     extended = sum(1 for r in rows if r.get("jlc_library") == "extended")
+    priced = [r for r in rows if "cost_usd" in r]
     return {"ok": not problems, "lines": rows, "problems": problems, "extended_parts": extended,
+            "quantity": quantity, "parts_cost_usd": round(sum(r["cost_usd"] for r in priced), 2),
+            "unpriced_lines": len(rows) - len(priced),
             "extended_fee_estimate_usd": round(extended * 3.0, 2),
-            "note": "JLCPCB charges a one-time loading fee per extended part type (about $3); basic parts are free."}
+            "note": "Parts at today's JLCPCB prices, incl. attrition and minimum quantities. JLCPCB charges a "
+                    "one-time loading fee per extended part type (about $3; basic parts are free). Board, setup "
+                    "and assembly fees are not included."}

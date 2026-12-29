@@ -38,6 +38,7 @@ BOARDS = [
     ("ne555-blinker", "NE555 LED blinker", "NE555 LED 闪烁灯"),
     ("lipo-charger", "LiPo charger", "锂电池充电板"),
     ("motor-driver", "Dual motor driver", "双路电机驱动"),
+    ("macropad-32u4", "3×3 macropad (QMK)", "3×3 机械键盘小键盘（QMK）"),
 ]
 SUMMARY_ZH = {
     "esp32c3-weather": "ESP32-C3-WROOM-02 + BME280 Wi-Fi 气象站，USB-C 供电并直接通过原生 USB 烧录。",
@@ -49,6 +50,7 @@ SUMMARY_ZH = {
     "stm32f103-usb": "STM32F103C8T6 + USB-C 全速设备：AP2112K 3.3 V 稳压、8 MHz 晶振、SWD、复位按键和 LED。",
     "lipo-charger": "USB-C 供电的 MCP73831 单节锂电池充电板（500 mA），带充电指示灯和 JST-PH 电池座。",
     "motor-driver": "TB6612FNG 双路直流电机驱动（每路 1.2 A），接线端子接电机和电源，排针接控制信号。",
+    "macropad-32u4": "可直接刷 QMK 的 3×3 机械键盘小键盘：ATmega32U4、USB-C、旋钮编码器，每个按键一个二极管。",
 }
 
 

@@ -1,7 +1,8 @@
 # pcbsmith curated part library
 #
 # Every LCSC number below was checked against lcsc.com and the JLCPCB parts API
-# on 2026-12-28 (model, package, and JLCPCB "base"/"expand" library type).
+# on 2026-12-29 (model, package, and JLCPCB "base"/"expand" library type;
+# scripts/verify_curated_parts.py repeats the check).
 #   jlc: basic     -> JLCPCB Basic part, no extended-part setup fee
 #   jlc: extended  -> JLCPCB Extended part, small one-time loading fee per part
 #

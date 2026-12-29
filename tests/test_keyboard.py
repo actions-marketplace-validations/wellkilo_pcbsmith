@@ -105,3 +105,37 @@ def test_stand_in_models(kicad_lib, tmp_path):
     assert "USB_C_Receptacle_HRO_TYPE-C-31-M-12.step" not in pcb
     # every board carries a coloured stackup (the renders use it)
     assert '(color "#0D5C34E6")' in pcb and '(copper_finish "HAL SnPb")' in pcb
+
+
+def test_auto_size_keeps_fixed_parts_on_the_board(kicad_lib):
+    from pcbsmith.geometry import contains
+    from pcbsmith.placement import _court
+    keys = {f"SW{i + 1}": {"part": "switch-mx", "at": [12 + 19.05 * (i % 3), 40 + 19.05 * (i // 3)]} for i in range(6)}
+    spec = {"name": "auto", "parts": {**keys, "J1": {"part": "header", "count": 6, "edge": "top"}},
+            "nets": {f"K{i + 1}": [f"SW{i + 1}.1", f"J1.{i + 1}"] for i in range(6)}}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    board = (0.0, 0.0, d.board.width, d.board.height)
+    for ref in keys:
+        c = d.components[ref]
+        x0, y0, x1, y1 = _court(c, c.rot)
+        assert contains(board, (c.x + x0, c.y + y0, c.x + x1, c.y + y1)), (ref, d.board.width, d.board.height)
+
+
+def test_clearance_check_catches_close_vias(kicad_lib):
+    from pcbsmith.board import Track, Via
+    from pcbsmith.routecheck import clearance_violations
+
+    from .conftest import tiny_spec
+    d = load_design(tiny_spec(), kicad=kicad_lib)
+    via = Via("VIN", 5.0, 5.0, 0.6, 0.3)
+    # track edge 0.15 mm from the via edge: below the 0.2 mm default clearance
+    close = Track("LED", "B.Cu", 0.25, [(0.0, 5.0 + 0.3 + 0.15 + 0.125), (10.0, 5.0 + 0.3 + 0.15 + 0.125)])
+    far = Track("LED", "F.Cu", 0.25, [(0.0, 5.0 - 0.3 - 0.25 - 0.125), (10.0, 5.0 - 0.3 - 0.25 - 0.125)])
+    same = Track("VIN", "F.Cu", 0.25, [(5.0, 5.0), (5.0, 9.0)])
+    bad = clearance_violations(d, [close, far, same], [via])
+    assert len(bad) == 1 and "B.Cu" in bad[0] and "0.150 mm < 0.200 mm" in bad[0]
+    # crossing tracks of two nets on one layer
+    x1 = Track("LED", "F.Cu", 0.25, [(0.0, 0.0), (4.0, 4.0)])
+    x2 = Track("GND", "F.Cu", 0.25, [(0.0, 4.0), (4.0, 0.0)])
+    assert len(clearance_violations(d, [x1, x2], [])) == 1

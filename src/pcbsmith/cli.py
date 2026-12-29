@@ -358,10 +358,14 @@ def cmd_stock(a) -> int:
         _print_json(res)
     else:
         for r in res["lines"]:
+            cost = f"${r['cost_usd']:>7.2f}" if "cost_usd" in r else " " * 8
             print(f"{r['status']:13s} {r['lcsc']:9s} {str(r.get('jlc_library', '')):9s} stock {str(r.get('jlc_stock', '?')):>9s}"
-                  f"  {r['value'][:22]:22s} {','.join(r['refs'])}")
+                  f"  {cost}  {r['value'][:22]:22s} {','.join(r['refs'])}")
+        print(f"parts for {res['quantity']} board(s): ~${res['parts_cost_usd']:.2f} at today's JLCPCB prices "
+              f"(attrition and minimum quantities included"
+              + (f"; {res['unpriced_lines']} line(s) without a price" if res["unpriced_lines"] else "") + ")")
         print(f"{res['extended_parts']} extended part type(s) -> ~${res['extended_fee_estimate_usd']} loading fees "
-              f"(basic parts are free)")
+              f"(basic parts are free); board, setup and assembly fees not included")
         for p in res["problems"]:
             print(f"✗ {p}")
     return 0 if res["ok"] else 1
