@@ -649,8 +649,11 @@ def _size_diff_pairs(pairs: list[DiffPair], board: BoardSpec, rules: Rules, nets
                 dp.width = rules.track
             dp.controlled = True
         else:
-            dp.gap = dp.gap if user_gap else max(min(rules.clearance, 0.2), 0.15)
-            dp.width = rules.track
+            dp.gap = dp.gap if user_gap else 0.15     # tight coupling (and room between QFN pins)
+            # no impedance to aim for on 2 layers: keep the thin fine-pitch width if the pair touches
+            # a QFN/TSSOP, so it escapes the pins as easily as any other signal
+            fine = any(nets[n].klass == "Fine" for n in (dp.p, dp.n))
+            dp.width = rules.fine_track if fine else rules.track
             dp.controlled = False
         limits = _pad_track_limits(components, pad_owner, dp.gap)
         lim = min((limits.get(k, 99.0) for net in (dp.p, dp.n) for k in nets[net].pins), default=99.0)

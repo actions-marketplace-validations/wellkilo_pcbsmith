@@ -338,7 +338,7 @@ class BoardWriter:
                 if isinstance(eff[i], list) and eff[i][0] == "justify":
                     del eff[i]
 
-    MIN_DRILL = 0.3          # JLCPCB standard 2-layer minimum hole
+    MIN_DRILL = 0.3          # JLCPCB standard minimum hole (no extra charge on 2 or 4 layers)
     MIN_RING = 0.13          # JLCPCB minimum annular ring
 
     def _fab_safe_drill(self, c: Component, pad: list):
@@ -367,7 +367,7 @@ class BoardWriter:
     def fab_notes(self) -> list[str]:
         out = list(self.notes)
         for ref, n in sorted(self._enlarged.items()):
-            out.append(f"{ref}: enlarged {n} drill(s) from the library footprint to 0.3 mm (JLCPCB 2-layer minimum)")
+            out.append(f"{ref}: enlarged {n} drill(s) from the library footprint to 0.3 mm (JLCPCB standard minimum)")
         return out
 
     # ------------------------------------------------------------------ outline

@@ -58,8 +58,8 @@ def render_transparent(board: Path, dest_png: Path, view: str) -> Path:
     if view == "iso":
         cli.render(board, dest_png, side="top", rotate="-35,0,30", zoom=0.85, quality="high",
                    width=1800, height=1350, background="transparent")
-    else:
-        cli.render(board, dest_png, side="top", zoom=0.95, quality="high", width=1800, height=1350,
+    else:   # "top" or "bottom"
+        cli.render(board, dest_png, side=view, zoom=0.95, quality="high", width=1800, height=1350,
                    background="transparent")
     return dest_png
 
@@ -173,7 +173,8 @@ def main() -> int:
         views = {}
         board = BUILD / key / f"{key}.kicad_pcb"
         with tempfile.TemporaryDirectory(dir=BUILD / key) as tmp:
-            for view in ("iso", "top"):
+            # boards with parts on the back also get a bottom view
+            for view in ("iso", "top") + (("bottom",) if "side: bottom" in spec else ()):
                 png = render_transparent(board, Path(tmp) / f"{view}.png", view)
                 dest = IMG / f"{key}-{view}.webp"
                 w, h = save_webp(png, dest, 1400)
@@ -192,6 +193,7 @@ def main() -> int:
             "summary": {"en": rep.get("description") or "", "zh": SUMMARY_ZH.get(key, "")},
             "spec": spec,
             "stats": {"parts": rep["parts"]["count"], "width": rep["board"]["width_mm"],
+                      "layers": rep["board"].get("layers", 2),
                       "height": rep["board"]["height_mm"], "vias": rep["routing"].get("vias"),
                       "track": rep["routing"].get("track_length_mm"), "drc": rep["drc"]["errors"],
                       "unconnected": rep["drc"]["unconnected"], "erc": (rep.get("erc") or {}).get("errors"),

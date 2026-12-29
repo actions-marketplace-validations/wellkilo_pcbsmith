@@ -74,8 +74,9 @@ nets:
 
 ## Limits (say so when relevant)
 
-- 2-layer boards, parts on the top side only, no impedance-controlled routing (fine for
-  USB full-speed, I2C, SPI, UART; not for high-speed DDR/PCIe/RF matching).
+- Up to 4 layers. Differential pairs are length-matched after routing (not routed as coupled
+  pairs) and impedances are estimates: fine for USB 2.0, CAN, RS-485; not for DDR/PCIe/RF
+  matching. Parts on both sides cost more to assemble at JLCPCB — use `side: bottom` sparingly.
 - The autorouter is good but not an expert: for anything safety-critical or high-power,
   recommend a human review of the KiCad project.
 - The generated schematic (`<name>-schematic.pdf`) groups parts into functional blocks automatically;

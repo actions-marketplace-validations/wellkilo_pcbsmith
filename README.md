@@ -74,11 +74,13 @@ nothing else to install). Freerouting is downloaded automatically (no Java neede
 $ pcbsmith build examples/esp32c3-weather.yaml
   • placing parts
   • routing with Freerouting
+  • matching differential pair lengths
   • drawing the schematic and running ERC
   • running KiCad DRC (and filling zones)
   • exporting Gerbers, drill, BOM and CPL
   • rendering previews
-✅ esp32c3-weather: 53×39 mm, 19 parts, DRC 0 errors / 0 unconnected, ERC 0 errors, 401.1 mm track, 14 vias
+✅ esp32c3-weather: 49×36 mm, 19 parts, DRC 0 errors / 0 unconnected, ERC 0 errors, 330.4 mm track, 15 vias
+   ✓ pair USB: 20.13/20.13 mm, skew 0 mm (max 0.5)
    kicad_pcb      build/esp32c3-weather/esp32c3-weather.kicad_pcb
    kicad_sch      build/esp32c3-weather/esp32c3-weather.kicad_sch
    schematic_pdf  build/esp32c3-weather/esp32c3-weather-schematic.pdf
@@ -96,9 +98,10 @@ Every board below was generated from the spec in [`examples/`](https://github.co
 
 | | |
 |---|---|
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 on 4 layers** — solid GND plane, 90 Ω length-matched USB pair, 58×42 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**…and its back side** — module decoupling, EN pull-up and CC resistors on the bottom |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C to UART** — 29×21 mm, 13 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED blinker** — 22×16 mm, 9 parts |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 minimal board** — QFN-56 + QSPI flash + crystal, 33 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V supply** — 40×26 mm, mounting holes |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**Generated schematic** (ESP32-C3 weather station), ERC clean | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**Top view** — GND pour, antenna keep-out, USB-C on the edge |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**Generated schematic** (ESP32-C3 weather station), ERC clean | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**Top view** — GND pour kept out from under the antenna, USB-C on the edge |
 
 ### Example builds
 
