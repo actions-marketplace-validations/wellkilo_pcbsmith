@@ -94,6 +94,10 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
     if d.board.shape == "round":
         from .geometry import circle_points
         boundary = circle_points(W / 2, H / 2, W / 2 - inset)
+    elif d.board.shape == "polygon":
+        from .geometry import offset_polygon
+        boundary = offset_polygon(d.board.outline, inset)
+        boundary = boundary + boundary[:1]
 
     copper = d.copper_layers
     plane_nets = {net for lay, net in d.plane_nets().items() if lay in d.solid_planes()}
@@ -198,6 +202,10 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
     if d.board.shape == "round":
         from .geometry import circle_points
         plane_outline = circle_points(W / 2, H / 2, W / 2 - pe)
+    elif d.board.shape == "polygon":
+        from .geometry import offset_polygon
+        plane_outline = offset_polygon(d.board.outline, pe)
+        plane_outline = plane_outline + plane_outline[:1]
     for (x, y) in plane_outline:
         plane_pts += [_um(x), -_um(y)]
     planes = [["plane", _name(net), ["polygon", lay, 0, *plane_pts]]

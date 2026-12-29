@@ -274,3 +274,34 @@ def test_board_text(kicad_lib):
     from pcbsmith.spec import DesignError
     with pytest.raises(DesignError, match="board.text"):
         load_design({**spec, "board": {"text": "x" * 60}}, kicad=kicad_lib)
+
+
+def test_polygon_board(kicad_lib):
+    from pcbsmith.board import BoardWriter
+    from pcbsmith.geometry import box_in_polygon
+    from pcbsmith.placement import _court
+    from pcbsmith.preview import board_svg
+    from pcbsmith.sexpr import dumps
+
+    house = [[0, 15], [20, 0], [40, 15], [40, 40], [0, 40]]
+    spec = {"name": "house", "board": {"outline": house},
+            "parts": {"J1": {"part": "header", "count": 3, "edge": "left"}, "U1": {"part": "ams1117-3.3"},
+                      "C1": {"part": "capacitor", "value": "10uF", "near": "U1.VIN"},
+                      "C2": {"part": "capacitor", "value": "22uF", "near": "U1.VOUT"}},
+            "nets": {"VIN": ["J1.1", "U1.VIN", "C1.1"], "GND": ["J1.2", "U1.GND", "C1.2", "C2.2"],
+                     "3V3": ["J1.3", "U1.VOUT", "C2.1"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    assert d.board.shape == "polygon" and (d.board.width, d.board.height) == (40, 40)
+    place(d)
+    poly = [tuple(p) for p in house]
+    for c in d.components.values():
+        x0, y0, x1, y1 = _court(c, c.rot)
+        assert box_in_polygon((c.x + x0, c.y + y0, c.x + x1, c.y + y1), poly, 0.2), c.ref
+    pcb = dumps(BoardWriter(d).board_node())
+    assert "gr_poly" in pcb and pcb.count('(layer "Edge.Cuts")') == 1
+    assert "<polygon" in board_svg(d)
+    import pytest
+
+    from pcbsmith.spec import DesignError
+    with pytest.raises(DesignError, match="outline"):
+        load_design({**spec, "board": {"outline": [[0, 0], [10, 0]]}}, kicad=kicad_lib)

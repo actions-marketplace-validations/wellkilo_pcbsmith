@@ -33,7 +33,7 @@ EXAMPLES = [  # (file, title) -- specs that only use bundled parts
     ("ne555-blinker", "NE555 LED blinker"), ("ch32v003-blinky", "CH32V003 blinky"),
     ("lipo-charger", "LiPo charger"), ("motor-driver", "Dual motor driver"), ("ws2812-bar", "WS2812 LED bar"),
     ("macropad-32u4", "3x3 macropad (QMK)"), ("ortho-4x12", "48-key ortho keyboard (QMK)"),
-    ("ws2812-ring", "Round WS2812 LED ring"),
+    ("ws2812-ring", "Round WS2812 LED ring"), ("hex-led-tile", "Hexagonal LED tile"),
 ]
 
 

@@ -42,7 +42,8 @@ BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
              "diff_pairs", "matrix"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
-               "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text"}
+               "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
+               "outline"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -88,7 +89,8 @@ class BoardSpec:
     planes: list[str] = field(default_factory=list)   # 4-layer: nets poured on In1.Cu / In2.Cu
     pin_labels: bool = True               # net names on the silkscreen next to connector pins
     color: str = "green"                  # solder mask colour (renders; tell the fab when ordering)
-    shape: str = "rect"                   # "rect" or "round" (a circle of diameter width == height)
+    shape: str = "rect"                   # "rect", "round" (circle, diameter = width) or "polygon"
+    outline: list = field(default_factory=list)   # polygon corners (mm, board coordinates)
     text: str = ""                        # a line of silkscreen text (board name, version...)
     routing_slack_applied: bool = False   # internal: auto-size search already done
     labels_optional: bool = True          # internal: a fixed-size board may drop pin-label room
@@ -357,6 +359,20 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
             board.width = board.height = board.width or board.height
     elif shape not in ("rect", "rectangle"):
         errors.append(f"board.shape: rect (default) or round, got {shape!r}")
+    outline = b.get("outline")
+    if outline is not None:
+        try:
+            pts = [(float(p[0]), float(p[1])) for p in outline]
+        except (TypeError, ValueError, IndexError, KeyError):
+            pts = []
+        if len(pts) < 3 or any(x < 0 or y < 0 for x, y in pts):
+            errors.append("board.outline: a list of at least 3 [x, y] corners in mm (from the top-left, "
+                          "x right, y down), e.g. [[0, 0], [60, 0], [60, 40], [30, 55], [0, 40]]")
+        else:
+            board.shape = "polygon"
+            board.outline = pts[:-1] if pts[0] == pts[-1] else pts
+            board.width = max(x for x, _ in pts)
+            board.height = max(y for _, y in pts)
     for dim in (board.width, board.height):
         if dim is not None and not 5 <= dim <= 500:
             errors.append(f"board size {dim} mm is out of range (5..500 mm)")

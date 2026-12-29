@@ -430,6 +430,10 @@ class BoardWriter:
         x0, y0 = board_to_kicad(0, 0)
         x1, y1 = board_to_kicad(w, h)
         stroke = ["stroke", ["width", 0.05], ["type", "default"]]
+        if d.board.shape == "polygon":
+            pts = [["xy", *map(_r, board_to_kicad(x, y))] for x, y in d.board.outline]
+            return [["gr_poly", ["pts", *pts], stroke, ["fill", "no"], ["layer", QStr("Edge.Cuts")],
+                     ["uuid", _uuid(d.name + "/outline")]]]
         if d.board.shape == "round":
             cx, cy = board_to_kicad(w / 2, h / 2)
             ex, ey = board_to_kicad(w, h / 2)
@@ -459,7 +463,10 @@ class BoardWriter:
         d = self.design
         inset = d.rules.edge_clearance
         w, h = d.board.width, d.board.height
-        if d.board.shape == "round":
+        if d.board.shape == "polygon":
+            from .geometry import offset_polygon
+            pts = [board_to_kicad(x, y) for x, y in offset_polygon(d.board.outline, inset)]
+        elif d.board.shape == "round":
             from .geometry import circle_points
             pts = [board_to_kicad(x, y) for x, y in circle_points(w / 2, h / 2, w / 2 - inset)[:-1]]
         else:

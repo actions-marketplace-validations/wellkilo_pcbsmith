@@ -18,7 +18,19 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .geometry import Box, contains, in_circle, inflate, local_box, overlaps, rotate, to_board, translate_box
+from .geometry import (
+    Box,
+    box_in_polygon,
+    contains,
+    in_circle,
+    inflate,
+    local_box,
+    overlaps,
+    point_in_polygon,
+    rotate,
+    to_board,
+    translate_box,
+)
 from .spec import Component, Design
 
 __all__ = ["place", "PlacementError", "PlacementResult", "estimate_board_size", "pad_positions", "occupancy_local"]
@@ -154,8 +166,10 @@ class _Placer:
         self.gap = design.rules.placement_gap
         m = design.board.margin
         self.inner: Box = (m, m, width - m, height - m)
-        # round boards: parts must also sit inside the circle (minus the margin)
+        # round boards: parts must also sit inside the circle (minus the margin); polygon boards inside
+        # the outline, at least the margin away from its edges
         self.round = (width / 2, height / 2, width / 2 - m) if design.board.shape == "round" else None
+        self.poly = design.board.outline if design.board.shape == "polygon" else None
         self.board: Box = (0.0, 0.0, width, height)
         self.boxes: dict[str, Box] = {}        # placed courtyard bounding boxes (board-local)
         self.rects: dict[str, list[Box]] = {}  # the exact courtyard rectangles, on the part's own side
@@ -233,7 +247,15 @@ class _Placer:
                         return False
                 elif not in_circle(box, cx, cy, r + self.d.board.margin - 0.3):
                     return False             # headers, terminals...: on the board, against its edge
+            if self.poly:
+                if c.part.facing:
+                    if not point_in_polygon((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, self.poly):
+                        return False
+                elif not box_in_polygon(box, self.poly, 0.3):
+                    return False
         elif not contains(self.inner, box) or (self.round and not in_circle(box, *self.round)):
+            return False
+        elif self.poly and not box_in_polygon(box, self.poly, self.d.board.margin):
             return False
         g = self.gap
         target = c.hint.near.split(".")[0] if c.hint.near else None
@@ -493,12 +515,15 @@ class _Placer:
         resv_local: list[Box] = []
 
         rnd = self.round
+        poly, margin = self.poly, self.d.board.margin
 
         def free(box: Box, x: float = 0.0, y: float = 0.0) -> bool:
             if not (box[0] >= inner[0] - 1e-9 and box[1] >= inner[1] - 1e-9 and
                     box[2] <= inner[2] + 1e-9 and box[3] <= inner[3] + 1e-9):
                 return False
             if rnd is not None and not in_circle(box, *rnd):
+                return False
+            if poly is not None and not box_in_polygon(box, poly, margin):
                 return False
             if len(parts_local) == 1:
                 for o in obstacles:
@@ -609,6 +634,14 @@ class _Placer:
                     px += (cx + lim - box[2]) if edge == "right" and box[2] > cx + lim else 0.0
                     px += (cx - lim - box[0]) if edge == "left" and box[0] < cx - lim else 0.0
                 box = self.box_at(c, px, py, rot)
+            if self.poly and not c.part.facing:
+                # polygon board: slide the part inwards (0.25 mm steps) until it sits on the board
+                step = {"top": (0, 0.25), "bottom": (0, -0.25), "left": (0.25, 0), "right": (-0.25, 0)}[edge]
+                for _ in range(int(max(self.W, self.H) / 0.5)):
+                    if box_in_polygon(box, self.poly, 0.3):
+                        break
+                    px, py = px + step[0], py + step[1]
+                    box = self.box_at(c, px, py, rot)
             if not self.feasible(c, box, edge_part=True, thru=self.thru_at(c, px, py, rot),
                                  rects=self.rects_at(c, px, py, rot), pose=(px, py, rot)):
                 continue
@@ -658,6 +691,8 @@ def _rotations(c: Component) -> list[float]:
 
 
 def _corner_holes(design: Design, width: float, height: float) -> list[tuple[float, float]]:
+    if design.board.shape == "polygon":         # no corners to speak of: the holes are placed like parts
+        return []
     if design.board.shape == "round":           # four holes on the diagonals, 4 mm in from the edge
         r = width / 2 - 4.0
         d = r / math.sqrt(2)

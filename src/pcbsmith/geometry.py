@@ -77,3 +77,79 @@ def circle_points(cx: float, cy: float, r: float, n: int = 72) -> list[tuple[flo
     import math
     pts = [(cx + r * math.cos(2 * math.pi * i / n), cy - r * math.sin(2 * math.pi * i / n)) for i in range(n)]
     return pts + [pts[0]]
+
+
+def point_in_polygon(x: float, y: float, poly: list[tuple[float, float]]) -> bool:
+    """Even-odd rule; ``poly`` is a list of vertices (not repeated at the end)."""
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _seg_box_dist(a: tuple[float, float], b: tuple[float, float], box: Box) -> float:
+    """Distance between segment ab and a box (0 when they touch or cross)."""
+    import math
+    x0, y0, x1, y1 = box
+    # the segment crosses the box (Liang-Barsky clipping)
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, a[0] - x0), (dx, x1 - a[0]), (-dy, a[1] - y0), (dy, y1 - a[1])):
+        if p == 0:
+            if q < 0:
+                break
+        else:
+            t = q / p
+            if p < 0:
+                t0 = max(t0, t)
+            else:
+                t1 = min(t1, t)
+    else:
+        if t0 <= t1:
+            return 0.0
+
+    def pt_seg(px, py):
+        L2 = dx * dx + dy * dy
+        t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / L2))
+        return math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy))
+
+    def pt_box(px, py):
+        return math.hypot(max(x0 - px, 0.0, px - x1), max(y0 - py, 0.0, py - y1))
+
+    return min(pt_seg(x0, y0), pt_seg(x1, y0), pt_seg(x0, y1), pt_seg(x1, y1), pt_box(*a), pt_box(*b))
+
+
+def box_in_polygon(box: Box, poly: list[tuple[float, float]], inset: float = 0.0) -> bool:
+    """``box`` inside the polygon and at least ``inset`` away from its edges."""
+    if not all(point_in_polygon(x, y, poly) for x in (box[0], box[2]) for y in (box[1], box[3])):
+        return False
+    n = len(poly)
+    return all(_seg_box_dist(poly[i], poly[(i + 1) % n], box) >= inset - 1e-9 for i in range(n))
+
+
+def offset_polygon(poly: list[tuple[float, float]], d: float) -> list[tuple[float, float]]:
+    """Polygon moved inwards by ``d`` (mitred corners; fine for board outlines without needle tips)."""
+    n = len(poly)
+    area = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n))
+    sgn = 1.0 if area > 0 else -1.0          # with y down, area > 0 means clockwise on screen
+    lines = []
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        ex, ey = x2 - x1, y2 - y1
+        L = (ex * ex + ey * ey) ** 0.5 or 1.0
+        nx, ny = -ey / L * sgn, ex / L * sgn            # inward normal
+        lines.append(((x1 + nx * d, y1 + ny * d), (ex, ey)))
+    out = []
+    for i in range(n):
+        (p1, d1), (p2, d2) = lines[i - 1], lines[i]
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(den) < 1e-12:
+            out.append(p2)
+            continue
+        t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den
+        out.append((p1[0] + t * d1[0], p1[1] + t * d1[1]))
+    return out

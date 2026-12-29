@@ -534,7 +534,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 45
+   "seconds": 53
   },
   "views": {
    "iso": {
@@ -554,6 +554,52 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/ws2812-ring-sch.webp",
     "w": 1800,
     "h": 1261
+   }
+  }
+ },
+ {
+  "key": "hex-led-tile",
+  "title": {
+   "en": "Hexagonal LED tile",
+   "zh": "六边形 LED 拼块"
+  },
+  "summary": {
+   "en": "Hexagonal tile with 7 WS2812B LEDs, per-LED decoupling, data in/out headers on opposite edges.",
+   "zh": "六边形板上的 7 颗 WS2812B，每颗灯一个去耦电容，左右两侧排针可以拼接级联。"
+  },
+  "spec": "# A hexagonal LED tile: seven WS2812B (one in the middle, six around it) with a 100 nF each, data in\n# on the left edge and out on the right so tiles chain. `outline:` gives the board any polygon shape:\n# here a 36 x 44 mm hexagon, pointy side up.\nname: hex-led-tile\ndescription: Hexagonal tile with 7 WS2812B LEDs, per-LED decoupling, data in/out headers on opposite edges.\n\nboard:\n  outline: [[18.05, 0], [36.1, 11], [36.1, 33], [18.05, 44], [0, 33], [0, 11]]\n  color: white\n  text: HEX TILE\n\nparts:\n  J1: {part: header, count: 3, edge: left}     # 1 = 5V, 2 = GND, 3 = DIN\n  J2: {part: header, count: 3, edge: right}    # 1 = 5V, 2 = GND, 3 = DOUT\n  R1: {part: resistor, value: 330, near: D1.DIN}\n  D1: {part: ws2812b, at: [18.05, 22.00]}\n  C1: {part: capacitor, value: 100nF, near: D1.VDD}\n  D2: {part: ws2812b, at: [18.05, 12.00]}\n  C2: {part: capacitor, value: 100nF, near: D2.VDD}\n  D3: {part: ws2812b, at: [9.39, 17.00]}\n  C3: {part: capacitor, value: 100nF, near: D3.VDD}\n  D4: {part: ws2812b, at: [9.39, 27.00]}\n  C4: {part: capacitor, value: 100nF, near: D4.VDD}\n  D5: {part: ws2812b, at: [18.05, 32.00]}\n  C5: {part: capacitor, value: 100nF, near: D5.VDD}\n  D6: {part: ws2812b, at: [26.71, 27.00]}\n  C6: {part: capacitor, value: 100nF, near: D6.VDD}\n  D7: {part: ws2812b, at: [26.71, 17.00]}\n  C7: {part: capacitor, value: 100nF, near: D7.VDD}\n\nnets:\n  5V:   [J1.1, J2.1, D1.VDD, C1.1, D2.VDD, C2.1, D3.VDD, C3.1, D4.VDD, C4.1, D5.VDD, C5.1, D6.VDD, C6.1, D7.VDD, C7.1]\n  GND:  [J1.2, J2.2, D1.VSS, C1.2, D2.VSS, C2.2, D3.VSS, C3.2, D4.VSS, C4.2, D5.VSS, C5.2, D6.VSS, C6.2, D7.VSS, C7.2]\n  DIN:  [J1.3, R1.1]\n  L0:   [R1.2, D1.DIN]\n  L1: [D1.DOUT, D2.DIN]\n  L2: [D2.DOUT, D3.DIN]\n  L3: [D3.DOUT, D4.DIN]\n  L4: [D4.DOUT, D5.DIN]\n  L5: [D5.DOUT, D6.DIN]\n  L6: [D6.DOUT, D7.DIN]\n  DOUT: [D7.DOUT, J2.3]\n",
+  "stats": {
+   "parts": 17,
+   "width": 36.1,
+   "layers": 2,
+   "height": 44.0,
+   "vias": 10,
+   "track": 344.9,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 2,
+   "extended": 1,
+   "seconds": 38
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/hex-led-tile-iso.webp",
+    "w": 1290,
+    "h": 1005
+   },
+   "top": {
+    "src": "assets/img/hex-led-tile-top.webp",
+    "w": 1246,
+    "h": 1320
+   },
+   "3d": {
+    "src": "assets/glb/hex-led-tile.glb"
+   },
+   "sch": {
+    "src": "assets/img/hex-led-tile-sch.webp",
+    "w": 1800,
+    "h": 1238
    }
   }
  }

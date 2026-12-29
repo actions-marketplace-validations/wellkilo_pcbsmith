@@ -93,7 +93,7 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
             box = _text_box(tx, ty, c.ref, size)
             if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
                 continue
-            if rnd is not None and not in_circle(box, *rnd):
+            if not _on_board(design, box, rnd, 0.3):
                 continue
             if any(overlaps(box, pb) for pb in pad_boxes[side]) or any(overlaps(box, q) for q in placed[side]):
                 continue
@@ -195,7 +195,7 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
                 box = (tx - w / 2, ty - h / 2, tx + w / 2, ty + h / 2)
                 if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
                     continue
-                if rnd is not None and not in_circle(box, *rnd):
+                if not _on_board(design, box, rnd, 0.4):
                     continue
                 if any(overlaps(box, b) for b in pad_boxes) or any(overlaps(box, b) for b in taken + boxes):
                     continue
@@ -240,18 +240,29 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
         m = 1.2 + h / 2
         spots = [(W / 2, H - m), (W / 2, m), (W / 2, H / 2),
                  (1.2 + tl / 2, H - m), (W - 1.2 - tl / 2, H - m), (1.2 + tl / 2, m), (W - 1.2 - tl / 2, m)]
-        if rnd is not None:                           # inside the circle: just above/below the middle
-            spots = [(W / 2, H / 2 + d * k) for k in (0, 1, -1, 2, -2, 3, -3) for d in (H / 12,)]
+        if design.board.shape != "rect":             # round / polygon: scan up from the bottom, centre first
+            n = int((H - 2 * m) / 0.5)
+            spots = [(W / 2 + dx, H - m - 0.5 * i) for i in range(n + 1) for dx in (0.0, -W / 6, W / 6)]
         for x, y in spots:
             box = (x - tl / 2, y - h / 2, x + tl / 2, y + h / 2)
             if box[0] < 1.0 or box[1] < 1.0 or box[2] > W - 1.0 or box[3] > H - 1.0:
                 continue
-            if rnd is not None and not in_circle(box, *rnd):
+            if not _on_board(design, box, rnd, 1.0):
                 continue
             if any(overlaps(box, b) for b in blocked):
                 continue
             return PinLabel(text, round(x, 4), round(y, 4), 0.0, size)
     return None
+
+
+def _on_board(design: Design, box: Box, rnd, inset: float) -> bool:
+    """Inside a round board's circle / a polygon board's outline (rectangular boards: always)."""
+    if rnd is not None and not in_circle(box, *rnd):
+        return False
+    if design.board.shape == "polygon":
+        from .geometry import box_in_polygon
+        return box_in_polygon(box, design.board.outline, inset)
+    return True
 
 
 def _round(design: Design, inset: float):

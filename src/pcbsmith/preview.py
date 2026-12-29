@@ -56,6 +56,8 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
            '<defs><pattern id="ko" width="0.8" height="0.8" patternUnits="userSpaceOnUse" '
            'patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="0.8" stroke="#ff6b6b" '
            'stroke-width="0.25" stroke-opacity="0.55"/></pattern></defs>',
+           (f'<polygon points="{" ".join(f"{_f(x)},{_f(y)}" for x, y in design.board.outline)}" '
+            f'fill="{BOARD}" stroke="{EDGE}" stroke-width="0.15"/>') if design.board.shape == "polygon" else
            (f'<circle cx="{_f(W / 2)}" cy="{_f(H / 2)}" r="{_f(W / 2)}" fill="{BOARD}" '
             f'stroke="{EDGE}" stroke-width="0.15"/>') if design.board.shape == "round" else
            (f'<rect x="0" y="0" width="{_f(W)}" height="{_f(H)}" rx="{_f(r)}" fill="{BOARD}" '

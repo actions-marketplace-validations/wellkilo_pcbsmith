@@ -12,6 +12,7 @@ description: what the board does  # optional
 board:
   size: [40, 30]                  # mm (width, height). Omit to auto-size.
   # shape: round                  # a circle (size [d, d] or `diameter: d`); `at:` and edges work as usual
+  # outline: [[18, 0], [36, 11], [36, 33], [18, 44], [0, 33], [0, 11]]   # any polygon (mm, y down)
   mounting_holes: m3              # optional: four M3 holes in the corners
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
@@ -138,6 +139,8 @@ def spec_json_schema() -> dict:
                 "corner_radius": num, "ground_pour": {"type": "boolean"}, "pin_labels": {"type": "boolean"},
                 "color": {"type": "string", "enum": ["green", "black", "blue", "red", "purple", "yellow", "white"]},
                 "shape": {"type": "string", "enum": ["rect", "round"]}, "diameter": num,
+                "outline": {"type": "array", "items": {"type": "array", "items": num, "minItems": 2,
+                                                         "maxItems": 2}, "minItems": 3},
                 "text": {"type": "string", "maxLength": 40},
                 "margin": num,
                 "thickness": num, "layers": {"type": "integer", "enum": [2, 4, 6]},

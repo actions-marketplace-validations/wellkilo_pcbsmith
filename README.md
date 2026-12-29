@@ -46,7 +46,7 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
   footprint, pin names and 3D model automatically.
 * **2, 4 or 6 layers, both sides, round or rectangular**: `layers: 4|6` adds solid ground planes
-  (JLCPCB's stackups), `side: bottom` puts parts on the back, `shape: round` makes a circular board,
+  (JLCPCB's stackups), `side: bottom` puts parts on the back, `shape: round` or `outline: [[x, y], ...]` shapes the board,
   `rules: {hdi: true}` allows laser microvias and buried vias, and USB pairs become **coupled,
   length-matched differential pairs** (90 Ω width/gap solved for the stackup, routed side by side) —
   the skew is re-checked by KiCad's own DRC.
@@ -70,7 +70,7 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # downloads Freerouting; fetches KiCad libraries via Docker if KiCad isn't installed
-pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 15)
+pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 16)
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -149,7 +149,8 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 32×21 mm | 5 | 0 / 0 errors | 73 s | USB pair length-matched |
 | [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 32×19 mm | 8 | 0 / 0 errors | 93 s | parts imported by LCSC number |
 | [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 62 s | 8 LEDs at fixed positions |
-| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 45 s | **round board**, 12 LEDs in a circle |
+| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 53 s | **round board**, 12 LEDs in a circle |
+| [`hex-led-tile`](https://github.com/wellkilo/pcbsmith/blob/main/examples/hex-led-tile.yaml) | 17 | 36.1×44 mm | 10 | 0 / 0 errors | 38 s | **hexagonal** `outline:`, tileable |
 | [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 9 | 0 / 0 errors | 63 s | TB6612FNG, screw terminals |
 | [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 74 s | module + antenna keep-out |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 31×30 mm | 18 | 0 / 0 errors | 2.3 min | LQFP-48, crystal, SWD |
