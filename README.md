@@ -38,8 +38,9 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
    └──────────────────────────── report.json (errors + concrete fixes) ◄────────────────────┘
 ```
 
-* **Agent-first**: every error says exactly what to change; `--json` everywhere; an MCP server whose
-  build tool returns the rendered board as an image the model can look at.
+* **Agent-first**: every error says exactly what to change; a design review flags what ERC cannot see
+  (USB-C CC resistors, decoupling, I2C pull-ups, crystal load caps); `--json` everywhere; an MCP server
+  whose build tool returns the rendered board as an image the model can look at.
 * **Real parts**: a curated library whose LCSC numbers were verified against LCSC and JLCPCB
   (with *basic*/*extended* status), **all ~23k KiCad symbols and footprints** with pin names
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the

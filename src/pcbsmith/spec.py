@@ -587,8 +587,11 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
 
     if errors:
         raise DesignError(errors, warnings)
-    return Design(name=name, board=board, rules=rules, components=components, nets=nets, warnings=warnings,
-                  description=str(data.get("description", "") or ""), source=path, diff_pairs=diff_pairs)
+    design = Design(name=name, board=board, rules=rules, components=components, nets=nets, warnings=warnings,
+                    description=str(data.get("description", "") or ""), source=path, diff_pairs=diff_pairs)
+    from .review import review
+    design.warnings += review(design)        # circuit mistakes ERC cannot see (CC resistors, decoupling...)
+    return design
 
 
 _DP_RE = re.compile(r"^(.*?)(D\+|DP)(.*)$", re.IGNORECASE)

@@ -25,6 +25,9 @@
   row/column nets, QMK's COL2ROW by default); `switch-mx` (Cherry MX, hand-soldered), `encoder-ec11`,
   `atmega32u4-au` and `crystal-16mhz` in the curated library; `at:` names the key centre for switches
   (`anchor: center`); a QMK-ready 3×3 macropad example (`examples/macropad-32u4.yaml`).
+- **Design review** in `check`/`build`/MCP: `review:` warnings for the circuit mistakes ERC cannot see
+  -- USB-C CC pins without their own 5.1k to GND, supply nets feeding chips without a capacitor to GND,
+  I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply.
 - **Labelled connectors**: header, JST and screw-terminal pins get their net names on the silkscreen
   (GND, 3V3, TXD, ...), like a commercial breakout board; placement keeps room for the labels next to
   edge connectors (`board: {pin_labels: false}` turns it off).
