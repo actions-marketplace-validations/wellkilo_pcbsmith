@@ -70,6 +70,13 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 
 ## 快速开始
 
+**什么都不用装**：打开[在线试用页面](https://wellkilo.github.io/pcbsmith/playground/)，选一个示例（或者用一句话描述，让 Claude 写规格），
+点“开始摆放”，再点“自动布线”：
+
+<a href="https://wellkilo.github.io/pcbsmith/playground/"><img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/playground-routed.png" width="800" alt="pcbsmith 在线试用：ESP32-C3 示例在浏览器里完成摆放和布线"></a>
+
+**在自己的电脑上：**
+
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # 下载 Freerouting；没装 KiCad 时通过 Docker 获取 KiCad 元件库

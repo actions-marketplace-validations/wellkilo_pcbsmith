@@ -71,6 +71,13 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 
 ## Quick start
 
+**Without installing anything**: open the [playground](https://wellkilo.github.io/pcbsmith/playground/), pick
+an example (or describe a board and let Claude write the spec), press *Place it*, then *Route it*:
+
+<a href="https://wellkilo.github.io/pcbsmith/playground/"><img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/playground-routed.png" width="800" alt="The pcbsmith playground: the ESP32-C3 example placed and routed in the browser"></a>
+
+**On your machine:**
+
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # downloads Freerouting; fetches KiCad libraries via Docker if KiCad isn't installed
