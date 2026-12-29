@@ -8,12 +8,13 @@ The open-source text-to-PCB engine for AI agents — Claude Code, Codex, Cursor 
 writes a short YAML spec, pcbsmith does placement, autorouting, KiCad DRC and fab outputs.
 
 [![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](pyproject.toml)
+[![PyPI](https://img.shields.io/pypi/v/pcbsmith.svg?color=3ddc97)](https://pypi.org/project/pcbsmith/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![KiCad 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366.svg)](https://www.kicad.org/)
 [![Website](https://img.shields.io/badge/website-wellkilo.github.io%2Fpcbsmith-3ddc97.svg)](https://wellkilo.github.io/pcbsmith/)
 
-**[Website](https://wellkilo.github.io/pcbsmith/)** · [English](README.md) · [中文](README.zh-CN.md)
+**[Website](https://wellkilo.github.io/pcbsmith/)** · [English](https://github.com/wellkilo/pcbsmith/blob/main/README.md) · [中文](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)
 
 <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/demo.gif" width="800" alt="pcbsmith demo: a YAML spec becomes a placed, routed, DRC-clean ESP32-C3 board">
 
@@ -51,7 +52,7 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 ## Quick start
 
 ```bash
-pip install pcbsmith          # Python ≥ 3.10  (before the first PyPI release: pip install git+https://github.com/wellkilo/pcbsmith)
+pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # downloads Freerouting; fetches KiCad libraries via Docker if KiCad isn't installed
 pcbsmith build examples/usb-c-led.yaml
 ```
@@ -87,7 +88,7 @@ Upload the zip to JLCPCB; for assembly add the BOM and CPL files.
 
 ## Gallery
 
-Every board below was generated from the spec in [`examples/`](examples) with `pcbsmith build`, no manual edits.
+Every board below was generated from the spec in [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) with `pcbsmith build`, no manual edits.
 
 | | |
 |---|---|
@@ -102,11 +103,11 @@ schematic, DRC, Gerbers and three high-quality renders.
 
 | example | parts | board | vias | DRC / ERC | time |
 |---|---|---|---|---|---|
-| [`ne555-blinker`](examples/ne555-blinker.yaml) | 9 | 22×16 mm | 4 | 0 / 0 errors | 30 s |
-| [`usb-c-led`](examples/usb-c-led.yaml) | 9 | 40×26 mm | 6 | 0 / 0 errors | 31 s |
-| [`ch340c-usb-uart`](examples/ch340c-usb-uart.yaml) | 13 | 29×21 mm | 5 | 0 / 0 errors | 38 s |
-| [`esp32c3-weather`](examples/esp32c3-weather.yaml) | 19 | 53×39 mm | 14 | 0 / 0 errors | 66 s |
-| [`rp2040-minimal`](examples/rp2040-minimal.yaml) | 33 | 48×33 mm | 47 | 0 / 0 errors | ~8 min (5.5 min with `--effort fast`) |
+| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 22×16 mm | 4 | 0 / 0 errors | 30 s |
+| [`usb-c-led`](https://github.com/wellkilo/pcbsmith/blob/main/examples/usb-c-led.yaml) | 9 | 40×26 mm | 6 | 0 / 0 errors | 31 s |
+| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 29×21 mm | 5 | 0 / 0 errors | 38 s |
+| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 53×39 mm | 14 | 0 / 0 errors | 66 s |
+| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 48×33 mm | 47 | 0 / 0 errors | ~8 min (5.5 min with `--effort fast`) |
 
 ## Use it from your AI agent
 

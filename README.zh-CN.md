@@ -8,11 +8,12 @@
 YAML 规格，pcbsmith 负责布局、布线、KiCad DRC 和全部生产文件。
 
 [![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](pyproject.toml)
+[![PyPI](https://img.shields.io/pypi/v/pcbsmith.svg?color=3ddc97)](https://pypi.org/project/pcbsmith/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![官网](https://img.shields.io/badge/官网-wellkilo.github.io%2Fpcbsmith-3ddc97.svg)](https://wellkilo.github.io/pcbsmith/)
 
-**[官网](https://wellkilo.github.io/pcbsmith/)** · [English](README.md) · [中文](README.zh-CN.md)
+**[官网](https://wellkilo.github.io/pcbsmith/)** · [English](https://github.com/wellkilo/pcbsmith/blob/main/README.md) · [中文](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)
 
 <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/demo.gif" width="800" alt="pcbsmith 演示：YAML 规格变成自动布局、布线、DRC 通过的 ESP32-C3 电路板">
 
@@ -43,7 +44,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 
 ## 示例展示
 
-下面每块板都由 [`examples/`](examples) 里的规格通过 `pcbsmith build` 直接生成，没有任何手工修改。
+下面每块板都由 [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) 里的规格通过 `pcbsmith build` 直接生成，没有任何手工修改。
 
 | | |
 |---|---|
@@ -54,7 +55,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 ## 快速开始
 
 ```bash
-pip install pcbsmith          # Python ≥ 3.10（首次发布 PyPI 前可用：pip install git+https://github.com/wellkilo/pcbsmith）
+pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # 下载 Freerouting；没装 KiCad 时通过 Docker 获取 KiCad 元件库
 pcbsmith build examples/usb-c-led.yaml
 ```
