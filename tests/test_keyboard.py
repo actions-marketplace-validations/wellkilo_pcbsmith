@@ -255,3 +255,22 @@ def test_round_board(kicad_lib):
     from pcbsmith.spec import DesignError
     with pytest.raises(DesignError, match="diameter"):
         load_design({**spec, "board": {"shape": "round", "size": [40, 30]}}, kicad=kicad_lib)
+
+
+def test_board_text(kicad_lib):
+    from pcbsmith.board import BoardWriter
+    from pcbsmith.sexpr import dumps
+    spec = {"name": "txt", "board": {"size": [40, 30], "text": "HELLO rev1"},
+            "parts": {"R1": {"part": "resistor", "value": "1k"}, "D1": {"part": "led"},
+                      "J1": {"part": "header", "count": 2, "edge": "left"}},
+            "nets": {"VIN": ["J1.1", "R1.1"], "LED": ["R1.2", "D1.A"], "GND": ["D1.K", "J1.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    w = BoardWriter(d)
+    assert w.board_text is not None and w.board_text.text == "HELLO rev1" and w.board_text.size == 1.5
+    assert '(gr_text "HELLO rev1"' in dumps(w.board_node())
+    import pytest
+
+    from pcbsmith.spec import DesignError
+    with pytest.raises(DesignError, match="board.text"):
+        load_design({**spec, "board": {"text": "x" * 60}}, kicad=kicad_lib)

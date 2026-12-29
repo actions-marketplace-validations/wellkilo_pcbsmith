@@ -9,6 +9,7 @@ board:
   shape: round
   size: [50, 50]
   color: black
+  text: WS2812 RING
 
 parts:
   J1: {part: header, count: 4, edge: bottom}   # 1 = 5V, 2 = GND, 3 = DIN, 4 = DOUT

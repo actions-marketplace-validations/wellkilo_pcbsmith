@@ -13,6 +13,7 @@ board:
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
   pin_labels: true                # net names on the silkscreen next to header/terminal pins (default true)
+  # text: "MACROPAD rev1"         # a line of silkscreen text, put in free space near an edge
   color: green                    # solder mask: green, black, blue, red, purple, yellow, white (renders;
                                   # pick the same colour when ordering)
   margin: 0.8                     # keep-out from the board edge for parts (mm)

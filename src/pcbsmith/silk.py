@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from .geometry import Box, in_circle, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
-__all__ = ["PinLabel", "SilkLabel", "layout_pin_labels", "layout_references", "text_size"]
+__all__ = ["PinLabel", "SilkLabel", "layout_board_text", "layout_pin_labels", "layout_references", "text_size"]
 
 
 @dataclass
@@ -210,6 +210,48 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
             taken += boxes
             out += mine
     return out
+
+
+def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[PinLabel]) -> PinLabel | None:
+    """Room for `board.text` on the top silkscreen: along the bottom or top edge, then the sides and
+    corners -- the first spot clear of pads, parts and the labels already placed."""
+    text = design.board.text
+    if not text or not all(c.placed for c in design.components.values()):
+        return None
+    W, H = design.board.width, design.board.height
+    comps = [c for c in design.components.values() if c.placed]
+    blocked: list[Box] = []
+    for c in comps:
+        if not c.bottom or c.both_sides:
+            blocked += [inflate(b, 0.2) for b in _courts(c)]
+        for p in c.footprint.pads:
+            if p.is_copper and (p.kind == "thru_hole" or not c.bottom):
+                px, py = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
+                blocked.append((px - p.w / 2 - 0.3, py - p.h / 2 - 0.3, px + p.w / 2 + 0.3, py + p.h / 2 + 0.3))
+        lab = refs.get(c.ref)
+        if lab is not None and not lab.hidden and not c.bottom:
+            dx, dy = rotate(lab.local_x, lab.local_y, c.rot)
+            blocked.append(_text_box(c.x + dx, c.y + dy, c.ref, lab.size))
+    blocked += [pin_label_box(lab) for lab in pins if not lab.bottom]
+    rnd = _round(design, 1.0)
+    for size in (1.5, 1.2, 1.0):
+        tl = len(text) * size * 0.72 + 0.2
+        h = size + 0.2
+        m = 1.2 + h / 2
+        spots = [(W / 2, H - m), (W / 2, m), (W / 2, H / 2),
+                 (1.2 + tl / 2, H - m), (W - 1.2 - tl / 2, H - m), (1.2 + tl / 2, m), (W - 1.2 - tl / 2, m)]
+        if rnd is not None:                           # inside the circle: just above/below the middle
+            spots = [(W / 2, H / 2 + d * k) for k in (0, 1, -1, 2, -2, 3, -3) for d in (H / 12,)]
+        for x, y in spots:
+            box = (x - tl / 2, y - h / 2, x + tl / 2, y + h / 2)
+            if box[0] < 1.0 or box[1] < 1.0 or box[2] > W - 1.0 or box[3] > H - 1.0:
+                continue
+            if rnd is not None and not in_circle(box, *rnd):
+                continue
+            if any(overlaps(box, b) for b in blocked):
+                continue
+            return PinLabel(text, round(x, 4), round(y, 4), 0.0, size)
+    return None
 
 
 def _round(design: Design, inset: float):

@@ -42,7 +42,7 @@ BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
              "diff_pairs", "matrix"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
-               "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter"}
+               "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -89,6 +89,7 @@ class BoardSpec:
     pin_labels: bool = True               # net names on the silkscreen next to connector pins
     color: str = "green"                  # solder mask colour (renders; tell the fab when ordering)
     shape: str = "rect"                   # "rect" or "round" (a circle of diameter width == height)
+    text: str = ""                        # a line of silkscreen text (board name, version...)
     routing_slack_applied: bool = False   # internal: auto-size search already done
     labels_optional: bool = True          # internal: a fixed-size board may drop pin-label room
 
@@ -380,6 +381,10 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
     board.ground_pour = bool(b.get("ground_pour", True))
     board.pin_labels = bool(b.get("pin_labels", True))
+    if b.get("text") is not None:
+        board.text = str(b["text"]).strip()
+        if len(board.text) > 40:
+            errors.append("board.text: one short line (up to 40 characters), e.g. 'MACROPAD rev1'")
     color = str(b.get("color", "green")).lower()
     if color not in BOARD_COLORS:
         errors.append(f"board.color: one of {', '.join(BOARD_COLORS)} (JLCPCB's solder mask colours), got {color!r}")

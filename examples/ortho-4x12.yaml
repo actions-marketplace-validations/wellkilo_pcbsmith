@@ -9,6 +9,7 @@ board:
   size: [234, 105]
   corner_radius: 3
   color: black                # solder mask (pick the same when ordering)
+  text: ORTHO 4x12 rev1
 
 parts:
   J1: {part: usb-c-16p, edge: top}

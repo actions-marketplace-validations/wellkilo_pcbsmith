@@ -132,13 +132,13 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 32×21 mm | 5 | 0 / 0 errors | 73 s | USB pair length-matched |
 | [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 32×19 mm | 8 | 0 / 0 errors | 93 s | parts imported by LCSC number |
 | [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 62 s | 8 LEDs at fixed positions |
-| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 47 s | **round board**, 12 LEDs in a circle |
+| [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 21 | 0 / 0 errors | 45 s | **round board**, 12 LEDs in a circle |
 | [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 9 | 0 / 0 errors | 63 s | TB6612FNG, screw terminals |
 | [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 74 s | module + antenna keep-out |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 31×30 mm | 18 | 0 / 0 errors | 2.3 min | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 76 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
-| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.0 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
-| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 2.7 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
+| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.2 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
+| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 2.6 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
 | [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 48 | 0 / 0 errors | 6.1 min | QFN-56, QSPI flash, two USB pairs |
 
 ## Use it from your AI agent

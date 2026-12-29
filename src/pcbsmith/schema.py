@@ -16,6 +16,7 @@ board:
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
   pin_labels: true                # net names on the silkscreen next to header/terminal pins (default true)
+  # text: "MACROPAD rev1"         # a line of silkscreen text, put in free space near an edge
   color: green                    # solder mask: green, black, blue, red, purple, yellow, white (renders;
                                   # pick the same colour when ordering)
   margin: 0.8                     # keep-out from the board edge for parts (mm)
@@ -137,6 +138,7 @@ def spec_json_schema() -> dict:
                 "corner_radius": num, "ground_pour": {"type": "boolean"}, "pin_labels": {"type": "boolean"},
                 "color": {"type": "string", "enum": ["green", "black", "blue", "red", "purple", "yellow", "white"]},
                 "shape": {"type": "string", "enum": ["rect", "round"]}, "diameter": num,
+                "text": {"type": "string", "maxLength": 40},
                 "margin": num,
                 "thickness": num, "layers": {"type": "integer", "enum": [2, 4, 6]},
                 "planes": {"type": "array", "items": {"type": "string"}, "maxItems": 2}}},

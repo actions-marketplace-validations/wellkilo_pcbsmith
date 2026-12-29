@@ -28,6 +28,7 @@
 - **Design review** in `check`/`build`/MCP: `review:` warnings for the circuit mistakes ERC cannot see
   -- USB-C CC pins without their own 5.1k to GND, supply nets feeding chips without a capacitor to GND,
   I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply.
+- `board: {text: "MACROPAD rev1"}`: a line of silkscreen text, put in free space near an edge.
 - **Round boards** (`board: {shape: round, diameter: 50}`): circular outline, copper pour and router
   boundary; parts stay inside the circle, edge connectors slide in until they fit; a 12-LED WS2812B
   ring example (`examples/ws2812-ring.yaml`).
