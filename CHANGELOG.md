@@ -20,6 +20,9 @@
 - Fix: footprint keep-out zones (e.g. ESP32 antenna keep-outs) are now written in board
   coordinates, as KiCad expects. Before, they ended up off the board and the GND pour filled
   under the antenna.
+- `pcbsmith build --layers 4` tries any spec on four layers; build advice suggests it when routing
+  is incomplete. The MCP build tool also returns the bottom render of double-sided boards.
+- Website: nine example boards with a bottom view; README example table covers all twelve examples.
 - New example `esp32s3-4layer` (USB-C + ESD + 90 Ω USB pair, parts on both sides); 16 more curated
   parts and 6 more reference circuits (STM32F103, CH32V003, LiPo charger, motor driver, WS2812 bar,
   LCSC import); schematic functional blocks and power symbols; import any LCSC part by number.
