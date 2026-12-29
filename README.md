@@ -187,7 +187,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 ## Use it from your AI agent
 
 **Claude Code plugin** — the skill and the MCP server in one step (the server runs with
-[uv](https://docs.astral.sh/uv/): `uvx pcbsmith mcp`):
+[uv](https://docs.astral.sh/uv/), from this repository until 0.3.0 is on PyPI):
 
 ```text
 /plugin install pcbsmith --marketplace wellkilo/pcbsmith

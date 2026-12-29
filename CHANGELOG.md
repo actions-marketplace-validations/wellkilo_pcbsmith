@@ -2,6 +2,20 @@
 
 ## 0.3.0 — unreleased
 
+**Highlights**
+- **Route it in the browser**: the playground places *and routes* a board in the page and downloads it
+  as a routed KiCad board; "Describe it" (Claude writes the spec from a sentence) ends with a routed board.
+- **Keyboards**: `matrix:` key matrices, Cherry MX switches, EC11 encoders, QMK-ready macropad and
+  48-key ortholinear examples.
+- **Any board shape**: round, polygon or straight from an SVG drawing, with cut-outs; `ring:` LED
+  rings, solder-mask colours, board text and labelled header pins in the renders.
+- **Denser boards**: 6 layers, HDI (laser micro and buried) vias, coupled 90 Ω differential pairs.
+- **Design review** for the mistakes ERC cannot see (USB-C CC resistors, decoupling, pull-ups, crystal
+  caps, floating EN/BOOT0, rails nothing feeds).
+- **Tools**: Claude Code plugin, GitHub Action, `pcbsmith import` for KiCad schematics, parts cost at
+  today's JLCPCB prices, assembly drawings, editor completion from the published JSON schema.
+- **17 example boards**, every one DRC/ERC-clean in CI and in interactive 3D on the website.
+
 ### Boards
 - **Coupled differential-pair routing**: each pair is routed before the autorouter as one fat trace
   (A* on a 0.1 mm grid, 45° moves, no folds), split into two parallel tracks with fan-ins and passed
@@ -59,7 +73,7 @@
 
 ### Tools
 - **Claude Code plugin**: the repository is a plugin marketplace -- `/plugin install pcbsmith
-  --marketplace wellkilo/pcbsmith` installs the skill and the MCP server (`uvx pcbsmith mcp`) in one step.
+  --marketplace wellkilo/pcbsmith` installs the skill and the MCP server (run with `uvx`) in one step.
 - **Editor support**: the spec's JSON schema is published at
   https://wellkilo.github.io/pcbsmith/schema.json and `pcbsmith init` writes the `yaml-language-server`
   line that makes VS Code / JetBrains / Neovim complete keys and flag mistakes as you type.
@@ -85,8 +99,9 @@
   that runs in the page (quickroute.py: two layers, 45-degree grid moves straightened afterwards, vias,
   neck-down at fine-pitch pads, netclass clearances to pads, tracks and the board edge, an exact clearance
   check at the end) -- a preview of how the board routes, downloadable as a routed KiCad board. On 2 layers
-  ground is routed too, last and best effort (the pour joins the rest). Boards it routes completely come
-  out DRC-clean in KiCad (checked on the USB-C LED, ESP32-C3, CH340C, heart and ring examples); the CLI
+  ground is routed too, last and best effort (the pour joins the rest); on 4/6 layers every surface pad
+  of a plane's net gets its own fan-out via. Boards it routes completely come
+  out DRC-clean in KiCad (checked on the USB-C LED, ESP32-C3, 4-layer ESP32-S3, CH340C, heart and ring examples); the CLI
   still routes with Freerouting and checks with KiCad DRC.
 - **Playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
   footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and

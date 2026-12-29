@@ -2,15 +2,32 @@
   "name": "pcbsmith",
   "displayName": "pcbsmith: text to PCB",
   "description": "Describe a circuit, get a placed, autorouted, DRC-clean, JLCPCB-ready KiCad board (schematic, Gerbers, BOM, CPL, 3D renders). A skill that writes the spec and an MCP server that builds it.",
-  "author": {"name": "wellkilo", "url": "https://github.com/wellkilo"},
+  "author": {
+    "name": "wellkilo",
+    "url": "https://github.com/wellkilo"
+  },
   "homepage": "https://wellkilo.github.io/pcbsmith/",
   "repository": "https://github.com/wellkilo/pcbsmith",
   "license": "MIT",
-  "keywords": ["pcb", "kicad", "electronics", "hardware", "jlcpcb", "eda", "autorouting", "mcp"],
+  "keywords": [
+    "pcb",
+    "kicad",
+    "electronics",
+    "hardware",
+    "jlcpcb",
+    "eda",
+    "autorouting",
+    "mcp"
+  ],
   "mcpServers": {
     "pcbsmith": {
       "command": "uvx",
-      "args": ["pcbsmith", "mcp"]
+      "args": [
+        "--from",
+        "git+https://github.com/wellkilo/pcbsmith",
+        "pcbsmith",
+        "mcp"
+      ]
     }
   }
 }

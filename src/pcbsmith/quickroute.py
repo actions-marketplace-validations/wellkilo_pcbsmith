@@ -370,8 +370,9 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 1_500_0
             break
         # on 2 layers ground is routed too, last and best effort: the pour joins whatever is left
         extra = result.skipped if design.board.layers == 2 else []
+        fanout = result.skipped if design.board.layers > 2 else []
         res = _route_pass(design, g, classes, order, net_id, pads, all_pads, connections,
-                          budget_s - (time.time() - t0), extra)
+                          budget_s - (time.time() - t0), extra, fanout)
         res.skipped = result.skipped
         res.grid = g
         if best is None or len(res.failed) < len(best.failed):
@@ -394,7 +395,7 @@ def _c(entries) -> tuple[float, float]:
 
 
 def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, budget,
-                best_effort: list[str] = ()) -> QuickRoute:
+                best_effort: list[str] = (), fanout: list[str] = ()) -> QuickRoute:
     t0 = time.time()
     r = design.rules
     via_r = r.via_diameter / 2
@@ -472,6 +473,56 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
                     grid.mark(_Shape([(v.x, v.y)], via_r), li, nid, clr)
             tree.update(path)
             net_neck |= neck
+
+    # 4/6 layers: every surface pad of a plane's net gets a short track to its own via (the plane
+    # does the rest), as on the real board
+    for name in fanout:
+        nid = net_id[name]
+        klass = design.nets[name].klass
+        hw, clr = classes.get(klass, classes["Default"])
+        nhw = classes["Neck"][0]
+        for (ref, num, _i), entries in pads.items():
+            if design.net_of(ref, num) != name or len(entries) != 1 or time.time() - t0 > budget:
+                continue                              # through-hole pads reach the planes already
+            li, shape = entries[0]
+            spots = _via_spots(grid, shape, nid, via_r)
+            if not spots:
+                out.pour_left += 1
+                continue
+            neck = _near_cells(grid, entries, 0.8)
+            src = _pad_cells(grid, entries, nid, grid.halo["Neck"])
+            path = _astar(grid, src, {(li, k) for k in spots}, nid, grid.halo.get(klass, grid.halo["Default"]),
+                          grid.copper, 1e9, 1.0, neck, grid.halo["Neck"])
+            if path is None:
+                out.pour_left += 1
+                continue
+            out.pour_joined += 1
+            end = path[-1][1]
+            tracks, _ = _path_to_items(path, grid, name, hw * 2, nhw * 2, neck, (r.via_diameter, r.via_drill))
+            x, y = round((end % nx) * g, 4), round((end // nx) * g, 4)
+            via = Via(name, x, y, r.via_diameter, r.via_drill)
+            out.tracks += tracks
+            out.vias.append(via)
+            for t in tracks:
+                for (ax, ay), (bx, by) in zip(t.points, t.points[1:]):
+                    grid.mark(_Shape([(ax, ay), (bx, by)], t.width / 2), grid.layers.index(t.layer), nid, clr)
+            for lj in range(2):
+                grid.mark(_Shape([(x, y)], via_r), lj, nid, clr)
+    return out
+
+
+def _via_spots(grid: _Grid, shape: _Shape, nid: int, via_r: float, reach: float = 1.6) -> set[int]:
+    """Cells within ``reach`` of a pad where a via of ``nid`` fits (clear on both outer layers) without
+    sitting on the pad itself."""
+    g, nx = grid.g, grid.nx
+    out: set[int] = set()
+    x0, y0, x1, y1 = shape.bbox
+    for iy in range(max(0, int((y0 - reach) / g)), min(grid.ny - 1, int(math.ceil((y1 + reach) / g))) + 1):
+        for ix in range(max(0, int((x0 - reach) / g)), min(nx - 1, int(math.ceil((x1 + reach) / g))) + 1):
+            k = iy * nx + ix
+            if all(grid.via_halo[li][k] in (FREE, nid) and grid.copper[li][k] in (FREE, nid) for li in (0, 1)) \
+                    and shape.dist(ix * g, iy * g) > via_r + 0.1:
+                out.add(k)
     return out
 
 

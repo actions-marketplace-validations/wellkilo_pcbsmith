@@ -125,7 +125,7 @@ docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbs
 
 ## 在 AI Agent 里使用
 
-**Claude Code 插件**：技能和 MCP 服务器一步装好（服务器通过 [uv](https://docs.astral.sh/uv/) 运行：`uvx pcbsmith mcp`）：
+**Claude Code 插件**：技能和 MCP 服务器一步装好（服务器通过 [uv](https://docs.astral.sh/uv/) 运行，0.3.0 发布到 PyPI 之前直接用本仓库的代码）：
 
 ```text
 /plugin install pcbsmith --marketplace wellkilo/pcbsmith
