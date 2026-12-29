@@ -1,8 +1,8 @@
 """A dependency-free MCP server (JSON-RPC 2.0 over stdio).
 
 Register with Claude Code:  claude mcp add pcbsmith -- pcbsmith mcp
-Tools: spec reference, part search/info, LCSC lookup, check, build (returns the
-report and, optionally, the rendered board as an image the model can look at).
+Tools: spec reference, example specs, part search/info, LCSC lookup, check, build (returns
+the report and, optionally, the rendered board as an image the model can look at), stock + cost.
 """
 
 from __future__ import annotations
@@ -25,6 +25,13 @@ TOOLS = [
         "name": "pcbsmith_spec_reference",
         "description": "Return the pcbsmith design-spec format reference. Read this before writing a spec.",
         "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "pcbsmith_example",
+        "description": "A complete, known-good example spec (they all build DRC-clean): pass a name, or nothing "
+                       "to list them -- e.g. esp32c3-weather (module + sensor), rp2040-minimal (MCU + flash + USB), "
+                       "esp32s3-4layer (4 layers, both sides), macropad-32u4 / ortho-4x12 (key matrix).",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}},
     },
     {
         "name": "pcbsmith_search_parts",
@@ -107,6 +114,15 @@ def call_tool(name: str, args: dict) -> list[dict]:
     if name == "pcbsmith_spec_reference":
         from .schema import SPEC_REFERENCE
         return [_text(SPEC_REFERENCE)]
+    if name == "pcbsmith_example":
+        from .cli import example_specs
+        examples = example_specs()
+        key = str(args.get("name") or "")
+        if key in examples:
+            return [_text(examples[key])]
+        listing = {n: next((ln.split(":", 1)[1].strip() for ln in t.splitlines() if ln.startswith("description:")), "")
+                   for n, t in examples.items()}
+        return [_text({"examples": listing, **({"error": f"no example called {key!r}"} if key else {})})]
     if name == "pcbsmith_search_parts":
         from .kicadlib import KiCadLibrary
         from .parts import PartLibrary

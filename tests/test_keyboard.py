@@ -176,3 +176,14 @@ def test_matrix_spec_loads(kicad_lib):
     place(d)
     assert {"SW1", "SW4", "D1", "D4"} <= set(d.components)
     assert sorted(d.nets["ROW1"].pins) == [("D3", "1"), ("D4", "1"), ("J1", "2")]   # 1N4148W pad 1 = K
+
+
+def test_init_example(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init", "--example", "usb-c-led"]) == 0
+    assert (tmp_path / "usb-c-led.yaml").read_text().startswith("# USB-C powered")
+    assert main(["init", "--example", "usb-c-led"]) == 2               # no silent overwrite
+    assert main(["init", "--example", "macropad-32u4", "pad.yaml"]) == 0 and (tmp_path / "pad.yaml").is_file()
+    capsys.readouterr()
+    assert main(["init", "--example"]) == 0 and "ortho-4x12" in capsys.readouterr().out
+    assert main(["init", "--example", "nope"]) == 2

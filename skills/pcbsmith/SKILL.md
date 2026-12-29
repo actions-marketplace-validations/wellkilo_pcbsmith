@@ -94,6 +94,6 @@ nets:
 ## MCP alternative
 
 If the `pcbsmith` MCP server is connected (`claude mcp add pcbsmith -- pcbsmith mcp`), use its
-tools (`pcbsmith_spec_reference`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+tools (`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_check`, `pcbsmith_build`, `pcbsmith_stock`) instead of the shell commands — `pcbsmith_build` returns the
 rendered board as an image so you can inspect it directly.

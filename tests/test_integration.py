@@ -34,13 +34,18 @@ def test_mcp_protocol(kicad_lib):
          "params": {"name": "pcbsmith_check", "arguments": {"spec": "parts:\n  R1: {part: resistor, value: 1k}\n"
                                                                     "  D1: {part: led}\nnets:\n  A: [R1.2, D1.A]\n"}}},
         {"jsonrpc": "2.0", "id": 4, "method": "nope"},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "pcbsmith_example", "arguments": {}}},
+        {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+         "params": {"name": "pcbsmith_example", "arguments": {"name": "usb-c-led"}}},
     ]
     out = io.StringIO()
     serve(io.StringIO("\n".join(json.dumps(r) for r in reqs) + "\n"), out)
     replies = [json.loads(x) for x in out.getvalue().splitlines()]
-    assert [r["id"] for r in replies] == [1, 2, 3, 4]
+    assert [r["id"] for r in replies] == [1, 2, 3, 4, 5, 6]
     assert replies[0]["result"]["serverInfo"]["name"] == "pcbsmith"
     assert {t["name"] for t in replies[1]["result"]["tools"]} >= {"pcbsmith_build", "pcbsmith_check"}
     payload = json.loads(replies[2]["result"]["content"][0]["text"])
     assert payload["ok"] is True and payload["parts"] == 2
     assert replies[3]["error"]["code"] == -32601
+    assert "macropad-32u4" in json.loads(replies[4]["result"]["content"][0]["text"])["examples"]
+    assert replies[5]["result"]["content"][0]["text"].startswith("# USB-C powered")

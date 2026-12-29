@@ -68,7 +68,8 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # downloads Freerouting; fetches KiCad libraries via Docker if KiCad isn't installed
-pcbsmith build examples/usb-c-led.yaml
+pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 14)
+pcbsmith build usb-c-led.yaml
 ```
 
 Or with nothing but Docker (KiCad 10, Freerouting and pcbsmith in one image):
@@ -153,7 +154,7 @@ mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
 claude mcp add pcbsmith -- pcbsmith mcp
 ```
 
-Tools: `pcbsmith_spec_reference`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
 `pcbsmith_stock` (live JLCPCB availability of the BOM).
 
@@ -220,7 +221,7 @@ diff_pairs:
 | `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |
 | `pcbsmith stock SPEC -q 10` | live JLCPCB stock + basic/extended check of the whole BOM, the parts cost for 10 boards at today's prices and the extended-part fees |
 | `pcbsmith footprints QUERY` | search KiCad footprints |
-| `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | starter spec, format reference, environment check, setup, MCP server |
+| `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | starter spec (`init --example NAME` copies an example), format reference, environment check, setup, MCP server |
 
 ## How it works
 

@@ -28,6 +28,8 @@
 - **Better-looking renders**: every board carries a stackup with a JLCPCB-green mask, white silk and
   HASL/ENIG pads, and renders use it; stand-in 3-D models for parts KiCad ships without one (USB-C
   receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
+- The examples ship in the wheel: `pcbsmith init --example usb-c-led` copies one (the README's quick
+  start now works after a plain `pip install`); `--example` alone lists them.
 - `pcbsmith parts show Lib:Name` lists the pins of any KiCad symbol (and says when it needs a footprint).
 - `pcbsmith stock` (and the MCP tool) estimates the parts cost at today's JLCPCB prices, including
   attrition and JLCPCB's minimum quantities (`-q` boards).

@@ -411,12 +411,45 @@ def cmd_setup(a) -> int:
     return 3 if missing else 0
 
 
+def example_specs() -> dict[str, str]:
+    """name -> YAML text of the bundled examples (in the wheel: pcbsmith/examples; in a checkout:
+    the repository's examples/ folder)."""
+    from importlib import resources
+    out: dict[str, str] = {}
+    bundled = resources.files("pcbsmith").joinpath("examples")
+    candidates = [bundled] if bundled.is_dir() else []
+    repo = Path(__file__).resolve().parents[2] / "examples"
+    if repo.is_dir():
+        candidates.append(repo)
+    for folder in candidates:
+        for f in sorted(folder.iterdir(), key=lambda f: f.name):
+            if f.name.endswith(".yaml"):
+                out.setdefault(f.name[:-5], f.read_text(encoding="utf-8"))
+    return out
+
+
 def cmd_init(a) -> int:
-    path = Path(a.path if a.path.endswith((".yaml", ".yml")) else a.path + ".yaml")
+    if a.example is not None:
+        examples = example_specs()
+        if a.example not in examples:
+            if a.example != "list":
+                _err(f"no example called {a.example!r}")
+            print("examples (pcbsmith init --example NAME):")
+            for name, text in examples.items():
+                desc = next((ln.split(":", 1)[1].strip() for ln in text.splitlines()
+                             if ln.startswith("description:")), "")
+                print(f"  {name:20s} {desc[:90]}")
+            return 0 if a.example == "list" else 2
+        target = a.path if a.path != "board.yaml" else f"{a.example}.yaml"
+        path = Path(target if target.endswith((".yaml", ".yml")) else target + ".yaml")
+        text = examples[a.example]
+    else:
+        path = Path(a.path if a.path.endswith((".yaml", ".yml")) else a.path + ".yaml")
+        text = EXAMPLE_SPEC.format(name=path.stem)
     if path.exists() and not a.force:
         _err(f"{path} exists (use --force to overwrite)")
         return 2
-    path.write_text(EXAMPLE_SPEC.format(name=path.stem), encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
     print(f"wrote {path}; next: pcbsmith build {path}")
     return 0
 
@@ -510,8 +543,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_setup)
 
-    i = sub.add_parser("init", help="write a starter spec")
+    i = sub.add_parser("init", help="write a starter spec, or one of the examples (--example NAME)")
     i.add_argument("path", nargs="?", default="board.yaml")
+    i.add_argument("--example", nargs="?", const="list", metavar="NAME",
+                   help="copy a bundled example (e.g. usb-c-led, macropad-32u4); without NAME: list them")
     i.add_argument("--force", action="store_true")
     i.set_defaults(func=cmd_init)
 
