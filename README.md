@@ -222,13 +222,30 @@ diff_pairs:
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}    # sized for 90 Ω, length-matched
 ```
 
-`pcbsmith schema` prints the full reference. Mistakes come back as fixes, all at once:
+Keyboards, shapes and looks are a few lines too
+([`examples/ortho-4x12.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml),
+[`examples/ws2812-ring.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml)):
+
+```yaml
+board: {size: [234, 105], color: black, text: ORTHO 4x12 rev1}   # or shape: round / outline: [[x, y], ...]
+matrix:                               # 48 Cherry MX switches + 48 diodes + row/column nets
+  rows: 4
+  cols: 12
+  at: [12.2, 36]                      # centre of the top-left key; 19.05 mm pitch
+  row_pins: [U1.PF4, U1.PF5, U1.PF6, U1.PF7]
+  col_pins: [U1.PB0, U1.PB1, U1.PB2, U1.PB3, U1.PB4, U1.PB5, U1.PB6, U1.PB7, U1.PD0, U1.PD1, U1.PD2, U1.PD3]
+```
+
+`pcbsmith schema` prints the full reference. Mistakes come back as fixes, all at once — and a review
+catches what ERC cannot:
 
 ```text
 ✗ unknown part 'ams1117'; did you mean: ams1117-5.0, ams1117-3.3
 ✗ nets.FB[0]: U2.+ is ambiguous on LM358 (several units share it); use one of: U2.+A, U2.+B
 ✗ R4 pad 1 (R4.1) is in two nets: 'SDA' and 'SCL' -- merge them into one net if they really are the same signal
 ! U1 (AMS1117-3.3): pin VIN is not connected to anything
+! review: J1 USB-C: CC2 (net CC2) has no resistor to GND -- a power sink needs 5.1k from each CC pin to GND
+! review: SDA has no pull-up resistor -- I2C needs one per line (4.7k to the I/O supply) unless a breakout on the bus already has them
 ```
 
 ## Commands
