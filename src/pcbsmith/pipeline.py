@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import time
 from collections.abc import Callable
@@ -166,9 +167,11 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 report.routing["log"] = run.log_tail[-10:]
         if report.routing["ok"] or attempt == max_attempts - 1:
             break
-        # auto-sized board that did not route: give the router more room and try again
-        design.board.width = float(round(design.board.width * 1.12))
-        design.board.height = float(round(design.board.height * 1.12))
+        # auto-sized board that did not route: give the router more room and try again (a little
+        # more room when only a connection or two were left, so the board stays compact)
+        grow = 1.06 if unrouted is not None and unrouted <= 2 else 1.12
+        design.board.width = float(math.ceil(design.board.width * grow))
+        design.board.height = float(math.ceil(design.board.height * grow))
         for c in design.components.values():
             c.placed = False
     report.warnings += pres.notes
