@@ -393,7 +393,7 @@ class _Placer:
         self.resv.pop(c.ref, None)
         self.thru.pop(c.ref, None)
 
-    def ideal_point(self, c: Component, rot: float) -> tuple[float, float]:
+    def ideal_point(self, c: Component, rot: float, skip_ground: bool = False) -> tuple[float, float]:
         """Centre position that puts this part's connected pads on their nets' centroids.
 
         Parts with a ``near:`` hint search around their target instead: for a decoupling cap on a
@@ -407,6 +407,8 @@ class _Placer:
         own = pad_positions(c, 0.0, 0.0, rot)
         for net_name in self.comp_nets[c.ref]:
             w = self.net_weight.get(net_name, 0.0)
+            if skip_ground and self.d.nets[net_name].is_ground:
+                continue
             pts = [pt for ref, pad in self.d.nets[net_name].pins if ref != c.ref and self.d.components[ref].placed
                    for pt in pad_positions(self.d.components[ref]).get(pad, [])]
             mine = [pt for ref, pad in self.d.nets[net_name].pins if ref == c.ref for pt in own.get(pad, [])]
@@ -562,18 +564,20 @@ class _Placer:
         court = _court(c, rot)
         front = local_box(c.footprint.body, rot, c.bottom) if (c.part.facing and c.footprint.body) else court
         m = self.d.board.margin if not c.part.facing else 0.0
-        net_boxes = self._net_boxes(c.ref)
+        # edge parts go down early, mostly next to fixed parts only: ground (poured, everywhere)
+        # must not drag a connector towards whichever fixed part happens to have a GND pin
+        net_boxes = {k: (None if self.d.nets[k].is_ground else v) for k, v in self._net_boxes(c.ref).items()}
         best = None
         if edge in ("left", "right"):
             x = (m - front[0]) if edge == "left" else (self.W - m - front[2])
             lo, hi = -court[1] + self.d.board.margin, self.H - self.d.board.margin - court[3]
-            ideal = self.ideal_point(c, rot)[1]
+            ideal = self.ideal_point(c, rot, skip_ground=True)[1]
             cands = _line_candidates(lo, hi, ideal, 0.25)
             pose = lambda v: (x, v)  # noqa: E731
         else:
             y = (m - front[1]) if edge == "top" else (self.H - m - front[3])
             lo, hi = -court[0] + self.d.board.margin, self.W - self.d.board.margin - court[2]
-            ideal = self.ideal_point(c, rot)[0]
+            ideal = self.ideal_point(c, rot, skip_ground=True)[0]
             cands = _line_candidates(lo, hi, ideal, 0.25)
             pose = lambda v: (v, y)  # noqa: E731
         for v in cands:
@@ -784,7 +788,12 @@ def _place_once(design: Design, width: float, height: float, refine_passes: int)
     for c in comps.values():
         if c.hint.at is not None:
             rot = c.hint.rot or 0.0
-            pl.commit(c, c.hint.at[0], c.hint.at[1], rot)
+            x, y = c.hint.at[0], c.hint.at[1]
+            if c.part.anchor == "center":       # `at:` names the courtyard centre (key switches)
+                x0, y0, x1, y1 = c.footprint.courtyard
+                dx, dy = to_board((x0 + x1) / 2, (y0 + y1) / 2, 0.0, 0.0, rot, c.bottom)
+                x, y = x - dx, y - dy
+            pl.commit(c, x, y, rot)
             if not contains(pl.board, pl.boxes[c.ref]):
                 notes.append(f"{c.ref} at {c.hint.at} extends past the board outline")
 

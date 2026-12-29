@@ -56,6 +56,9 @@ STACKUPS = {4: ("JLC04161H-7628", STACKUP_4), 6: ("JLC06161H-2116", STACKUP_6)}
 GRAPHIC_POINTS = ("start", "end", "mid", "center", "xy")
 
 
+MASK_COLOR = "#0D5C34E6"      # JLCPCB-style green solder mask (RGBA) for the 3-D renders
+
+
 def flip_layer(name: str) -> str:
     """F.* <-> B.* (copper, silk, mask, paste, fab, courtyard, adhesive); other layers unchanged."""
     if name.startswith("F."):
@@ -301,6 +304,13 @@ class BoardWriter:
                     continue
                 to_back(child)
                 fix_uuid(child)
+            elif head == "model" and c.part.model:
+                if not c.part.model.startswith("lib:"):
+                    continue                               # replaced by the pcbsmith model below
+                path = str(child[1])                       # another model from the KiCad library
+                cut = path.find("3DMODEL_DIR}/")
+                base = path[:cut + len("3DMODEL_DIR}/")] if cut >= 0 else "${KICAD10_3DMODEL_DIR}/"
+                child[1] = QStr(base + c.part.model[4:])
             else:
                 to_back(child)
                 fix_uuid(child)
@@ -308,6 +318,10 @@ class BoardWriter:
         if not placed_header:
             out.insert(2, ["at", x, y] + ([_r(rot)] if rot else []))
             out.insert(2, ["layer", QStr("B.Cu" if back else "F.Cu")])
+        if c.part.model and not c.part.model.startswith("lib:"):
+            from .models import model_path
+            out.append(["model", QStr(model_path(c.part.model)), ["offset", ["xyz", 0, 0, 0]],
+                        ["scale", ["xyz", 1, 1, 1]], ["rotate", ["xyz", 0, 0, 0]]])
         if c.part.lcsc and not have_lcsc:
             fab = ["effects", ["font", ["size", 1, 1], ["thickness", 0.15]]] + ([["justify", "mirror"]] if back else [])
             prop = ["property", QStr("LCSC"), QStr(c.part.lcsc), ["at", 0, 0, _r(rot)] if rot else ["at", 0, 0],
@@ -491,23 +505,32 @@ class BoardWriter:
         return LAYERS_2
 
     def stackup_nodes(self) -> list[list]:
-        """Physical stackup of multilayer boards (JLCPCB's defaults), used for impedance and 3-D views."""
-        if self.design.board.layers not in STACKUPS:
-            return []
-        _, layers = STACKUPS[self.design.board.layers]
+        """Physical stackup (JLCPCB's defaults): impedance on multilayer boards, and the colours of
+        the 3-D views -- green mask, white silkscreen, HASL (2 layers) or ENIG pads."""
+        d = self.design
+        if d.board.layers in STACKUPS:
+            _, layers = STACKUPS[d.board.layers]
+        else:   # plain 2-layer board
+            core = round(d.board.thickness - 2 * 0.035 - 2 * 0.01, 4)
+            layers = [("F.Cu", "copper", 0.035), ("dielectric 1", "core", core, 4.5), ("B.Cu", "copper", 0.035)]
+        silk, mask = ["color", QStr("White")], ["color", QStr(MASK_COLOR)]
         st: list = ["stackup",
-                    ["layer", QStr("F.SilkS"), ["type", QStr("Top Silk Screen")]],
+                    ["layer", QStr("F.SilkS"), ["type", QStr("Top Silk Screen")], silk],
                     ["layer", QStr("F.Paste"), ["type", QStr("Top Solder Paste")]],
-                    ["layer", QStr("F.Mask"), ["type", QStr("Top Solder Mask")], ["thickness", 0.01]]]
+                    ["layer", QStr("F.Mask"), ["type", QStr("Top Solder Mask")], mask, ["thickness", 0.01]]]
         for name, kind, thick, *er in layers:
-            node = ["layer", QStr(name), ["type", QStr(kind)], ["thickness", thick]]
+            node = ["layer", QStr(name), ["type", QStr(kind)]]
+            if er:
+                node.append(["color", QStr("FR4 natural")])
+            node.append(["thickness", thick])
             if er:
                 node += [["material", QStr("FR4")], ["epsilon_r", er[0]], ["loss_tangent", 0.02]]
             st.append(node)
-        st += [["layer", QStr("B.Mask"), ["type", QStr("Bottom Solder Mask")], ["thickness", 0.01]],
+        st += [["layer", QStr("B.Mask"), ["type", QStr("Bottom Solder Mask")], mask, ["thickness", 0.01]],
                ["layer", QStr("B.Paste"), ["type", QStr("Bottom Solder Paste")]],
-               ["layer", QStr("B.SilkS"), ["type", QStr("Bottom Silk Screen")]],
-               ["copper_finish", QStr("None")], ["dielectric_constraints", "no"]]
+               ["layer", QStr("B.SilkS"), ["type", QStr("Bottom Silk Screen")], silk],
+               ["copper_finish", QStr("ENIG" if d.board.layers > 2 else "HAL SnPb")],
+               ["dielectric_constraints", "no"]]
         return [st]
 
     def board_node(self) -> list:

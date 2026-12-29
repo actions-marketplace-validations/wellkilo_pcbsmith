@@ -14,6 +14,10 @@
 # KiCad symbol is available too (explicit "pins" win on conflicts).
 # "facing" is the direction (in footprint coordinates, KiCad axes: +y is down)
 # that a connector's mating side points to; used by `edge:` placement.
+# "anchor: center" makes `at:` the courtyard centre instead of the footprint origin (KiCad's
+# key switch and encoder footprints have their origin on pin 1). "model" swaps in a pcbsmith
+# stand-in 3-D model (models.py) for parts whose KiCad model is usually not installed, or
+# "lib:<path>" another model of the KiCad 3-D library.
 
 resistor:
   kind: resistor
@@ -62,6 +66,8 @@ capacitor:
       footprint: Capacitor_SMD:C_0603_1608Metric
       jlc: basic
       values:
+        "10pF": C1634     # C0G 50V
+        "12pF": C38523    # C0G 50V
         "15pF": C1644     # C0G 50V
         "18pF": C1647     # C0G 50V
         "22pF": C1653     # C0G 50V
@@ -223,6 +229,7 @@ usb-c-16p:
   jlc: extended
   value: TYPE-C-31-M-12
   facing: +y
+  model: usb-c-receptacle
   pins:
     GND: [A1, A12, B1, B12]
     VBUS: [A4, A9, B4, B9]
@@ -248,6 +255,7 @@ button-ts1187a:
   lcsc: C318884
   jlc: basic
   value: TS-1187A-B-A-B
+  model: tactile-5mm
   pins: {"1": "1", "2": "2", A: "1", B: "2"}
 
 crystal-12mhz:
@@ -337,6 +345,7 @@ tp4056:
   description: 1 A single-cell Li-ion charger, ESOP-8
   symbol: Battery_Management:TP4056-42-ESOP8
   footprint: Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias
+  model: lib:Package_SO.3dshapes/SOIC-8_3.9x4.9mm_P1.27mm.step
   lcsc: C16581
   jlc: extended
   value: TP4056
@@ -558,6 +567,61 @@ esp32-s3-wroom-1:
   notes: >-
     EN needs a 10k pull-up to 3V3 and 1 uF to GND; IO0 low at reset enters download mode. Native USB
     on USB_D-/USB_D+ (IO19/IO20). Put the antenna end on a board edge.
+
+crystal-16mhz:
+  kind: crystal
+  prefix: Y
+  description: 16 MHz crystal, 3225, 9 pF load
+  footprint: Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
+  lcsc: C13738
+  jlc: basic
+  value: 16MHz
+  pins: {X1: "1", X2: "3", GND: ["2", "4"]}
+  notes: Two 12 pF load capacitors to GND.
+
+atmega32u4-au:
+  kind: ic
+  prefix: U
+  description: Microchip ATmega32U4-AU AVR MCU with native USB (Arduino Leonardo, Pro Micro, QMK keyboards), TQFP-44
+  symbol: MCU_Microchip_ATmega:ATmega32U4-A
+  footprint: Package_QFP:TQFP-44_10x10mm_P0.8mm
+  lcsc: C44854
+  jlc: extended
+  value: ATmega32U4-AU
+  required: [VCC, GND, AVCC, UVCC, UGND, UCAP, VBUS]
+  notes: >-
+    Runs from USB 5 V: VCC, AVCC, UVCC and VBUS to VBUS, 100 nF on each VCC/AVCC/UVCC pin plus 10 uF;
+    UCAP 1 uF to GND; D+/D- through 22 ohm resistors to the USB connector; 16 MHz crystal on
+    XTAL1/XTAL2 with two 12 pF caps; RESET 10k pull-up and a button to GND; HWB 10k to GND.
+
+encoder-ec11:
+  kind: encoder
+  prefix: SW
+  description: Rotary encoder with push switch, Alps EC11E (18 detents), through-hole, 20 mm shaft
+  symbol: Device:RotaryEncoder_Switch
+  footprint: Rotary_Encoder:RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm
+  lcsc: C255515
+  jlc: extended
+  value: EC11E18244A5
+  anchor: center
+  model: ec11-knob
+  notes: >-
+    A and B to two MCU pins (internal pull-ups are fine), C to GND; the push switch S1/S2 is wired
+    like a key. Through-hole: `dnp: true` to solder it yourself.
+
+switch-mx:
+  kind: switch
+  prefix: SW
+  description: Cherry MX-compatible mechanical key switch, 1u, PCB-mount (hand-soldered, not assembled)
+  symbol: Switch:SW_Push
+  footprint: Button_Switch_Keyboard:SW_Cherry_MX_1.00u_PCB
+  value: MX
+  dnp: true
+  anchor: center
+  model: mx-switch
+  notes: >-
+    Put keys on a 19.05 mm grid with `at:` (the key centre); for a key matrix give every key a
+    1N4148W in series (switch pin 2 to the diode anode, cathode to the row).
 
 crystal-8mhz:
   kind: crystal

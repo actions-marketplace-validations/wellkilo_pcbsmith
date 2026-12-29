@@ -189,6 +189,8 @@ def cmd_parts(a) -> int:
                 print(f"{r['key']:20s} {str(r['kind']):11s} {r['description'][:60]:60s} {extra}")
         return 0
     if a.parts_cmd == "show":
+        if ":" in a.key and a.key.lower() not in lib.entries:
+            return _show_kicad_part(a, lib)
         try:
             e = lib.get(a.key)
         except PartError as err:
@@ -279,6 +281,53 @@ def cmd_parts(a) -> int:
                 print(f"{k:14s} {v}")
         return 0
     return 2
+
+
+def _show_kicad_part(a, lib) -> int:
+    """`parts show Lib:Name` -- pin names of any KiCad symbol (or the pads of a footprint)."""
+    from .kicadlib import KiCadLibrary
+    from .parts import PartError
+    try:
+        kl = KiCadLibrary()
+    except Exception as err:  # noqa: BLE001
+        _err(str(err))
+        return 3
+    rp, errors = None, []
+    for field_ in ("symbol", "footprint"):
+        try:
+            rp = lib.resolve("X1", {field_: a.key}, kl)
+            break
+        except (PartError, Exception) as err:  # noqa: BLE001 -- try the other kind
+            errors.append(str(err))
+    if rp is None and "no default footprint" in errors[0]:
+        sym = kl.symbol(a.key)              # symbol without a default footprint: pins, and a hint
+        info = {"key": a.key, "symbol": a.key, "footprint": None,
+                "description": sym.properties.get("Description", ""),
+                "usage": f'X1: {{symbol: "{a.key}", footprint: "<Lib:Footprint>"}}  (this symbol has no default footprint)',
+                "pins": {p.name: p.number for p in sym.pins if p.name and p.name != "~"} or
+                        {p.number: p.number for p in sym.pins}}
+        if a.json:
+            _print_json(info)
+        else:
+            for k, v in info.items():
+                print(f"{k:12s} {v}")
+        return 0
+    if rp is None:
+        _err(f"no KiCad symbol or footprint named {a.key!r} ({errors[0]}); try `pcbsmith parts search`")
+        return 2
+    usage = f"{{symbol: \"{a.key}\"}}" if rp.symbol_id else f"{{footprint: \"{a.key}\"}}"
+    info = {"key": a.key, "kind": rp.kind, "symbol": rp.symbol_id, "footprint": rp.footprint_id,
+            "description": rp.description, "usage": f"U1: {usage}  (add lcsc: Cxxxx for assembly)",
+            "pins": {k: v for k, v in rp.pins.items() if [k] != v},
+            "pads": kl.footprint(rp.footprint_id).pad_numbers()}
+    if rp.ambiguous:
+        info["ambiguous_pins"] = rp.ambiguous
+    if a.json:
+        _print_json(info)
+    else:
+        for k, v in info.items():
+            print(f"{k:12s} {v}")
+    return 0
 
 
 def cmd_stock(a) -> int:
@@ -420,8 +469,8 @@ def build_parser() -> argparse.ArgumentParser:
     pl = psub.add_parser("list")
     pl.add_argument("--kind")
     pl.add_argument("--json", action="store_true")
-    ps = psub.add_parser("show")
-    ps.add_argument("key")
+    ps = psub.add_parser("show", help="pins of a curated part or of any KiCad symbol (Lib:Name)")
+    ps.add_argument("key", help="curated key (usb-c-16p) or KiCad symbol/footprint id (Sensor:BME280)")
     ps.add_argument("--json", action="store_true")
     pq = psub.add_parser("search", help="search curated parts and all KiCad symbols")
     pq.add_argument("query")

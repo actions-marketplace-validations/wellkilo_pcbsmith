@@ -100,6 +100,28 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
     return tips
 
 
+def ref_ranges(refs: list[str]) -> str:
+    """["SW1", "SW2", "SW3", "SW5"] -> "SW1-SW3, SW5" (natural order, runs collapsed)."""
+    import re
+    parsed = sorted(((m.group(1), int(m.group(2))) if (m := re.fullmatch(r"([A-Za-z]+)(\d+)", r)) else (r, -1)
+                     for r in refs), key=lambda t: (t[0], t[1]))
+    out: list[str] = []
+    i = 0
+    while i < len(parsed):
+        pre, n = parsed[i]
+        j = i
+        while n >= 0 and j + 1 < len(parsed) and parsed[j + 1] == (pre, parsed[j][1] + 1):
+            j += 1
+        if n < 0:
+            out.append(pre)
+        elif j - i >= 2:
+            out.append(f"{pre}{n}-{pre}{parsed[j][1]}")
+        else:
+            out += [f"{pre}{k}" for _, k in parsed[i:j + 1]]
+        i = j + 1
+    return ", ".join(out)
+
+
 def _has_track(tracks: list, t) -> bool:
     """Freerouting normally hands protected wiring back in the session; compare with a little slack."""
     def close(a, b):
@@ -258,7 +280,9 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
         writer.write(board_path)
         report.warnings += writer.fab_notes()
         from .easyeda import copy_models
+        from .models import write_models
         copy_models([c.footprint.name for c in design.components.values() if c.footprint.lib == "LCSC"], out)
+        write_models([c.part.model for c in design.components.values() if c.part.model], out)
 
     with _stage(report, "drc"):
         log("running KiCad DRC (and filling zones)")
@@ -329,9 +353,11 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     report.outputs = outputs
     report.ok = bool(drc.ok and (not opt.route or report.routing.get("ok")))
     report.advice = advise(design, drc, unrouted)
-    notes = [f"{c.ref} ({c.part.value}): {c.part.notes}" for c in design.components.values() if c.part.notes]
-    if notes:
-        report.warnings += ["design note: " + n for n in notes]
+    by_note: dict[tuple[str, str], list[str]] = {}
+    for c in design.components.values():
+        if c.part.notes:
+            by_note.setdefault((c.part.value, c.part.notes), []).append(c.ref)
+    report.warnings += [f"design note: {ref_ranges(refs)} ({value}): {text}" for (value, text), refs in by_note.items()]
     if opt.fab and report.parts["jlc_basic"] + report.parts["jlc_extended"]:
         report.advice.append("Before ordering assembly, check part rotations in JLCPCB's placement preview.")
     (out / "report.json").write_text(report.to_json() + "\n", encoding="utf-8")

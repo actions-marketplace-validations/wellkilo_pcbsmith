@@ -46,6 +46,8 @@ class ResolvedPart:
     facing: str | None = None
     dnp: bool = False
     warnings: list[str] = field(default_factory=list)
+    anchor: str | None = None        # "center": `at:` is the courtyard centre (key switches), not the origin
+    model: str | None = None         # pcbsmith stand-in 3-D model (models.py) instead of the library one
 
 
 class PartLibrary:
@@ -151,7 +153,7 @@ class PartLibrary:
             pins={str(k): _as_list(v) for k, v in (e.get("pins") or {}).items()},
             required=_as_list(e.get("required")), description=e.get("description", ""),
             notes=str(e.get("notes", "") or "").strip(), symbol_id=e.get("symbol"), facing=e.get("facing"),
-            dnp=bool(e.get("dnp", False)),
+            dnp=bool(e.get("dnp", False)), anchor=e.get("anchor"), model=e.get("model"),
         )
         if kind in ("resistor", "capacitor"):
             if entry.get("value") is None:

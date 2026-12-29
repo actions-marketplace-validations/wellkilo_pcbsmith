@@ -51,7 +51,8 @@ parts:                            # reference -> part. References: letters + num
   # placement hints (all optional):
   #   edge: left|right|top|bottom     put the part on that board edge
   #   near: U1  or  near: U1.VIN      keep close to a part or one of its pins (decoupling caps!)
-  #   at: [x, y]  or  [x, y, rot]     fixed position in mm from the top-left corner
+  #   at: [x, y]  or  [x, y, rot]     fixed position in mm from the top-left corner (footprint
+  #                                   origin; the key centre for switch-mx / encoder-ec11)
   #   rot: 90                         fixed rotation (degrees, counter-clockwise)
   #   side: bottom                    mount on the back (decoupling caps under an IC, pull-ups, ...)
   #   block: Power                    schematic group (default: each IC with its support parts)

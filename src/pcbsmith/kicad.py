@@ -243,6 +243,8 @@ class KiCadCli:
         out_png = out_png.resolve()
         args = ["pcb", "render", "-o", str(out_png), "--side", side, "-w", str(width), "-h", str(height),
                 "--quality", quality, "--background", background]
+        if self.major() >= 10:
+            args.append("--use-board-stackup-colors")       # the solder mask colour pcbsmith writes
         if rotate:
             args += ["--rotate", rotate]
         if zoom:
