@@ -138,13 +138,20 @@ class KiCadCli:
         return f"kicad-cli {self.version()} ({self.mode}{': ' + self.image if self.image else ''})"
 
     # ------------------------------------------------------------------ running
-    def _cmd(self, args: list[str], workdir: Path) -> list[str]:
+    def _cmd(self, args: list[str], workdir: Path, windows: bool | None = None) -> list[str]:
         if self.mode == "local":
             return [self.exe] + args
         workdir = workdir.resolve()
         user = "0:0" if self.rootless else f"{os.getuid()}:{os.getgid()}" if hasattr(os, "getuid") else "0:0"
+        inside = str(workdir)
+        if os.name == "nt" if windows is None else windows:
+            # a Windows path (C:\...) is no path inside the Linux container: mount the folder at /work
+            # and rewrite the arguments that point into it
+            host, inside = str(workdir), "/work"
+            args = [inside + a[len(host):].replace("\\", "/") if isinstance(a, str) and a.lower().startswith(host.lower())
+                    else a for a in args]
         return [self.exe, "run", "--rm", "-i", "--network", "none", "--user", user, "-e", "HOME=/tmp",
-                "-v", f"{workdir}:{workdir}", "-w", str(workdir), self.image, "kicad-cli"] + args
+                "-v", f"{workdir}:{inside}", "-w", inside, self.image, "kicad-cli"] + args
 
     # options that older kicad-cli builds (e.g. KiCad 9.0.x) may not know; dropped and retried if rejected
     OPTIONAL_FLAGS = ("--check-zones", "--refill-zones", "--save-board", "--schematic-parity",

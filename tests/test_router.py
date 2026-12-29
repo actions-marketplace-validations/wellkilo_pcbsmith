@@ -68,3 +68,13 @@ def test_keeps_going_while_it_improves(tmp_path):
     run = fr.route(dsn, ses, patience=1.0, timeout=20)
     # past the 1 s patience, but a connection fewer every 0.25 s: stopped only after the last gain
     assert not run.ok and run.unrouted == 2 and 2.0 < run.seconds < 6
+
+
+def test_docker_paths_on_windows(tmp_path):
+    from pcbsmith.kicad import KiCadCli
+    cli = KiCadCli("docker", "docker", "kicad/kicad:10.0.9-full")
+    board = str(tmp_path / "b" / "board.kicad_pcb")
+    cmd = cli._cmd(["pcb", "drc", "-o", str(tmp_path / "b" / "drc.json"), board, "--format", "json"], tmp_path,
+                   windows=True)
+    assert cmd[cmd.index("-v") + 1] == f"{tmp_path.resolve()}:/work" and cmd[cmd.index("-w") + 1] == "/work"
+    assert cmd[-4:] == ["/work/b/drc.json", "/work/b/board.kicad_pcb", "--format", "json"]
