@@ -55,7 +55,7 @@
   start now works after a plain `pip install`); `--example` alone lists them.
 - `pcbsmith parts show Lib:Name` lists the pins of any KiCad symbol (and says when it needs a footprint).
 - `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`), with the
-  connector pin labels.
+  connector pin labels; `--watch` checks again on every save and keeps a self-reloading preview page.
 - MCP: `pcbsmith_example` (known-good example specs), `pcbsmith_import_schematic`.
 - Every build writes an assembly drawing (`<name>-assembly.pdf`, and `-assembly-bottom.pdf` for parts on
   the back): outline, silkscreen and fab layers in black and white, for soldering the hand-placed parts.

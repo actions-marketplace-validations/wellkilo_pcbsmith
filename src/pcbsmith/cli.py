@@ -122,6 +122,44 @@ def cmd_build(a) -> int:
 
 
 def cmd_check(a) -> int:
+    if getattr(a, "watch", False):
+        return _watch_check(a)
+    return _check_once(a)
+
+
+def _watch_check(a) -> int:
+    """Re-check (and redraw the preview) whenever the spec changes; the HTML page next to the SVG
+    reloads itself, so a browser tab shows the placement while you edit."""
+    import time
+    spec = Path(a.spec)
+    if a.svg:
+        page = Path(a.svg).with_suffix(".html")
+        page.write_text(f'<!doctype html><meta charset="utf-8"><title>{spec.name} -- pcbsmith</title>'
+                        f'<body style="margin:0;background:#0b1410"><img id="p" alt="" '
+                        f'style="width:100%;height:100vh;object-fit:contain"><script>const f="{Path(a.svg).name}";'
+                        f'const r=()=>{{p.src=f+"?"+Date.now()}};r();setInterval(r,1500)</script>',
+                        encoding="utf-8")
+        print(f"watching {spec} -- open {page} in a browser (it reloads by itself); Ctrl-C to stop", flush=True)
+    else:
+        print(f"watching {spec}; Ctrl-C to stop")
+    last = None
+    try:
+        while True:
+            m = spec.stat().st_mtime if spec.exists() else None
+            if m != last:
+                last = m
+                print(f"\n--- {time.strftime('%H:%M:%S')} {spec}")
+                try:
+                    _check_once(a)
+                except Exception as e:  # noqa: BLE001 -- keep watching through half-typed YAML
+                    _err(f"✗ {type(e).__name__}: {e}")
+                sys.stdout.flush()
+            time.sleep(0.7)
+    except KeyboardInterrupt:
+        return 0
+
+
+def _check_once(a) -> int:
     from .kicadlib import KiCadLibrary
     from .placement import PlacementError, add_mounting_holes, place
     from .spec import DesignError, load_design
@@ -526,6 +564,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("spec")
     c.add_argument("--no-place", action="store_true")
     c.add_argument("--svg", metavar="FILE", help="write a placement preview (SVG: parts, pads, ratsnest)")
+    c.add_argument("--watch", action="store_true",
+                   help="check again on every save (with --svg: a self-reloading preview page next to it)")
     c.add_argument("--json", action="store_true")
     c.set_defaults(func=cmd_check)
 
