@@ -479,7 +479,8 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
             items.append((c, u, 0, 0.0 - b[0] + label_room, 7.0 + b[3]))
             ax_w, row_h = w, h
             x = ax_w
-        cols = 3 if len(mem) > 4 else max(1, len(mem))
+        # small groups in three columns; big ones (a keyboard matrix) roughly landscape
+        cols = max(1, len(mem)) if len(mem) <= 4 else 3 if len(mem) <= 12 else math.ceil(math.sqrt(len(mem)) * 1.4)
         col_x0 = x
         gx, gy, g_row_h, n_in_row = col_x0, 0.0, 0.0, 0
         for c, u in mem:

@@ -442,17 +442,17 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 130
+   "seconds": 119
   },
   "views": {
    "iso": {
     "src": "assets/img/macropad-32u4-iso.webp",
-    "w": 1364,
+    "w": 1363,
     "h": 1245
    },
    "top": {
     "src": "assets/img/macropad-32u4-top.webp",
-    "w": 1060,
+    "w": 1059,
     "h": 1320
    },
    "3d": {
@@ -488,7 +488,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 158
+   "seconds": 154
   },
   "views": {
    "iso": {
@@ -507,7 +507,7 @@ window.PCBSMITH_EXAMPLES = [
    "sch": {
     "src": "assets/img/ortho-4x12-sch.webp",
     "w": 1800,
-    "h": 1277
+    "h": 1261
    }
   }
  },
