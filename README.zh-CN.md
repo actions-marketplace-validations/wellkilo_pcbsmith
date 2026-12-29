@@ -101,7 +101,16 @@ jobs:
 docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbsmith build my-board.yaml
 ```
 
-把生成的 `*-gerbers.zip` 上传到嘉立创即可打板；需要贴片时再上传 `*-bom.csv` 和 `*-cpl.csv`。
+<details><summary><b>在嘉立创下单，一步一步来</b></summary>
+
+1. `pcbsmith stock board.yaml -q 5`：确认每个元件都有库存（同时会估算元件费）。
+2. 在嘉立创下单页上传 `build/<name>/<name>-gerbers.zip`，尺寸和层数会自动识别；阻焊颜色选你在
+   `board.color` 里写的（默认绿色，最便宜）。
+3. 需要贴片时打开 *SMT 贴片*，上传 `<name>-bom.csv` 和 `<name>-cpl.csv`。标了 `dnp: true` 的元件
+   （排针、键盘轴等）故意不在里面，需要自己焊。
+4. 付款前看一眼贴片预览：元件角度已经按嘉立创的库做了校正，但下单前检查一遍是好习惯（构建报告也会提醒）。
+
+</details>
 
 ## 在 AI Agent 里使用
 

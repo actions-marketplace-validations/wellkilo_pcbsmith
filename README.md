@@ -120,7 +120,17 @@ $ pcbsmith build examples/esp32c3-weather.yaml
    render_iso     build/esp32c3-weather/esp32c3-weather-iso.png
 ```
 
-Upload the zip to JLCPCB; for assembly add the BOM and CPL files.
+<details><summary><b>Ordering at JLCPCB, step by step</b></summary>
+
+1. `pcbsmith stock board.yaml -q 5` — every part in stock? (also prints the parts cost)
+2. On jlcpcb.com → *Order now* → upload `build/<name>/<name>-gerbers.zip`. Size and layer count are
+   read from it; pick the colour you set with `board.color` (green is the default and the cheapest).
+3. For assembly: turn on *PCB Assembly*, upload `<name>-bom.csv` and `<name>-cpl.csv`. Parts with
+   `dnp: true` (headers, switches, ...) are left out on purpose — you solder those.
+4. Check the parts preview: rotations are corrected for JLCPCB's library, but a quick look before
+   paying is good practice (the build report reminds you).
+
+</details>
 
 ## Gallery
 
