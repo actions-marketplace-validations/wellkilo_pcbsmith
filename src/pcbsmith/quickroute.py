@@ -25,6 +25,7 @@ __all__ = ["QuickRoute", "quick_route"]
 
 _DIRS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
 FREE, BLOCKED = -1, -2
+HOLE_CLEARANCE = 0.25            # copper to a non-plated hole (KiCad's and JLCPCB's usual minimum)
 
 
 @dataclass
@@ -34,6 +35,8 @@ class QuickRoute:
     routed: int = 0                  # connections made
     failed: list[str] = field(default_factory=list)   # "NET: REF.PAD -> REF.PAD"
     skipped: list[str] = field(default_factory=list)  # nets left to a pour / plane
+    pour_joined: int = 0             # 2 layers: ground connections also drawn as tracks (best effort)
+    pour_left: int = 0               # ... and those left to the copper pour alone
     seconds: float = 0.0
     grid: float = 0.2
     violations: int = 0              # clearance problems the grid let through (exact check afterwards)
@@ -276,7 +279,7 @@ def _corners(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
     return out
 
 
-def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 400_000) -> QuickRoute:
+def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 1_500_000) -> QuickRoute:
     """Route the placed ``design`` on a grid. Returns tracks, vias and what could not be routed."""
     t0 = time.time()
     r = design.rules
@@ -305,12 +308,21 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 400_000
         nets.append(name)
     net_id = {name: i for i, name in enumerate(design.nets)}
 
-    pads: dict[tuple[str, str], list[tuple[int, _Shape]]] = {}
+    # every copper pad on its own -- a footprint may repeat a number (the two tabs of a battery
+    # holder, the four legs of a tactile switch, a regulator's tab), and KiCad wants each one joined
+    pads: dict[tuple[str, str, int], list[tuple[int, _Shape]]] = {}
+    count: dict[tuple[str, str], int] = {}
     all_pads: list[tuple[int, int, _Shape, float]] = []      # (layer, net id, shape, clearance)
     for c in design.components.values():
         if not c.placed:
             continue
         for p in c.footprint.pads:
+            if p.kind == "np_thru_hole":             # a bare hole: no copper near it on any layer
+                hx, hy = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
+                hole = _Shape([(hx, hy)], max(p.drill or (p.w, p.h)) / 2)
+                for li in (0, 1):
+                    all_pads.append((li, -10 - len(all_pads), hole, HOLE_CLEARANCE))
+                continue
             if not p.is_copper:
                 continue
             net = design.net_of(c.ref, p.number)
@@ -324,12 +336,15 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 400_000
             clr = classes.get(klass, classes["Default"])[1]
             for li in lays:
                 all_pads.append((li, nid, shape, clr))
-                if net:
-                    pads.setdefault((c.ref, p.number), []).append((li, shape))
+            if net:
+                i = count.get((c.ref, p.number), 0)
+                count[(c.ref, p.number)] = i + 1
+                pads[(c.ref, p.number, i)] = [(li, shape) for li in lays]
 
-    def connections(name: str) -> list[tuple[tuple[str, str], tuple[str, str]]]:
+    def connections(name: str) -> list[tuple[tuple[str, str, int], tuple[str, str, int]]]:
         """Pad pairs to join, in nearest-neighbour (Prim) order."""
-        pins = [pin for pin in dict.fromkeys(design.nets[name].pins) if pin in pads]
+        pins = [(ref, num, i) for ref, num in dict.fromkeys(design.nets[name].pins)
+                for i in range(count.get((ref, num), 0))]
         if len(pins) < 2:
             return []
         def centre(pin):
@@ -353,7 +368,10 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 400_000
     for _attempt in range(3):
         if time.time() - t0 > budget_s * 0.6 and best is not None:
             break
-        res = _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, budget_s - (time.time() - t0))
+        # on 2 layers ground is routed too, last and best effort: the pour joins whatever is left
+        extra = result.skipped if design.board.layers == 2 else []
+        res = _route_pass(design, g, classes, order, net_id, pads, all_pads, connections,
+                          budget_s - (time.time() - t0), extra)
         res.skipped = result.skipped
         res.grid = g
         if best is None or len(res.failed) < len(best.failed):
@@ -375,7 +393,8 @@ def _c(entries) -> tuple[float, float]:
     return (sum(x for x, _ in s.pts) / len(s.pts), sum(y for _, y in s.pts) / len(s.pts))
 
 
-def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, budget) -> QuickRoute:
+def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, budget,
+                best_effort: list[str] = ()) -> QuickRoute:
     t0 = time.time()
     r = design.rules
     via_r = r.via_diameter / 2
@@ -404,9 +423,13 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
         grid.mark(shape, li, nid, clr)
 
     via_cost = 1.2 / g                               # a via costs about 1.2 mm of track
-    for name in order:
+    for name in list(order) + list(best_effort):
+        poured = name in best_effort
         if time.time() - t0 > budget:
-            out.failed += [f"{name}: out of time" for _ in connections(name)]
+            if poured:
+                out.pour_left += len(connections(name))
+            else:
+                out.failed += [f"{name}: out of time" for _ in connections(name)]
             continue
         nid = net_id[name]
         klass = design.nets[name].klass
@@ -416,18 +439,26 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
         neckable = klass in ("Default", "Power", "Diff") and nhw < hw
         copper = grid.copper
         tree: set[tuple[int, int]] = set()            # (layer, cell) of this net's routed copper
+        net_neck: set[int] = set()                    # where this net has gone thin so far
         for a, b in connections(name):
-            # next to the two pads a thick track may neck down to the Fine width
-            neck = _near_cells(grid, pads[a] + pads[b], 0.8) if neckable else set()
+            # next to the two pads a thick track may neck down to the Fine width -- and so may a
+            # branch that starts on a part of the net that is thin already
+            neck = (_near_cells(grid, pads[a] + pads[b], 0.8) | net_neck) if neckable else set()
             ph = grid.halo["Neck"] if neck else halo
             src = _pad_cells(grid, pads[a], nid, ph) | tree
             dst = _pad_cells(grid, pads[b], nid, ph)
             path = _astar(grid, src, dst, nid, halo, copper, via_cost, max(0.5, budget - (time.time() - t0)),
                           neck, grid.halo["Neck"])
             if path is None:
-                out.failed.append(f"{name}: {a[0]}.{a[1]} -> {b[0]}.{b[1]}")
+                if poured:
+                    out.pour_left += 1
+                else:
+                    out.failed.append(f"{name}: {a[0]}.{a[1]} -> {b[0]}.{b[1]}")
                 continue
-            out.routed += 1
+            if poured:
+                out.pour_joined += 1
+            else:
+                out.routed += 1
             path = _smooth(path, grid, nid, halo, neck, grid.halo["Neck"])
             tracks, vias = _path_to_items(path, grid, name, hw * 2, nhw * 2, neck,
                                           (r.via_diameter, r.via_drill))
@@ -440,6 +471,7 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
                 for li in range(2):
                     grid.mark(_Shape([(v.x, v.y)], via_r), li, nid, clr)
             tree.update(path)
+            net_neck |= neck
     return out
 
 

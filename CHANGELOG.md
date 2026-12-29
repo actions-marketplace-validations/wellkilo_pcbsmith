@@ -84,8 +84,10 @@
 - **Route it in the browser**: the playground's new button routes the placed board with a grid router
   that runs in the page (quickroute.py: two layers, 45-degree grid moves straightened afterwards, vias,
   neck-down at fine-pitch pads, netclass clearances to pads, tracks and the board edge, an exact clearance
-  check at the end) -- a preview of how the board routes, downloadable as a routed KiCad board. Ground is
-  left to the pour; the CLI still routes with Freerouting and checks with KiCad DRC.
+  check at the end) -- a preview of how the board routes, downloadable as a routed KiCad board. On 2 layers
+  ground is routed too, last and best effort (the pour joins the rest). Boards it routes completely come
+  out DRC-clean in KiCad (checked on the USB-C LED, ESP32-C3, CH340C, heart and ring examples); the CLI
+  still routes with Freerouting and checks with KiCad DRC.
 - **Playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
   footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
   keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the
