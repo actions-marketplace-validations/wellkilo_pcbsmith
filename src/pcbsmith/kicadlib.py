@@ -72,6 +72,12 @@ class Footprint:
     attr: str = ""
     description: str = ""
     keepouts: list[tuple[tuple[str, ...], list[tuple[float, float]]]] = field(default_factory=list)
+    courtyard_rects: list[tuple[float, float, float, float]] = field(default_factory=list)  # exact, when rectilinear
+
+    @property
+    def rects(self) -> list[tuple[float, float, float, float]]:
+        """The courtyard as rectangles (an L/T-shaped module + antenna keep-out is two), else its box."""
+        return self.courtyard_rects or [self.courtyard]
 
     @property
     def lib_id(self) -> str:
@@ -269,11 +275,13 @@ def parse_footprint(text: str, lib: str = "", name: str | None = None) -> Footpr
     pads = [_parse_pad(p) for p in find_all(node, "pad")]
     crt: list[tuple[float, float]] = []
     fab: list[tuple[float, float]] = []
+    crt_nodes: list[list] = []
     for e in node:
         if isinstance(e, list) and e and str(e[0]).startswith("fp_"):
             layer = _layer_of(e)
             if layer == "F.CrtYd":
                 crt += _shape_points(e)
+                crt_nodes.append(e)
             elif layer == "F.Fab":
                 fab += _shape_points(e)
     if crt:
@@ -312,7 +320,54 @@ def parse_footprint(text: str, lib: str = "", name: str | None = None) -> Footpr
         attr=str(attr_node[1]) if attr_node and len(attr_node) > 1 else "",
         description=str(value(node, "descr", "")),
         keepouts=keepouts,
+        courtyard_rects=_rectilinear_rects(crt_nodes) if crt else [],
     )
+
+
+def _rectilinear_rects(nodes: list[list]) -> list[tuple[float, float, float, float]]:
+    """Decompose an axis-aligned courtyard outline into rectangles (scanline, even-odd). Returns []
+    when the outline has arcs, circles or diagonal edges (callers then use the bounding box)."""
+    segs: set[tuple[float, float, float, float]] = set()
+    for e in nodes:
+        kind = str(e[0])
+        if kind == "fp_line":
+            a, b = find(e, "start"), find(e, "end")
+            if a is None or b is None:
+                return []
+            segs.add((round(_f(a[1]), 3), round(_f(a[2]), 3), round(_f(b[1]), 3), round(_f(b[2]), 3)))
+        elif kind == "fp_rect":
+            a, b = find(e, "start"), find(e, "end")
+            if a is None or b is None:
+                return []
+            x0, y0, x1, y1 = (round(_f(v), 3) for v in (a[1], a[2], b[1], b[2]))
+            segs |= {(x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)}
+        elif kind == "fp_poly":
+            pts = [(round(_f(xy[1]), 3), round(_f(xy[2]), 3)) for xy in find_all(find(e, "pts") or [], "xy")]
+            segs |= {(*pts[i], *pts[(i + 1) % len(pts)]) for i in range(len(pts))}
+        else:
+            return []
+    vertical = set()
+    ys: set[float] = set()
+    for x0, y0, x1, y1 in segs:
+        if abs(x0 - x1) < 1e-6 and abs(y0 - y1) > 1e-6:
+            vertical.add((x0, min(y0, y1), max(y0, y1)))
+        elif abs(y0 - y1) > 1e-6:
+            return []                     # diagonal edge
+        ys |= {y0, y1}
+    ys_sorted = sorted(ys)
+    rects: list[tuple[float, float, float, float]] = []
+    for ya, yb in zip(ys_sorted, ys_sorted[1:]):
+        mid = (ya + yb) / 2
+        xs = sorted({x for x, lo, hi in vertical if lo < mid < hi})
+        if len(xs) % 2:
+            return []
+        for xa, xb in zip(xs[::2], xs[1::2]):
+            prev = next((r for r in rects if r[0] == xa and r[2] == xb and abs(r[3] - ya) < 1e-6), None)
+            if prev:
+                rects[rects.index(prev)] = (xa, prev[1], xb, yb)
+            else:
+                rects.append((xa, ya, xb, yb))
+    return rects if len(rects) > 1 else []
 
 
 # ---------------------------------------------------------------- symbol parsing

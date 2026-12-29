@@ -36,7 +36,9 @@ def jlc_rotation(c: Component) -> float:
         if re.search(pat, name):
             corr = off
             break
-    return (c.rot + corr) % 360
+    # bottom-side parts: KiCad's orientation is mirrored about the y axis (same rule as kicad-jlcpcb-tools)
+    rot = (180 - c.rot) if c.bottom else c.rot
+    return (rot + corr) % 360
 
 
 @dataclass
@@ -94,7 +96,8 @@ def write_cpl(design: Design, path: Path) -> Path:
             if c.ref not in refs:
                 continue
             # origin = bottom-left board corner (the drill/place origin used for the Gerbers), +y up
-            w.writerow([c.ref, f"{c.x:.4f}mm", f"{H - c.y:.4f}mm", "Top", f"{jlc_rotation(c):g}"])
+            w.writerow([c.ref, f"{c.x:.4f}mm", f"{H - c.y:.4f}mm", "Bottom" if c.bottom else "Top",
+                        f"{jlc_rotation(c):g}"])
     return path
 
 

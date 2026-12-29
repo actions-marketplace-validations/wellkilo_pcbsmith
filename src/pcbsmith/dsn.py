@@ -14,8 +14,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .board import Track, Via
-from .geometry import rotate
+from .board import Track, Via, flip_layer
+from .geometry import rotate, to_board
 from .kicadlib import Pad
 from .sexpr import QStr, dumps, find, find_all, parse
 from .spec import Design
@@ -88,55 +88,67 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
     inset = max(r.edge_clearance - r.clearance, 0.0) + 0.05
     boundary = [(inset, inset), (W - inset, inset), (W - inset, H - inset), (inset, H - inset), (inset, inset)]
 
+    copper = d.copper_layers
+    plane_nets = {net for lay, net in d.plane_nets().items() if lay in d.solid_planes()}
     padstacks: dict[str, list] = {}
     images: list = []
     placement: list = []
     net_pins: dict[str, list[str]] = {n: [] for n in d.nets}
+
+    def side_layers(layers: list[str] | tuple[str, ...], bottom: bool) -> list[str]:
+        """Library copper layers -> this board's layers (all of them for *.Cu, mirrored on the back)."""
+        if any(lay in ("*.Cu", "F&B.Cu") for lay in layers):
+            return list(copper)
+        out = [flip_layer(lay) if bottom else lay for lay in layers]
+        return [lay for lay in copper if lay in out]
 
     for c in sorted(d.components.values(), key=lambda c: c.ref):
         img_name = f"IMG_{c.ref}"
         img: list = ["image", img_name]
         seen: dict[str, int] = {}
         for p in c.footprint.pads:
-            dx, dy = rotate(p.x, p.y, c.rot)
+            dx, dy = to_board(p.x, p.y, 0.0, 0.0, c.rot, c.bottom)
             if p.kind != "np_thru_hole" and not p.copper_layers():
                 continue  # paste- or mask-only aperture: not copper, not an obstacle
             if p.kind == "np_thru_hole":
                 # mechanical hole: router keep-out (drill + clearance)
                 dia = max(p.drill[0] if p.drill else max(p.w, p.h), max(p.w, p.h))
-                for lay in ("F.Cu", "B.Cu"):
+                for lay in copper:
                     img.append(["keepout", QStr(""), ["circle", lay, _um(dia + 2 * r.clearance), _um(dx), -_um(dy)]])
                 continue
-            layers = p.copper_layers()
-            ps_name, shapes = _padstack_shapes(p, p.angle + c.rot, layers)
+            layers = list(copper) if p.kind == "thru_hole" else side_layers(p.copper_layers(), c.bottom)
+            angle = (c.rot - p.angle) if c.bottom else (c.rot + p.angle)
+            ps_name, shapes = _padstack_shapes(p, angle, layers)
+            net = d.net_of(c.ref, p.number) if p.number else None
+            # exposed pads on a plane net may take a via straight down (thermal via-in-pad);
+            # without it a QFN's centre pad has no way out to the plane
+            attach = (net in plane_nets and p.kind == "smd" and min(p.w, p.h) >= r.via_diameter + 0.4)
+            if attach:
+                ps_name += "_attach"
             if ps_name not in padstacks:
-                padstacks[ps_name] = ["padstack", _name(ps_name)] + shapes + [["attach", "off"]]
+                padstacks[ps_name] = ["padstack", _name(ps_name)] + shapes + [["attach", "on" if attach else "off"]]
             dup = seen.get(p.number, 0)
             seen[p.number] = dup + 1
             pid = _pin_id(p.number or "~", dup)
             img.append(["pin", _name(ps_name), _name(pid), _um(dx), -_um(dy)])
-            net = d.net_of(c.ref, p.number) if p.number else None
             if net is not None:
                 net_pins[net].append(f"{c.ref}-{pid}")
         for layers, poly in c.footprint.keepouts:
             pts = []
             for (kx, ky) in poly:
-                rx, ry = rotate(kx, ky, c.rot)
+                rx, ry = to_board(kx, ky, 0.0, 0.0, c.rot, c.bottom)
                 pts += [_um(rx), -_um(ry)]
-            cu = ["F.Cu", "B.Cu"] if any(l in ("*.Cu", "F&B.Cu") for l in layers) else \
-                [l for l in layers if l in ("F.Cu", "B.Cu")]
-            for lay in cu:
+            for lay in side_layers(layers, c.bottom):
                 img.append(["keepout", QStr(""), ["polygon", lay, 0, *pts]])
         images.append(img)
         placement.append(["component", img_name, ["place", c.ref, _um(c.x), -_um(c.y), "front", 0]])
 
-    via_name = f"Via[0-1]_{_um(r.via_diameter):g}:{_um(r.via_drill):g}_um"
-    padstacks[via_name] = ["padstack", QStr(via_name),
-                           ["shape", ["circle", "F.Cu", _um(r.via_diameter)]],
-                           ["shape", ["circle", "B.Cu", _um(r.via_diameter)]], ["attach", "off"]]
+    via_name = f"Via[0-{len(copper) - 1}]_{_um(r.via_diameter):g}:{_um(r.via_drill):g}_um"
+    padstacks[via_name] = ["padstack", QStr(via_name)] + \
+        [["shape", ["circle", lay, _um(r.via_diameter)]] for lay in copper] + [["attach", "off"]]
 
     networks: list = []
-    default_nets, power_nets, fine_nets = [], [], []
+    default_nets, power_nets, fine_nets, diff_nets = [], [], [], []
     for name, net in sorted(d.nets.items()):
         pins = net_pins.get(name, [])
         if len(pins) < 2:
@@ -144,11 +156,11 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
         if net.is_ground and not route_ground:
             continue
         networks.append(["net", _name(name), ["pins"] + [_name(p) for p in pins]])
-        {"Power": power_nets, "Fine": fine_nets}.get(net.klass, default_nets).append(_name(name))
+        {"Power": power_nets, "Fine": fine_nets, "Diff": diff_nets}.get(net.klass, default_nets).append(_name(name))
 
-    def klass(cname, nets, width, clr=clearance):
-        return ["class", cname, *nets, ["circuit", ["use_via", QStr(via_name)]],
-                ["rule", ["width", _um(width)], ["clearance", clr]]]
+    def klass(cname, nets, width, clr=clearance, layers=None):
+        circuit = ["circuit", ["use_via", QStr(via_name)]] + ([["use_layer", *layers]] if layers else [])
+        return ["class", cname, *nets, circuit, ["rule", ["width", _um(width)], ["clearance", clr]]]
 
     classes = []
     if default_nets:
@@ -157,10 +169,25 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
         classes.append(klass("Power", power_nets, r.power_track))
     if fine_nets:
         classes.append(klass("Fine", fine_nets, r.fine_track, _um(r.fine_clearance) + 0.1))
+    if diff_nets:   # the pair's own gap; against other classes the larger clearance wins.
+        # On 4 layers pairs stay on the outer layers, right above/below a plane (impedance as sized).
+        outer = ["F.Cu", "B.Cu"] if len(copper) > 2 else None
+        classes.append(klass("Diff", diff_nets, r.diff_track, _um(r.diff_gap) + 0.1, outer))
 
     pts = []
     for (x, y) in boundary:
         pts += [_um(x), -_um(y)]
+    # 4-layer: In1/In2 are planes. "power" layers are not used for traces; pins of a plane's net
+    # reach it through a via.
+    solid = d.solid_planes()
+    layer_nodes = [["layer", lay, ["type", "power" if lay in solid else "signal"], ["property", ["index", i]]]
+                   for i, lay in enumerate(copper)]
+    pe = d.rules.edge_clearance + 0.05
+    plane_pts = []
+    for (x, y) in [(pe, pe), (W - pe, pe), (W - pe, H - pe), (pe, H - pe), (pe, pe)]:
+        plane_pts += [_um(x), -_um(y)]
+    planes = [["plane", _name(net), ["polygon", lay, 0, *plane_pts]]
+              for lay, net in d.plane_nets().items() if lay in solid and len(net_pins.get(net, [])) >= 1]
     tree = [
         "pcb", QStr(str(Path(path).name)),
         ["parser", ["string_quote", QStr('"')], ["space_in_quoted_tokens", "on"],
@@ -168,9 +195,9 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
         ["resolution", "um", 10],
         ["unit", "um"],
         ["structure",
-         ["layer", "F.Cu", ["type", "signal"], ["property", ["index", 0]]],
-         ["layer", "B.Cu", ["type", "signal"], ["property", ["index", 1]]],
+         *layer_nodes,
          ["boundary", ["path", "pcb", 0, *pts]],
+         *planes,
          ["via", QStr(via_name)],
          ["rule", ["width", _um(r.track)], ["clearance", clearance],
           ["clearance", clearance, ["type", "default_smd"]],

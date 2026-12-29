@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from .geometry import rotate
+from .geometry import to_board
 from .sexpr import QStr, dumps, find
 from .spec import Component, Design
 from .version import __version__
@@ -37,6 +37,43 @@ LAYERS_2 = [
     (31, "F.CrtYd", "user", "F.Courtyard"), (29, "B.CrtYd", "user", "B.Courtyard"),
     (35, "F.Fab", "user"), (33, "B.Fab", "user"),
 ]
+# inner copper of a 4-layer board: "power" = solid plane (no tracks), "mixed" = tracks + supply pour
+LAYERS_INNER = [(4, "In1.Cu", "power"), (6, "In2.Cu", "mixed")]
+
+# JLCPCB's default 1.6 mm 4-layer stackup (JLC04161H-7628): 1 oz outer, 0.5 oz inner copper
+STACKUP_4 = [
+    ("F.Cu", "copper", 0.035), ("dielectric 1", "prepreg", 0.2104, 4.4), ("In1.Cu", "copper", 0.0152),
+    ("dielectric 2", "core", 1.065, 4.6), ("In2.Cu", "copper", 0.0152), ("dielectric 3", "prepreg", 0.2104, 4.4),
+    ("B.Cu", "copper", 0.035),
+]
+GRAPHIC_POINTS = ("start", "end", "mid", "center", "xy")
+
+
+def flip_layer(name: str) -> str:
+    """F.* <-> B.* (copper, silk, mask, paste, fab, courtyard, adhesive); other layers unchanged."""
+    if name.startswith("F."):
+        return "B." + name[2:]
+    if name.startswith("B."):
+        return "F." + name[2:]
+    return name
+
+
+def _mirror_y(node: list):
+    """Negate the y of every point (start/end/mid/center/xy) inside a graphic, recursively."""
+    for e in node:
+        if isinstance(e, list) and e:
+            if e[0] in GRAPHIC_POINTS and len(e) >= 3 and not isinstance(e[2], list):
+                e[2] = _r(-float(e[2]))
+            else:
+                _mirror_y(e)
+
+
+def _flip_layers(node: list):
+    for e in node:
+        if isinstance(e, list) and e and e[0] in ("layer", "layers"):
+            for i in range(1, len(e)):
+                if not isinstance(e[i], list):
+                    e[i] = QStr(flip_layer(str(e[i])))
 
 
 @dataclass
@@ -108,6 +145,8 @@ class BoardWriter:
         seed = f"{self.design.name}/{c.ref}"
         x, y = board_to_kicad(c.x, c.y)
         rot = c.rot % 360
+        back = c.bottom
+        copper = self.design.copper_layers
         out: list = ["footprint", QStr(c.footprint.lib_id)]
         counter = 0
 
@@ -121,15 +160,76 @@ class BoardWriter:
                 if isinstance(e, list) and e and e[0] == "uuid":
                     e[1] = new_uuid()
 
-        def add_angle(node: list):
+        def add_angle(node: list, move: bool = True):
+            """Library-local (at x y angle) -> board file form: the angle becomes absolute; on the back
+            side the footprint is mirrored (local y negated, local angles reversed)."""
             at = find(node, "at")
             if at is None:
                 return
             base = float(at[3]) if len(at) > 3 else 0.0
-            ang = (base + rot) % 360
+            ang = ((rot - base) if back else (base + rot)) % 360
+            if back and move:
+                at[2] = _r(-float(at[2]))
             del at[3:]
             if ang:
                 at.append(_r(ang))
+
+        def to_back(node: list):
+            """Mirror a footprint item to the bottom side (layers swapped, y negated, text mirrored)."""
+            if not back:
+                return
+            _flip_layers(node)
+            if node[0] in ("property", "fp_text"):
+                eff = find(node, "effects")
+                if eff is not None:
+                    just = find(eff, "justify")
+                    if just is None:
+                        eff.append(["justify", "mirror"])
+                    elif "mirror" not in [str(v) for v in just[1:]]:
+                        just.append("mirror")
+            elif node[0] == "pad":
+                drill = find(node, "drill")
+                off = find(drill, "offset") if drill else None
+                if off is not None and len(off) > 2:
+                    off[2] = _r(-float(off[2]))
+                delta = find(node, "rect_delta")
+                if delta is not None and len(delta) > 2:
+                    delta[1] = _r(-float(delta[1]))
+                cham = find(node, "chamfer")
+                if cham is not None:
+                    swap = {"top_left": "bottom_left", "bottom_left": "top_left",
+                            "top_right": "bottom_right", "bottom_right": "top_right"}
+                    cham[1:] = [swap.get(str(v), v) for v in cham[1:]]
+                prims = find(node, "primitives")
+                if prims is not None:
+                    _mirror_y(prims)
+            elif node[0] != "zone":
+                _mirror_y(node)
+
+        def place_zone(node: list) -> bool:
+            """Footprint zones are stored in board coordinates (graphics and pads stay local). Returns
+            False when the zone is only on copper layers this board does not have."""
+            def walk(n: list):
+                for e in n:
+                    if isinstance(e, list) and e:
+                        if e[0] == "xy" and len(e) >= 3:
+                            bx, by = to_board(float(e[1]), float(e[2]), c.x, c.y, rot, back)
+                            e[1], e[2] = board_to_kicad(bx, by)
+                        elif e[0] in ("polygon", "pts"):
+                            walk(e)
+            walk(node)
+            lay = find(node, "layers") or find(node, "layer")
+            if lay is None:
+                return True
+            names = [str(v) for v in lay[1:] if not isinstance(v, list)]
+            if any(n in ("*.Cu", "F&B.Cu") for n in names):
+                keep = list(copper)
+            else:
+                keep = [n for n in names if n in copper or not n.endswith(".Cu")]
+            if not keep:
+                return False
+            lay[:] = [lay[0]] + [QStr(n) for n in keep]
+            return True
 
         have_lcsc = False
         placed_header = False
@@ -140,7 +240,7 @@ class BoardWriter:
             if head in ("version", "generator", "generator_version", "uuid", "at"):
                 continue
             if head == "layer" and not placed_header:
-                out.append(child)
+                out.append(["layer", QStr("B.Cu" if back else "F.Cu")])
                 out.append(["uuid", _uuid(seed)])
                 out.append(["at", x, y] + ([_r(rot)] if rot else []))
                 placed_header = True
@@ -160,12 +260,15 @@ class BoardWriter:
                     child[2] = QStr(c.part.lcsc or "")
                 if not laid_out:
                     add_angle(child)
+                to_back(child)
                 fix_uuid(child)
             elif head == "fp_text":
                 add_angle(child)
+                to_back(child)
                 fix_uuid(child)
             elif head == "pad":
                 add_angle(child)
+                to_back(child)
                 self._fab_safe_drill(c, child)
                 for i in range(len(child) - 1, -1, -1):
                     e = child[i]
@@ -176,16 +279,22 @@ class BoardWriter:
                 if node:
                     child.append(node)
                 child.append(["uuid", new_uuid()])
+            elif head == "zone":
+                if not place_zone(child):
+                    continue
+                to_back(child)
+                fix_uuid(child)
             else:
+                to_back(child)
                 fix_uuid(child)
             out.append(child)
         if not placed_header:
             out.insert(2, ["at", x, y] + ([_r(rot)] if rot else []))
-            out.insert(2, ["layer", QStr("F.Cu")])
+            out.insert(2, ["layer", QStr("B.Cu" if back else "F.Cu")])
         if c.part.lcsc and not have_lcsc:
+            fab = ["effects", ["font", ["size", 1, 1], ["thickness", 0.15]]] + ([["justify", "mirror"]] if back else [])
             prop = ["property", QStr("LCSC"), QStr(c.part.lcsc), ["at", 0, 0, _r(rot)] if rot else ["at", 0, 0],
-                    ["layer", QStr("F.Fab")], ["hide", "yes"], ["uuid", new_uuid()],
-                    ["effects", ["font", ["size", 1, 1], ["thickness", 0.15]]]]
+                    ["layer", QStr("B.Fab" if back else "F.Fab")], ["hide", "yes"], ["uuid", new_uuid()], fab]
             # insert after the last existing property to keep KiCad's ordering
             idx = max((i for i, e in enumerate(out) if isinstance(e, list) and e and e[0] == "property"), default=4)
             out.insert(idx + 1, prop)
@@ -288,31 +397,49 @@ class BoardWriter:
         return nodes
 
     # ------------------------------------------------------------------ zones
-    def zone_nodes(self) -> list[list]:
+    def _zone(self, net_name: str, layers: list[str], name: str, clearance: float) -> list:
         d = self.design
-        gnd = next((n for n in d.nets.values() if n.is_ground and n.pins), None)
-        if not (self.zones and d.board.ground_pour and gnd):
-            return []
         inset = d.rules.edge_clearance
         w, h = d.board.width, d.board.height
         pts = [board_to_kicad(inset, inset), board_to_kicad(w - inset, inset),
                board_to_kicad(w - inset, h - inset), board_to_kicad(inset, h - inset)]
-        net = ["net", QStr(gnd.name)] if self.kicad_major >= 10 else ["net", self.net_index[gnd.name]]
-        zone = ["zone", net]
+        zone = ["zone", ["net", QStr(net_name)] if self.kicad_major >= 10 else ["net", self.net_index[net_name]]]
         if self.kicad_major < 10:
-            zone.append(["net_name", QStr(gnd.name)])
+            zone.append(["net_name", QStr(net_name)])
         zone += [
-            ["layers", QStr("F.Cu"), QStr("B.Cu")],
-            ["uuid", _uuid(d.name + "/gnd-zone")],
-            ["name", QStr("GND pour")],
+            ["layers"] + [QStr(lay) for lay in layers],
+            ["uuid", _uuid(f"{d.name}/zone/{name}")],
+            ["name", QStr(name)],
             ["hatch", "edge", 0.5],
-            ["connect_pads", ["clearance", _r(max(d.rules.clearance, 0.25))]],
+            ["connect_pads", ["clearance", _r(clearance)]],
             ["min_thickness", 0.25],
             ["filled_areas_thickness", "no"],
             ["fill", ["thermal_gap", 0.4], ["thermal_bridge_width", 0.4], ["island_removal_mode", 0]],
             ["polygon", ["pts"] + [["xy", _r(x), _r(y)] for x, y in pts]],
         ]
-        return [zone]
+        return zone
+
+    def zone_nodes(self) -> list[list]:
+        """GND pour on the outer layers; on 4-layer boards also the inner planes (In1 = GND,
+        In2 = main supply by default)."""
+        d = self.design
+        if not self.zones:
+            return []
+        clearance = max(d.rules.clearance, 0.25)
+        out = []
+        gnd = next((n for n in d.nets.values() if n.is_ground and n.pins), None)
+        planes = d.plane_nets()
+        by_net: dict[str, list[str]] = {}
+        if gnd and d.board.ground_pour:
+            by_net[gnd.name] = ["F.Cu", "B.Cu"]
+        for layer, net in planes.items():
+            by_net.setdefault(net, []).append(layer)
+        order = {name: i for i, name in enumerate(d.copper_layers)}
+        for net, layers in by_net.items():
+            layers = sorted(set(layers), key=lambda n: order.get(n, 99))
+            label = "GND pour" if gnd and net == gnd.name and "F.Cu" in layers else f"{net} plane"
+            out.append(self._zone(net, layers, label, clearance))
+        return out
 
     # ------------------------------------------------------------------ copper
     def track_nodes(self) -> list[list]:
@@ -335,6 +462,32 @@ class BoardWriter:
         return out
 
     # ------------------------------------------------------------------ board
+    def layer_table(self) -> list[tuple]:
+        if self.design.board.layers == 4:
+            solid = self.design.solid_planes()
+            inner = [(n, name, "power" if name in solid else "mixed") for n, name, _ in LAYERS_INNER]
+            return LAYERS_2[:1] + inner + LAYERS_2[1:]
+        return LAYERS_2
+
+    def stackup_nodes(self) -> list[list]:
+        """Physical stackup (4-layer only): JLCPCB's JLC04161H-7628, used for impedance and 3-D views."""
+        if self.design.board.layers != 4:
+            return []
+        st: list = ["stackup",
+                    ["layer", QStr("F.SilkS"), ["type", QStr("Top Silk Screen")]],
+                    ["layer", QStr("F.Paste"), ["type", QStr("Top Solder Paste")]],
+                    ["layer", QStr("F.Mask"), ["type", QStr("Top Solder Mask")], ["thickness", 0.01]]]
+        for name, kind, thick, *er in STACKUP_4:
+            node = ["layer", QStr(name), ["type", QStr(kind)], ["thickness", thick]]
+            if er:
+                node += [["material", QStr("FR4")], ["epsilon_r", er[0]], ["loss_tangent", 0.02]]
+            st.append(node)
+        st += [["layer", QStr("B.Mask"), ["type", QStr("Bottom Solder Mask")], ["thickness", 0.01]],
+               ["layer", QStr("B.Paste"), ["type", QStr("Bottom Solder Paste")]],
+               ["layer", QStr("B.SilkS"), ["type", QStr("Bottom Silk Screen")]],
+               ["copper_finish", QStr("None")], ["dielectric_constraints", "no"]]
+        return [st]
+
     def board_node(self) -> list:
         d = self.design
         ver = FORMAT_VERSION.get(self.kicad_major, FORMAT_VERSION[10])
@@ -348,8 +501,8 @@ class BoardWriter:
             ["paper", QStr("A4")],
             ["title_block", ["title", QStr(d.name)], ["date", QStr(date.today().isoformat())],
              ["rev", QStr("1")], ["company", QStr("generated by pcbsmith")]],
-            ["layers"] + [[n, QStr(name), kind] + [QStr(x) for x in rest] for (n, name, kind, *rest) in LAYERS_2],
-            ["setup",
+            ["layers"] + [[n, QStr(name), kind] + [QStr(x) for x in rest] for (n, name, kind, *rest) in self.layer_table()],
+            ["setup"] + self.stackup_nodes() + [
              ["pad_to_mask_clearance", 0],
              ["allow_soldermask_bridges_in_footprints", "no"],
              ["tenting", ["front", "yes"], ["back", "yes"]] if self.kicad_major >= 10 else ["tenting", "front", "back"],
@@ -383,10 +536,12 @@ def write_project(design: Design, path: str | Path) -> Path:
     path = Path(path)
     power = sorted(n.name for n in design.nets.values() if n.klass == "Power")
     fine = sorted(n.name for n in design.nets.values() if n.klass == "Fine")
+    diff = sorted(n.name for n in design.nets.values() if n.klass == "Diff")
 
     def netclass(name, track, priority, clearance=None):
-        return {"bus_width": 12, "clearance": clearance if clearance is not None else r.clearance, "diff_pair_gap": 0.25, "diff_pair_via_gap": 0.25,
-                "diff_pair_width": 0.2, "line_style": 0, "microvia_diameter": 0.3, "microvia_drill": 0.1,
+        return {"bus_width": 12, "clearance": clearance if clearance is not None else r.clearance,
+                "diff_pair_gap": r.diff_gap, "diff_pair_via_gap": r.diff_gap,
+                "diff_pair_width": r.diff_track, "line_style": 0, "microvia_diameter": 0.3, "microvia_drill": 0.1,
                 "name": name, "pcb_color": "rgba(0, 0, 0, 0.000)", "priority": priority,
                 "schematic_color": "rgba(0, 0, 0, 0.000)", "track_width": track, "tuning_profile": "",
                 "via_diameter": r.via_diameter, "via_drill": r.via_drill, "wire_width": 6}
@@ -420,7 +575,9 @@ def write_project(design: Design, path: str | Path) -> Path:
                 },
                 "track_widths": [0.0, r.track, r.power_track],
                 "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": r.via_diameter, "drill": r.via_drill}],
-                "diff_pair_dimensions": [{"gap": 0.0, "via_gap": 0.0, "width": 0.0}],
+                "diff_pair_dimensions": [{"gap": 0.0, "via_gap": 0.0, "width": 0.0}] +
+                                        [{"gap": dp.gap, "via_gap": dp.gap, "width": dp.width}
+                                         for dp in design.diff_pairs],
                 "drc_exclusions": [],
                 "meta": {"version": 2},
             },
@@ -434,12 +591,14 @@ def write_project(design: Design, path: str | Path) -> Path:
         "meta": {"filename": path.name, "version": 3},
         "net_settings": {
             "classes": [netclass("Default", r.track, 2147483647), netclass("Power", r.power_track, 0),
-                        netclass("Fine", r.fine_track, 1, r.fine_clearance)],
+                        netclass("Fine", r.fine_track, 1, r.fine_clearance)] +
+                       ([netclass("Diff", r.diff_track, 2, r.diff_gap)] if diff else []),
             "meta": {"version": 5},
             "net_colors": None,
             "netclass_assignments": None,
             "netclass_patterns": [{"netclass": "Power", "pattern": n} for n in power] +
-                                 [{"netclass": "Fine", "pattern": n} for n in fine],
+                                 [{"netclass": "Fine", "pattern": n} for n in fine] +
+                                 [{"netclass": "Diff", "pattern": n} for n in diff],
         },
         "pcbnew": {"page_layout_descr_file": ""},
         "sheets": [],
@@ -450,10 +609,27 @@ def write_project(design: Design, path: str | Path) -> Path:
     return path
 
 
+def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path | None:
+    """Custom DRC rules (.kicad_dru, picked up by KiCad next to the project): differential-pair
+    skew limits, so KiCad's own DRC verifies the length matching."""
+    pairs = design.diff_pairs if pairs is None else pairs
+    path = Path(path)
+    if not pairs:
+        if path.exists():
+            path.unlink()
+        return None
+    lines = ["(version 1)"]
+    for dp in pairs:
+        cond = f"A.NetName == '{dp.p}' || A.NetName == '{dp.n}'"
+        lines += [f'(rule "diff pair {dp.name}: skew"', f'  (condition "{cond}")',
+                  f"  (constraint skew (max {dp.max_skew:g}mm)))"]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
 def pad_world_positions(c: Component) -> list[tuple[str, float, float]]:
     """(pad number, board-local x, y) for every pad of a placed component."""
     out = []
     for p in c.footprint.pads:
-        dx, dy = rotate(p.x, p.y, c.rot)
-        out.append((p.number, c.x + dx, c.y + dy))
+        out.append((p.number, *to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)))
     return out

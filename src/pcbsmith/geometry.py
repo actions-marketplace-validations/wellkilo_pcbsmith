@@ -50,3 +50,17 @@ def snap(v: float, step: float) -> float:
 def norm_angle(deg: float) -> float:
     d = deg % 360
     return 0.0 if abs(d) < 1e-9 or abs(d - 360) < 1e-9 else d
+
+
+def to_board(lx: float, ly: float, x: float, y: float, rot: float, bottom: bool = False) -> tuple[float, float]:
+    """Footprint-local point -> board position. Bottom-side footprints are mirrored (local y negated),
+    exactly as KiCad stores a footprint flipped left/right."""
+    dx, dy = rotate(lx, -ly if bottom else ly, rot)
+    return x + dx, y + dy
+
+
+def local_box(b: Box, rot: float, bottom: bool = False) -> Box:
+    """Courtyard-style local box -> rotated (and mirrored for the bottom side) box around the origin."""
+    if bottom:
+        b = (b[0], -b[3], b[2], -b[1])
+    return rotate_box(b, rot)

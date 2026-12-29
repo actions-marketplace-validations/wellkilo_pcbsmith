@@ -29,10 +29,14 @@ IMG = OUT / "img"
 # display order + titles (the site is bilingual)
 BOARDS = [
     ("esp32c3-weather", "ESP32-C3 weather station", "ESP32-C3 气象站"),
+    ("esp32s3-4layer", "ESP32-S3 on 4 layers", "ESP32-S3 四层板"),
+    ("stm32f103-usb", "STM32F103 USB board", "STM32F103 USB 开发板"),
     ("rp2040-minimal", "RP2040 minimal board", "RP2040 最小系统板"),
     ("ch340c-usb-uart", "CH340C USB-C to UART", "CH340C USB-C 转串口"),
     ("usb-c-led", "USB-C 3.3 V supply", "USB-C 3.3V 电源板"),
     ("ne555-blinker", "NE555 LED blinker", "NE555 LED 闪烁灯"),
+    ("lipo-charger", "LiPo charger", "锂电池充电板"),
+    ("motor-driver", "Dual motor driver", "双路电机驱动"),
 ]
 SUMMARY_ZH = {
     "esp32c3-weather": "ESP32-C3-WROOM-02 + BME280 Wi-Fi 气象站，USB-C 供电并直接通过原生 USB 烧录。",
@@ -40,6 +44,10 @@ SUMMARY_ZH = {
     "ch340c-usb-uart": "CH340C USB 转串口模块，带自动复位 DTR 线和 3.3 V 稳压输出。",
     "usb-c-led": "USB-C 5 V 输入，AMS1117 稳压到 3.3 V，带电源指示灯、排针和安装孔。",
     "ne555-blinker": "经典 NE555 无稳态多谐振荡器，让 LED 以约 1.4 Hz 闪烁，5～12 V 供电。",
+    "esp32s3-4layer": "ESP32-S3-WROOM-1 四层板：USB-C + USBLC6 静电保护，90 Ω 等长 USB 差分对走在完整地平面上，元件双面放置。",
+    "stm32f103-usb": "STM32F103C8T6 + USB-C 全速设备：AP2112K 3.3 V 稳压、8 MHz 晶振、SWD、复位按键和 LED。",
+    "lipo-charger": "USB-C 供电的 MCP73831 单节锂电池充电板（500 mA），带充电指示灯和 JST-PH 电池座。",
+    "motor-driver": "TB6612FNG 双路直流电机驱动（每路 1.2 A），接线端子接电机和电源，排针接控制信号。",
 }
 
 

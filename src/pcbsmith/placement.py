@@ -18,10 +18,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .geometry import Box, contains, inflate, overlaps, rotate, rotate_box, translate_box
+from .geometry import Box, contains, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
-__all__ = ["place", "PlacementError", "PlacementResult", "estimate_board_size", "pad_positions"]
+__all__ = ["place", "PlacementError", "PlacementResult", "estimate_board_size", "pad_positions", "occupancy_local"]
 
 FACING_VECTORS = {"+x": (1, 0), "-x": (-1, 0), "+y": (0, 1), "-y": (0, -1)}
 NEAR_WEIGHT = 4.0   # cost per mm between a part and its `near:` target (decoupling caps must hug their pin)
@@ -51,17 +51,73 @@ def pad_positions(c: Component, x: float | None = None, y: float | None = None,
     for p in c.footprint.pads:
         if not p.number:
             continue
-        dx, dy = rotate(p.x, p.y, rot)
-        out.setdefault(p.number, []).append((x + dx, y + dy))
+        out.setdefault(p.number, []).append(to_board(p.x, p.y, x, y, rot, c.bottom))
     return out
 
 
+def occupancy_local(c: Component) -> list[Box]:
+    """Footprint-local rectangles a part claims: its courtyard (two rectangles for a T-shaped module
+    + antenna keep-out). For a connector or module on an edge and facing out (``facing`` + ``edge``),
+    whatever lies beyond its body's front face is off the board, so the courtyard is cut there."""
+    fp = c.footprint
+    rects = fp.rects
+    if not (c.hint.edge and c.part.facing and fp.body):
+        return rects
+    b = fp.body
+    out = []
+    for x0, y0, x1, y1 in rects:
+        if c.part.facing == "+y":
+            y1 = min(y1, b[3])
+        elif c.part.facing == "-y":
+            y0 = max(y0, b[1])
+        elif c.part.facing == "+x":
+            x1 = min(x1, b[2])
+        elif c.part.facing == "-x":
+            x0 = max(x0, b[0])
+        if x1 - x0 > 1e-6 and y1 - y0 > 1e-6:
+            out.append((x0, y0, x1, y1))
+    return out or rects
+
+
+def _bbox_of(boxes: list[Box]) -> Box:
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def _courts(c: Component, rot: float) -> list[Box]:
+    return [local_box(b, rot, c.bottom) for b in occupancy_local(c)]
+
+
 def _court(c: Component, rot: float) -> Box:
-    return rotate_box(c.footprint.courtyard, rot)
+    return _bbox_of(_courts(c, rot))
 
 
-def _rot_for_facing(facing: str, edge: str) -> float:
+def _side(c: Component) -> str:
+    return "bottom" if c.bottom else "top"
+
+
+def _far_side(c: Component) -> str:
+    return "top" if c.bottom else "bottom"
+
+
+def _through_local(c: Component, rot: float) -> Box | None:
+    """What a part occupies on the *other* side of the board (pose-relative): the whole courtyard
+    for through-hole parts, just the via field for SMD parts with thermal vias, else nothing."""
+    if c.both_sides:
+        return _court(c, rot)
+    holes = [p for p in c.footprint.pads if p.kind in ("thru_hole", "np_thru_hole")]
+    if not holes:
+        return None
+    xs0 = [p.x - max(p.w, p.h) / 2 for p in holes]
+    ys0 = [p.y - max(p.w, p.h) / 2 for p in holes]
+    xs1 = [p.x + max(p.w, p.h) / 2 for p in holes]
+    ys1 = [p.y + max(p.w, p.h) / 2 for p in holes]
+    return local_box((min(xs0), min(ys0), max(xs1), max(ys1)), rot, c.bottom)
+
+
+def _rot_for_facing(facing: str, edge: str, bottom: bool = False) -> float:
     fx, fy = FACING_VECTORS[facing]
+    if bottom:          # mirrored footprint: its local +y now points the other way
+        fy = -fy
     ox, oy = EDGE_OUTWARD[edge]
     for rot in (0.0, 90.0, 180.0, 270.0):
         rx, ry = rotate(fx, fy, rot)
@@ -72,14 +128,17 @@ def _rot_for_facing(facing: str, edge: str) -> float:
 
 def estimate_board_size(design: Design) -> tuple[float, float]:
     gap = design.rules.placement_gap
-    area = 0.0
+    top = bottom = 0.0      # parts on the two sides share the board area; THT parts use both sides
     max_w = max_h = 0.0
     for c in design.components.values():
         b = c.footprint.courtyard
         w, h = b[2] - b[0] + gap, b[3] - b[1] + gap
-        area += w * h
+        if c.both_sides or not c.bottom:
+            top += w * h
+        if c.both_sides or c.bottom:
+            bottom += w * h
         max_w, max_h = max(max_w, w), max(max_h, h)
-    est = max(area * 2.0, 100.0)
+    est = max(max(top, bottom) * 2.0, 100.0)
     w = math.sqrt(est * 1.4)
     h = est / w
     extra = 7.0 if design.board.mounting_holes else 0.0
@@ -96,7 +155,9 @@ class _Placer:
         m = design.board.margin
         self.inner: Box = (m, m, width - m, height - m)
         self.board: Box = (0.0, 0.0, width, height)
-        self.boxes: dict[str, Box] = {}        # placed courtyard boxes (board-local)
+        self.boxes: dict[str, Box] = {}        # placed courtyard bounding boxes (board-local)
+        self.rects: dict[str, list[Box]] = {}  # the exact courtyard rectangles, on the part's own side
+        self.thru: dict[str, Box] = {}         # what through-hole pins/vias block on the other side
         self.net_weight: dict[str, float] = {}
         self.comp_nets: dict[str, list[str]] = {r: [] for r in design.components}
         for net in design.nets.values():
@@ -120,7 +181,32 @@ class _Placer:
     def box_at(self, c: Component, x: float, y: float, rot: float) -> Box:
         return translate_box(_court(c, rot), x, y)
 
-    def feasible(self, c: Component, box: Box, edge_part: bool = False) -> bool:
+    def rects_at(self, c: Component, x: float, y: float, rot: float) -> list[Box]:
+        return [translate_box(b, x, y) for b in _courts(c, rot)]
+
+    def thru_at(self, c: Component, x: float, y: float, rot: float) -> Box | None:
+        t = _through_local(c, rot)
+        return translate_box(t, x, y) if t is not None else None
+
+    def occupied(self, ref: str, side: str) -> list[Box]:
+        """Board area a placed part blocks on one side of the board."""
+        if _side(self.d.components[ref]) == side:
+            return self.rects[ref]
+        t = self.thru.get(ref)
+        return [t] if t is not None else []
+
+    def obstacles(self, c: Component, side: str, gap: float) -> list[Box]:
+        target = c.hint.near.split(".")[0] if c.hint.near else None
+        out = []
+        for ref in self.boxes:
+            if ref == c.ref:
+                continue
+            g = self.d.rules.near_gap if ref == target else gap
+            out += [inflate(b, g) for b in self.occupied(ref, side)]
+        return out
+
+    def feasible(self, c: Component, box: Box, edge_part: bool = False, thru: Box | None = None,
+                 rects: list[Box] | None = None) -> bool:
         if edge_part:
             if not contains(self.board, inflate(box, -1e-6)) and not self._edge_ok(box):
                 return False
@@ -128,10 +214,16 @@ class _Placer:
             return False
         g = self.gap
         target = c.hint.near.split(".")[0] if c.hint.near else None
-        for ref, other in self.boxes.items():
+        mine_by_side = ((rects or [box], _side(c)), ([thru] if thru is not None else [], _far_side(c)))
+        for ref in self.boxes:
+            if ref == c.ref:
+                continue
             gap = self.d.rules.near_gap if ref == target else g
-            if ref != c.ref and overlaps(inflate(box, gap / 2), inflate(other, gap / 2)):
-                return False
+            for mine, side in mine_by_side:
+                for m in mine:
+                    for other in self.occupied(ref, side):
+                        if overlaps(inflate(m, gap / 2), inflate(other, gap / 2)):
+                            return False
         return True
 
     def _edge_ok(self, box: Box) -> bool:
@@ -212,10 +304,16 @@ class _Placer:
     def commit(self, c: Component, x: float, y: float, rot: float):
         c.x, c.y, c.rot, c.placed = round(x, 4), round(y, 4), rot % 360, True
         self.boxes[c.ref] = self.box_at(c, c.x, c.y, c.rot)
+        self.rects[c.ref] = self.rects_at(c, c.x, c.y, c.rot)
+        thru = self.thru_at(c, c.x, c.y, c.rot)
+        if thru is not None:
+            self.thru[c.ref] = thru
 
     def unplace(self, c: Component):
         c.placed = False
         self.boxes.pop(c.ref, None)
+        self.rects.pop(c.ref, None)
+        self.thru.pop(c.ref, None)
 
     def ideal_point(self, c: Component, rot: float) -> tuple[float, float]:
         """Centre position that puts this part's connected pads on their nets' centroids.
@@ -289,25 +387,41 @@ class _Placer:
                max_radius: float | None = None):
         """Best feasible pose: coarse spiral around the ideal point, then a fine local refinement."""
         net_boxes = self._net_boxes(c.ref)
-        target = c.hint.near.split(".")[0] if c.hint.near else None
-        # obstacles pre-inflated by the full spacing; a part may sit snug against its `near:` target
-        obstacles = [inflate(b, self.d.rules.near_gap if ref == target else self.gap)
-                     for ref, b in self.boxes.items() if ref != c.ref]
+        # obstacles pre-inflated by the full spacing; a part may sit snug against its `near:` target.
+        # Parts on the other side of the board only matter where their pins/vias go through.
+        obstacles = self.obstacles(c, _side(c), self.gap)
+        far = self.obstacles(c, _far_side(c), self.gap)
         inner = self.inner
         R = max_radius if max_radius is not None else math.hypot(self.W, self.H)
+        thru_local: Box | None = None
+        parts_local: list[Box] = []
 
-        def free(box: Box) -> bool:
+        def free(box: Box, x: float = 0.0, y: float = 0.0) -> bool:
             if not (box[0] >= inner[0] - 1e-9 and box[1] >= inner[1] - 1e-9 and
                     box[2] <= inner[2] + 1e-9 and box[3] <= inner[3] + 1e-9):
                 return False
-            for o in obstacles:
-                if box[0] < o[2] and o[0] < box[2] and box[1] < o[3] and o[1] < box[3]:
-                    return False
+            if len(parts_local) == 1:
+                for o in obstacles:
+                    if box[0] < o[2] and o[0] < box[2] and box[1] < o[3] and o[1] < box[3]:
+                        return False
+            else:
+                for r in parts_local:
+                    b = (r[0] + x, r[1] + y, r[2] + x, r[3] + y)
+                    for o in obstacles:
+                        if b[0] < o[2] and o[0] < b[2] and b[1] < o[3] and o[1] < b[3]:
+                            return False
+            if thru_local is not None and far:
+                t = (thru_local[0] + x, thru_local[1] + y, thru_local[2] + x, thru_local[3] + y)
+                for o in far:
+                    if t[0] < o[2] and o[0] < t[2] and t[1] < o[3] and o[1] < t[3]:
+                        return False
             return True
 
         best = None
         for rot in rots:
-            court = _court(c, rot)
+            parts_local = _courts(c, rot)
+            court = _bbox_of(parts_local)
+            thru_local = _through_local(c, rot)
             cost = self._fast_cost_fn(c, rot, net_boxes)
             ix, iy = self.ideal_point(c, rot)
             found = 0
@@ -316,7 +430,7 @@ class _Placer:
                 for dx, dy in _spiral(spiral_step, radius):
                     x, y = ix + dx, iy + dy
                     box = (court[0] + x, court[1] + y, court[2] + x, court[3] + y)
-                    if not free(box):
+                    if not free(box, x, y):
                         continue
                     k = cost(x, y)
                     if local_best is None or k < local_best[0] - 1e-9:
@@ -333,7 +447,7 @@ class _Placer:
             for dx, dy in _spiral(step, 1.0):
                 x, y = bx + dx, by + dy
                 box = (court[0] + x, court[1] + y, court[2] + x, court[3] + y)
-                if free(box):
+                if free(box, x, y):
                     k = cost(x, y)
                     if k < local_best[0] - 1e-9:
                         local_best = (k, x, y)
@@ -348,14 +462,14 @@ class _Placer:
         if c.hint.rot is not None:
             rot = c.hint.rot
         elif c.part.facing in FACING_VECTORS:
-            rot = _rot_for_facing(c.part.facing, edge)
+            rot = _rot_for_facing(c.part.facing, edge, c.bottom)
         else:
             b = c.footprint.courtyard
             long_is_x = (b[2] - b[0]) >= (b[3] - b[1])
             along_x = edge in ("top", "bottom")
             rot = 0.0 if long_is_x == along_x else 90.0
         court = _court(c, rot)
-        front = rotate_box(c.footprint.body, rot) if (c.part.facing and c.footprint.body) else court
+        front = local_box(c.footprint.body, rot, c.bottom) if (c.part.facing and c.footprint.body) else court
         m = self.d.board.margin if not c.part.facing else 0.0
         net_boxes = self._net_boxes(c.ref)
         best = None
@@ -374,7 +488,8 @@ class _Placer:
         for v in cands:
             px, py = pose(v)
             box = self.box_at(c, px, py, rot)
-            if not self.feasible(c, box, edge_part=True):
+            if not self.feasible(c, box, edge_part=True, thru=self.thru_at(c, px, py, rot),
+                                 rects=self.rects_at(c, px, py, rot)):
                 continue
             k = self.cost(c, px, py, rot, net_boxes)
             if best is None or k < best[0] - 1e-9:

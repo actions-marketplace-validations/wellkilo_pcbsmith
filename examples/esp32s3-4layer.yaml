@@ -1,0 +1,55 @@
+# ESP32-S3 board on four layers: USB-C with ESD protection, the USB pair routed as a 90-ohm
+# differential pair over a solid ground plane, and decoupling parts on the back side.
+#
+# Stackup (JLC04161H-7628): F.Cu signals | In1 GND plane | In2 signals + 3V3 pour | B.Cu signals.
+name: esp32s3-4layer
+description: ESP32-S3-WROOM-1 on 4 layers — USB-C + USBLC6 ESD, 90 Ω length-matched USB pair over a GND plane, parts on both sides.
+
+board:
+  layers: 4
+  corner_radius: 1.5
+
+parts:
+  U1: {part: esp32-s3-wroom-1, edge: top}           # antenna end at the board edge
+  J1: {part: usb-c-16p, edge: bottom}
+  U2: {part: usblc6-2sc6, near: J1}                 # USB ESD, right at the connector
+  R1: {part: resistor, value: 5.1k, near: J1, side: bottom}   # CC pull-downs (USB-C sink)
+  R2: {part: resistor, value: 5.1k, near: J1, side: bottom}
+  U3: {part: ap2112k-3.3}
+  C1: {part: capacitor, value: 1uF, near: U3.VIN}
+  C2: {part: capacitor, value: 10uF, near: U3.VOUT}
+  C3: {part: capacitor, value: 22uF, near: U1.3V3, side: bottom}    # module bulk + HF decoupling
+  C4: {part: capacitor, value: 100nF, near: U1.3V3, side: bottom}
+  R3: {part: resistor, value: 10k, near: U1.EN, side: bottom}       # EN pull-up + 1 uF reset delay
+  C5: {part: capacitor, value: 1uF, near: U1.EN, side: bottom}
+  SW1: {part: button-ts1187a}                       # RESET
+  SW2: {part: button-ts1187a}                       # BOOT (IO0 low at reset = download mode)
+  R4: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                     # status LED on IO38
+  J2: {part: header, count: 6, edge: left}          # GND 3V3 IO4 IO5 IO6 IO7
+  J3: {part: header, count: 6, edge: right}         # GND 3V3 TXD0 RXD0 IO1 IO2
+
+diff_pairs:
+  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}
+
+nets:
+  VBUS:   [J1.VBUS, U2.VBUS, U3.VIN, U3.EN, C1.1]
+  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, U3.GND, C1.2, C2.2, C3.2, C4.2, C5.2, U1.GND,
+           SW1.2, SW2.2, D1.K, J2.1, J3.1]
+  CC1:    [J1.CC1, R1.1]
+  CC2:    [J1.CC2, R2.1]
+  3V3:    [U3.VOUT, C2.1, C3.1, C4.1, U1.3V3, R3.1, J2.2, J3.2]
+  EN:     [U1.EN, R3.2, C5.1, SW1.1]
+  BOOT:   [U1.IO0, SW2.1]
+  USB_DP: [J1.DP, U2.IO1, U1.USB_DP]
+  USB_DN: [J1.DN, U2.IO2, U1.USB_DN]
+  LED:    [U1.IO38, R4.1]
+  LED_A:  [R4.2, D1.A]
+  IO4:    [U1.IO4, J2.3]
+  IO5:    [U1.IO5, J2.4]
+  IO6:    [U1.IO6, J2.5]
+  IO7:    [U1.IO7, J2.6]
+  TXD0:   [U1.TXD0, J3.3]
+  RXD0:   [U1.RXD0, J3.4]
+  IO1:    [U1.IO1, J3.5]
+  IO2:    [U1.IO2, J3.6]

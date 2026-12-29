@@ -9,7 +9,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .board import BoardWriter, write_project
+from .board import BoardWriter, write_project, write_rules
+from .diffpair import kicad_offsets, match_pairs
 from .dsn import read_ses, track_length, write_dsn
 from .fab import assembly_lines, write_bom, write_cpl, zip_dir
 from .kicad import DrcReport, KiCadCli
@@ -50,6 +51,7 @@ class BuildReport:
     routing: dict = field(default_factory=dict)
     drc: dict = field(default_factory=dict)
     erc: dict = field(default_factory=dict)
+    diff_pairs: list[dict] = field(default_factory=list)
     outputs: dict = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     advice: list[str] = field(default_factory=list)
@@ -135,7 +137,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             log("placing parts" if attempt == 0 else
                 f"routing was incomplete; growing board to {design.board.width:g}x{design.board.height:g} mm")
             pres = place(design)
-            report.board = {"width_mm": design.board.width, "height_mm": design.board.height, "layers": 2,
+            report.board = {"width_mm": design.board.width, "height_mm": design.board.height,
+                            "layers": design.board.layers,
                             "thickness_mm": design.board.thickness, "placement_hpwl_mm": pres.hpwl,
                             "auto_sized": auto_sized, "attempts": attempt + 1}
         write_project(design, out / f"{design.name}.kicad_pro")
@@ -165,6 +168,23 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             c.placed = False
     report.warnings += pres.notes
 
+    pair_results = []
+    if design.diff_pairs and tracks:
+        with _stage(report, "length-match"):
+            log("matching differential pair lengths")
+            pair_results = match_pairs(design, tracks, vias)
+            report.diff_pairs = [p.to_dict() for p in pair_results]
+            if report.routing:
+                report.routing["track_length_mm"] = round(track_length(tracks), 1)
+            for p in pair_results:
+                if not p.ok:
+                    report.warnings.append(f"diff pair {p.name}: skew {p.skew:.2f} mm > {p.max_skew:g} mm ({p.note})")
+    # KiCad re-checks the matching: skew rules for every pair the user asked for, and for detected
+    # pairs that we managed to match (a detected pair that could not be matched is only a warning)
+    write_rules(design, out / f"{design.name}.kicad_dru",
+                [dp for dp, res in zip(design.diff_pairs, pair_results or [None] * len(design.diff_pairs))
+                 if not dp.auto or (res is not None and res.ok)])
+
     sch_path = out / f"{design.name}.kicad_sch"
     have_sch = False
     if opt.schematic:
@@ -191,6 +211,20 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     with _stage(report, "drc"):
         log("running KiCad DRC (and filling zones)")
         drc = cli.drc(board_path, refill_zones=opt.zones, save_board=opt.zones, schematic_parity=have_sch)
+        offsets = kicad_offsets(design, tracks, vias, drc.errors) if pair_results else {}
+        if offsets:
+            # KiCad measured the pairs a little differently: match again in its terms and re-check
+            log("re-matching differential pairs to KiCad's length measurement")
+            again = match_pairs(design, tracks, vias, offsets)
+            for first, second in zip(pair_results, again):
+                second.skew_before = first.skew_before
+                second.meanders += first.meanders
+            pair_results = again
+            report.diff_pairs = [p.to_dict() for p in pair_results]
+            writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
+                                 schematic=have_sch)
+            writer.write(board_path)
+            drc = cli.drc(board_path, refill_zones=opt.zones, save_board=opt.zones, schematic_parity=have_sch)
         report.drc = {**drc.summary(), "ok": drc.ok,
                       "errors_detail": [v.short() for v in drc.errors[:20]],
                       "unconnected_detail": [v.short() for v in drc.unconnected[:20]],
@@ -209,7 +243,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
         with _stage(report, "fab"):
             log("exporting Gerbers, drill, BOM and CPL")
             gdir = out / "gerbers"
-            cli.gerbers(board_path, gdir)
+            cli.gerbers(board_path, gdir, copper=design.copper_layers)
             zip_dir(gdir, out / f"{design.name}-gerbers.zip")
             write_bom(design, out / f"{design.name}-bom.csv")
             write_cpl(design, out / f"{design.name}-cpl.csv")
@@ -259,7 +293,8 @@ def render_markdown(r: BuildReport) -> str:
     if "render_iso" in r.outputs:
         lines += [f"![{r.name}]({r.outputs['render_iso']})", ""]
     lines += [
-        f"- Board: {b.get('width_mm'):g} × {b.get('height_mm'):g} mm, 2 layers, {b.get('thickness_mm'):g} mm",
+        f"- Board: {b.get('width_mm'):g} × {b.get('height_mm'):g} mm, {b.get('layers', 2)} layers, "
+        f"{b.get('thickness_mm'):g} mm",
         f"- Parts: {r.parts.get('count')} ({r.parts.get('jlc_basic')} basic / {r.parts.get('jlc_extended')} extended "
         f"JLCPCB lines)",
     ]
@@ -271,6 +306,12 @@ def render_markdown(r: BuildReport) -> str:
     lines.append(f"- DRC: {d.get('errors')} errors, {d.get('unconnected')} unconnected, {d.get('warnings')} warnings")
     if r.erc:
         lines.append(f"- Schematic ERC: {r.erc.get('errors')} errors, {r.erc.get('warnings')} warnings")
+    for p in r.diff_pairs:
+        imp = (f"≈{p['estimated_ohm']:g} Ω (target {p['target_ohm']:g} Ω)" if p.get("impedance_controlled")
+               else "impedance not controlled (2-layer)")
+        lines.append(f"- Diff pair {p['name']} ({'/'.join(p['nets'])}): {p['width_mm']:g}/{p['gap_mm']:g} mm, {imp}; "
+                     f"lengths {p['length_mm'][0]:g}/{p['length_mm'][1]:g} mm, skew {p['skew_mm']:g} mm"
+                     f"{' after ' + str(p['meanders']) + ' serpentine bump(s)' if p['meanders'] else ''}")
     lines += ["", "## Files", ""]
     for k, v in r.outputs.items():
         lines.append(f"- `{v}` ({k})")
@@ -285,7 +326,9 @@ def render_markdown(r: BuildReport) -> str:
     lines += ["", "## Ordering", "",
               "Automated checks (DRC, ERC, routing completeness) do not prove the circuit is right: have a human "
               "review the schematic PDF and the design notes above before ordering.", "",
-              f"1. Upload `{r.outputs.get('gerbers_zip', 'gerbers.zip')}` at https://jlcpcb.com (2 layers, 1.6 mm).",
+              f"1. Upload `{r.outputs.get('gerbers_zip', 'gerbers.zip')}` at https://jlcpcb.com "
+              f"({b.get('layers', 2)} layers, 1.6 mm"
+              f"{', stackup JLC04161H-7628 — add impedance control for the diff pairs' if b.get('layers') == 4 and r.diff_pairs else ''}).",
               f"2. For assembly enable *PCB Assembly*, then upload `{r.outputs.get('bom', 'bom.csv')}` and "
               f"`{r.outputs.get('cpl', 'cpl.csv')}`.", ""]
     return "\n".join(lines)

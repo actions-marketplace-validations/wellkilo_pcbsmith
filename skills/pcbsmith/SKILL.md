@@ -32,6 +32,12 @@ does the geometry and checks.
    - Connectors and antennas go on an edge: `edge: left|right|top|bottom`.
    - Omit `board.size` unless the user gave one — pcbsmith picks a size and grows the
      board automatically if routing fails.
+   - Dense boards, USB 2.0 high-speed, RF modules or "make it small": `board: {layers: 4}`
+     (solid GND plane). Small passives can go under an IC with `side: bottom` (note that
+     double-sided assembly costs more at JLCPCB).
+   - USB data nets named `X_DP`/`X_DM` (or `D+`/`D-`) are length-matched automatically; set
+     `diff_pairs: {USB: {nets: [USB_DP, USB_DN], max_skew: 0.15}}` to tighten it, and check
+     `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
 4. **Validate fast**: `pcbsmith check board.yaml --json`. Fix *every* error; each one says what to do.
 5. **Build**: `pcbsmith build board.yaml --json` (15-60 s for simple boards, a few minutes for

@@ -38,9 +38,10 @@ GROUND_NET_RE = re.compile(r"^(GND|AGND|DGND|PGND|GNDA|GNDD|VSS|0V|GROUND)$", re
 REF_RE = re.compile(r"^[A-Za-z]+[0-9]+$")
 EDGES = ("left", "right", "top", "bottom")
 
-KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author"}
+KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
+             "diff_pairs"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
-               "ground_pour", "origin"}
+               "ground_pour", "origin", "planes"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -66,6 +67,8 @@ class Rules:
     near_gap: float = 0.15          # courtyard spacing between a part and its `near:` target
     fine_track: float = 0.15        # nets touching fine-pitch pads (QFN/TSSOP 0.4-0.5 mm)
     fine_clearance: float = 0.15
+    diff_track: float = 0.25        # differential pairs (set from diff_pairs)
+    diff_gap: float = 0.15
 
 
 @dataclass
@@ -78,6 +81,7 @@ class BoardSpec:
     mounting_holes: str | None = None
     corner_radius: float = 0.0
     ground_pour: bool = True
+    planes: list[str] = field(default_factory=list)   # 4-layer: nets poured on In1.Cu / In2.Cu
     routing_slack_applied: bool = False   # internal: auto-size search already done
 
 
@@ -107,16 +111,45 @@ class Component:
     def value(self) -> str:
         return self.part.value
 
+    @property
+    def bottom(self) -> bool:
+        return self.hint.side == "bottom"
+
+    @property
+    def both_sides(self) -> bool:
+        """Through-hole parts and mounting holes occupy both sides of the board. Small plated holes
+        (thermal vias under an SMD package) do not make a part through-hole."""
+        fp = self.footprint
+        if fp.attr == "through_hole":
+            return True
+        return any(p.kind in ("thru_hole", "np_thru_hole") and (min(p.drill) if p.drill else max(p.w, p.h)) >= 0.5
+                   for p in fp.pads)
+
 
 @dataclass
 class Net:
     name: str
     pins: list[tuple[str, str]]      # (ref, pad number) -- one entry per pad number
-    klass: str = "Default"           # Default | Power
+    klass: str = "Default"           # Default | Power | Fine
+    supply: bool = False             # a power rail (named like one or listed in power_nets)
 
     @property
     def is_ground(self) -> bool:
         return bool(GROUND_NET_RE.match(self.name))
+
+
+@dataclass
+class DiffPair:
+    name: str
+    p: str                           # positive net (D+)
+    n: str                           # negative net (D-)
+    impedance: float = 90.0          # target differential impedance (ohm); USB 2.0 = 90
+    max_skew: float = 0.5            # allowed length difference (mm)
+    gap: float = 0.15                # resolved edge-to-edge spacing (mm)
+    width: float = 0.25              # resolved track width (mm)
+    est_impedance: float | None = None
+    controlled: bool = False         # True when the stackup lets us hit the impedance (4 layers)
+    auto: bool = False               # detected from net names
 
 
 @dataclass
@@ -129,9 +162,36 @@ class Design:
     warnings: list[str] = field(default_factory=list)
     description: str = ""
     source: Path | None = None
+    diff_pairs: list[DiffPair] = field(default_factory=list)
 
     def net_of(self, ref: str, pad: str) -> str | None:
         return self._pad_net.get((ref, pad))
+
+    @property
+    def copper_layers(self) -> list[str]:
+        return ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"] if self.board.layers == 4 else ["F.Cu", "B.Cu"]
+
+    def plane_nets(self) -> dict[str, str]:
+        """Inner layer -> net poured over it (4-layer boards): In1 is the ground plane, In2 the main
+        supply (the rail with the most pins) unless ``board.planes`` says otherwise."""
+        if self.board.layers != 4:
+            return {}
+        planes = [p for p in self.board.planes if p in self.nets]
+        gnd = next((n.name for n in sorted(self.nets.values(), key=lambda n: -len(n.pins)) if n.is_ground), None)
+        if not planes:
+            rails = sorted((n for n in self.nets.values() if n.supply and not n.is_ground and len(n.pins) >= 2),
+                           key=lambda n: (-len(n.pins), n.name))
+            planes = [p for p in (gnd, rails[0].name if rails else gnd) if p]
+        if not planes:
+            return {}
+        return {"In1.Cu": planes[0], "In2.Cu": planes[1] if len(planes) > 1 else planes[0]}
+
+    def solid_planes(self) -> set[str]:
+        """Inner layers kept free of tracks. In1 (ground) always; In2 only when ``board.planes`` names
+        two nets -- by default In2 is a routing layer whose leftover area is poured with the supply."""
+        if self.board.layers != 4:
+            return set()
+        return {"In1.Cu", "In2.Cu"} if len(self.board.planes) >= 2 else {"In1.Cu"}
 
     def __post_init__(self):
         self._pad_net: dict[tuple[str, str], str] = {}
@@ -253,9 +313,22 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     for dim in (board.width, board.height):
         if dim is not None and not 5 <= dim <= 500:
             errors.append(f"board size {dim} mm is out of range (5..500 mm)")
-    layers = int(b.get("layers", 2))
-    if layers != 2:
-        errors.append("board.layers: only 2-layer boards are supported in this version")
+    try:
+        layers = int(b.get("layers", 2))
+    except (TypeError, ValueError):
+        layers = 0
+    if layers not in (2, 4):
+        errors.append(f"board.layers: 2 or 4, got {b.get('layers')!r}")
+    board.layers = layers if layers in (2, 4) else 2
+    planes = b.get("planes")
+    if planes is not None:
+        planes = [planes] if isinstance(planes, str) else planes
+        if not isinstance(planes, list) or not 1 <= len(planes) <= 2:
+            errors.append("board.planes: up to two net names for In1.Cu and In2.Cu, e.g. [GND, +3V3]")
+        else:
+            board.planes = [str(p) for p in planes]
+            if board.layers != 4:
+                warnings.append("board.planes: inner planes need `layers: 4`; ignored")
     board.thickness = _num(b.get("thickness", 1.6), "board.thickness", errors) or 1.6
     board.margin = _num(b.get("margin", board.margin), "board.margin", errors) or board.margin
     board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
@@ -355,8 +428,9 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         if entry.get("block"):
             hint.block = str(entry["block"])
         side = str(entry.get("side", "top")).lower()
-        if side not in ("top", "front"):
-            errors.append(f"parts.{ref}.side: only top-side placement is supported in this version")
+        if side not in ("top", "front", "bottom", "back"):
+            errors.append(f"parts.{ref}.side: must be top or bottom")
+        hint.side = "bottom" if side in ("bottom", "back") else "top"
         try:
             fp = kicad.footprint(rp.footprint_id)
         except Exception as e:  # already reported by resolve normally
@@ -433,8 +507,8 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
                     pins.append(key)
         if len({r for r, _ in pins}) < 2 and pins:
             warnings.append(f"nets.{net_name}: connects only one part ({pins[0][0]}); is a pin missing?")
-        klass = "Power" if (net_name in power_names or POWER_NET_RE.match(net_name)) else "Default"
-        nets[net_name] = Net(name=net_name, pins=pins, klass=klass)
+        supply = bool(net_name in power_names or POWER_NET_RE.match(net_name))
+        nets[net_name] = Net(name=net_name, pins=pins, klass="Power" if supply else "Default", supply=supply)
 
     # fine-pitch pads: a net whose pads cannot take its class width (track would violate clearance to the
     # neighbouring pad) is demoted -- Power -> Default width, or to the thin "Fine" class (QFN/TSSOP pins)
@@ -458,6 +532,13 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         warnings.append(f"fine-pitch pads: narrower tracks for {', '.join(demoted)} "
                         f"(Fine = {rules.fine_track:g} mm track / {rules.fine_clearance:g} mm clearance)")
 
+    for p in board.planes:
+        if p not in nets:
+            errors.append(f"board.planes: {p!r} is not a net of this design")
+
+    diff_pairs = _parse_diff_pairs(data.get("diff_pairs", "auto"), nets, errors, warnings)
+    _size_diff_pairs(diff_pairs, board, rules, nets, components, pad_owner, warnings)
+
     # required pins
     for c in components.values():
         for req in c.part.required:
@@ -470,4 +551,120 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     if errors:
         raise DesignError(errors, warnings)
     return Design(name=name, board=board, rules=rules, components=components, nets=nets, warnings=warnings,
-                  description=str(data.get("description", "") or ""), source=path)
+                  description=str(data.get("description", "") or ""), source=path, diff_pairs=diff_pairs)
+
+
+_DP_RE = re.compile(r"^(.*?)(D\+|DP)(.*)$", re.IGNORECASE)
+
+
+def _pair_name(p: str, n: str) -> str:
+    i = 0
+    while i < min(len(p), len(n)) and p[i] == n[i]:
+        i += 1
+    j = 0
+    while j < min(len(p), len(n)) - i and p[-1 - j] == n[-1 - j]:
+        j += 1
+    head = p[:i]
+    if head[-1:].upper() == "D":            # the D of D+/DP belongs to the pin, not the bus name
+        head = head[:-1]
+    head = head.rstrip("_-. ")
+    tail = p[len(p) - j:].lstrip("_-. ") if j else ""
+    return "_".join(x for x in (head or "USB", tail) if x)
+
+
+def _parse_diff_pairs(raw, nets: dict[str, Net], errors: list[str], warnings: list[str]) -> list[DiffPair]:
+    """`diff_pairs:` -- a list of [P, N] net names or {nets: [P, N], impedance, max_skew, gap}, or a
+    mapping name -> either. Absent: USB-style names (X_DP/X_DM, X_D+/X_D-, DPn/DMn) are paired
+    automatically; `diff_pairs: []` turns that off."""
+    pairs: list[DiffPair] = []
+    if raw == "auto":
+        used: set[str] = set()
+        for name in sorted(nets):
+            m = _DP_RE.match(name)
+            if not m or name in used or nets[name].supply or nets[name].is_ground:
+                continue
+            pre, tok, suf = m.groups()
+            minus = {"D+": ["D-"], "d+": ["d-"]}.get(tok, [tok[0] + ("M" if tok[1].isupper() else "m"),
+                                                          tok[0] + ("N" if tok[1].isupper() else "n")])
+            partner = next((pre + t + suf for t in minus if pre + t + suf in nets), None)
+            if partner and partner not in used and len(nets[name].pins) >= 2 and len(nets[partner].pins) >= 2:
+                used |= {name, partner}
+                pairs.append(DiffPair(name=_pair_name(name, partner), p=name, n=partner, auto=True))
+        return pairs
+    if not raw:
+        return []
+    items: list[tuple[str | None, object]] = []
+    if isinstance(raw, dict):
+        items = [(str(k), v) for k, v in raw.items()]
+    elif isinstance(raw, list):
+        items = [(None, v) for v in raw]
+    else:
+        errors.append("diff_pairs: expected a list such as [[USB_DP, USB_DM]]")
+        return []
+    seen: set[str] = set()
+    for label, v in items:
+        opts: dict = {}
+        if isinstance(v, dict):
+            opts = v
+            v = v.get("nets")
+        if not (isinstance(v, (list, tuple)) and len(v) == 2):
+            errors.append(f"diff_pairs: {label or v!r}: expected two net names [P, N]")
+            continue
+        p, n = str(v[0]), str(v[1])
+        bad = [x for x in (p, n) if x not in nets]
+        if bad:
+            errors.append(f"diff_pairs: unknown net(s) {', '.join(bad)}")
+            continue
+        if p == n or {p, n} & seen:
+            errors.append(f"diff_pairs: {p}/{n}: a net can only be in one pair")
+            continue
+        seen |= {p, n}
+        dp = DiffPair(name=str(opts.get("name") or label or _pair_name(p, n)), p=p, n=n)
+        for key in ("impedance", "max_skew", "gap"):
+            if opts.get(key) is not None:
+                val = _num(opts[key], f"diff_pairs.{dp.name}.{key}", errors)
+                if val is not None:
+                    setattr(dp, key, val)
+        dp.controlled = "gap" in opts   # remembered: the user fixed the gap
+        pairs.append(dp)
+    return pairs
+
+
+def _size_diff_pairs(pairs: list[DiffPair], board: BoardSpec, rules: Rules, nets: dict[str, Net],
+                     components: dict, pad_owner: dict, warnings: list[str]) -> None:
+    """Pick width/gap per pair. 4-layer boards: solve for the target impedance over the In1 ground
+    plane (JLC04161H-7628 stackup). 2-layer boards cannot control impedance (the reference plane is
+    1.5 mm away), so pairs get the normal track width, a tight gap and length matching only."""
+    if not pairs:
+        return
+    from .impedance import diff_z, outer_microstrip, solve_width
+    m = outer_microstrip(board.layers, board.thickness)
+    for dp in pairs:
+        user_gap = dp.controlled
+        if board.layers == 4:
+            dp.gap = dp.gap if user_gap else 0.15
+            try:
+                dp.width = round(solve_width(dp.impedance, m, gap=dp.gap), 3)
+            except ValueError:
+                dp.width = rules.track
+            dp.controlled = True
+        else:
+            dp.gap = dp.gap if user_gap else max(min(rules.clearance, 0.2), 0.15)
+            dp.width = rules.track
+            dp.controlled = False
+        limits = _pad_track_limits(components, pad_owner, dp.gap)
+        lim = min((limits.get(k, 99.0) for net in (dp.p, dp.n) for k in nets[net].pins), default=99.0)
+        if dp.width > lim + 1e-9:
+            warnings.append(f"diff pair {dp.name}: fine-pitch pads limit the track to {max(lim, 0.127):.3g} mm "
+                            f"(wanted {dp.width:.3g} mm for {dp.impedance:g} ohm)")
+            dp.width = max(round(lim, 3), 0.127)
+        dp.width = max(dp.width, 0.127)
+        dp.est_impedance = round(diff_z(dp.width, dp.gap, m), 1)
+        for net in (dp.p, dp.n):
+            nets[net].klass = "Diff"
+    rules.diff_track = min(dp.width for dp in pairs)
+    rules.diff_gap = min(dp.gap for dp in pairs)
+    auto = [dp for dp in pairs if dp.auto]
+    if auto:
+        warnings.append("differential pairs from net names: " + ", ".join(f"{dp.p}/{dp.n}" for dp in auto) +
+                        " (length-matched; set `diff_pairs: []` to turn off)")

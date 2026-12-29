@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .geometry import Box, inflate, overlaps, rotate, rotate_box, translate_box
+from .geometry import Box, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
 __all__ = ["SilkLabel", "layout_references", "text_size"]
@@ -36,29 +36,39 @@ def _text_box(cx: float, cy: float, text: str, size: float) -> Box:
     return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
 
 
+def _sides(c: Component) -> tuple[str, ...]:
+    return ("top", "bottom") if c.both_sides else (("bottom",) if c.bottom else ("top",))
+
+
 def layout_references(design: Design) -> dict[str, SilkLabel]:
+    """Labels go on the silkscreen of the part's own side; only pads and parts on that side
+    (through-hole ones count for both) are obstacles."""
     comps = [c for c in design.components.values() if c.placed]
-    pad_boxes: list[Box] = []
+    pad_boxes: dict[str, list[Box]] = {"top": [], "bottom": []}
     for c in comps:
         for p in c.footprint.pads:
             if not p.is_copper:
                 continue
-            px, py = rotate(p.x, p.y, c.rot)
-            pw, ph = (p.h, p.w) if int(round(p.angle + c.rot)) % 180 == 90 else (p.w, p.h)
-            pad_boxes.append(inflate((c.x + px - pw / 2, c.y + py - ph / 2, c.x + px + pw / 2, c.y + py + ph / 2), 0.15))
-    courts: dict[str, Box] = {c.ref: inflate(translate_box(rotate_box(c.footprint.courtyard, c.rot), c.x, c.y), -0.1)
-                              for c in comps}
+            px, py = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
+            ang = (c.rot - p.angle) if c.bottom else (c.rot + p.angle)
+            pw, ph = (p.h, p.w) if int(round(ang)) % 180 == 90 else (p.w, p.h)
+            box = inflate((px - pw / 2, py - ph / 2, px + pw / 2, py + ph / 2), 0.15)
+            for side in (("top", "bottom") if p.kind in ("thru_hole", "np_thru_hole") else _sides(c)):
+                pad_boxes[side].append(box)
+    courts: dict[str, list[Box]] = {c.ref: [inflate(b, -0.1) for b in _courts(c)] for c in comps}
     board: Box = (0.3, 0.3, design.board.width - 0.3, design.board.height - 0.3)
-    placed: list[Box] = []
+    placed: dict[str, list[Box]] = {"top": [], "bottom": []}
     out: dict[str, SilkLabel] = {}
     # big parts first: they have the most room and the most visible labels
     order = sorted(comps, key=lambda c: -((c.footprint.courtyard[2] - c.footprint.courtyard[0]) *
                                           (c.footprint.courtyard[3] - c.footprint.courtyard[1])))
+    by_ref = {c.ref: c for c in comps}
     for c in order:
         if c.part.kind == "mechanical":
             continue
+        side = "bottom" if c.bottom else "top"
         size = text_size(c)
-        court = translate_box(rotate_box(c.footprint.courtyard, c.rot), c.x, c.y)
+        court = _court(c)
         cx, cy = (court[0] + court[2]) / 2, (court[1] + court[3]) / 2
         tw = len(c.ref) * size * 0.72 + 0.2
         th = size + 0.2
@@ -74,9 +84,10 @@ def layout_references(design: Design) -> dict[str, SilkLabel]:
             box = _text_box(tx, ty, c.ref, size)
             if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
                 continue
-            if any(overlaps(box, pb) for pb in pad_boxes) or any(overlaps(box, q) for q in placed):
+            if any(overlaps(box, pb) for pb in pad_boxes[side]) or any(overlaps(box, q) for q in placed[side]):
                 continue
-            if (tx, ty) != (cx, cy) and any(overlaps(box, cb) for ref, cb in courts.items() if ref != c.ref):
+            if (tx, ty) != (cx, cy) and any(overlaps(box, cb) for ref, cbs in courts.items()
+                                            if ref != c.ref and side in _sides(by_ref[ref]) for cb in cbs):
                 continue   # don't write on top of another part
             choice = (tx, ty, box)
             break
@@ -84,7 +95,19 @@ def layout_references(design: Design) -> dict[str, SilkLabel]:
             out[c.ref] = SilkLabel(0.0, 0.0, 0.0, size, hidden=True)
             continue
         tx, ty, box = choice
-        placed.append(box)
+        placed[side].append(box)
+        # stored footprint-local: KiCad draws it at footprint position + rotate(local, orientation) on
+        # either side (the back-side mirroring is already part of the stored coordinates)
         lx, ly = rotate(tx - c.x, ty - c.y, -c.rot)
         out[c.ref] = SilkLabel(round(lx, 4), round(ly, 4), 0.0, size)
     return out
+
+
+def _courts(c: Component) -> list[Box]:
+    from .placement import occupancy_local
+    return [translate_box(local_box(b, c.rot, c.bottom), c.x, c.y) for b in occupancy_local(c)]
+
+
+def _court(c: Component) -> Box:
+    bs = _courts(c)
+    return (min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs))

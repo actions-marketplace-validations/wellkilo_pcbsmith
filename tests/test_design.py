@@ -9,7 +9,7 @@ from pcbsmith.board import BoardWriter, write_project
 from pcbsmith.dsn import read_ses, write_dsn
 from pcbsmith.geometry import overlaps, translate_box
 from pcbsmith.parts import PartLibrary
-from pcbsmith.placement import _court, add_mounting_holes, place
+from pcbsmith.placement import _court, _courts, add_mounting_holes, place
 from pcbsmith.spec import DesignError, load_design
 
 from .conftest import EXAMPLES, tiny_spec
@@ -77,16 +77,21 @@ def test_power_classes(kicad_lib):
     assert d.nets["GND"].klass == "Power" and d.nets["LED"].klass == "Default" and d.nets["GND"].is_ground
 
 
-@pytest.mark.parametrize("example", ["usb-c-led.yaml", "esp32c3-weather.yaml"])
+@pytest.mark.parametrize("example", ["usb-c-led.yaml", "esp32c3-weather.yaml", "esp32s3-4layer.yaml"])
 def test_examples_place_without_overlap(kicad_lib, example):
     d = load_design(EXAMPLES / example, kicad=kicad_lib)
     add_mounting_holes(d, kicad_lib)
     place(d)
     boxes = {c.ref: translate_box(_court(c, c.rot), c.x, c.y) for c in d.components.values()}
+    rects = {c.ref: [translate_box(r, c.x, c.y) for r in _courts(c, c.rot)] for c in d.components.values()}
     refs = sorted(boxes)
+    comps = d.components
     for i, a in enumerate(refs):
         for b in refs[i + 1:]:
-            assert not overlaps(boxes[a], boxes[b]), (a, b)
+            ca, cb = comps[a], comps[b]
+            if ca.bottom != cb.bottom and not (ca.both_sides or cb.both_sides):
+                continue          # opposite sides of the board
+            assert not any(overlaps(ra, rb) for ra in rects[a] for rb in rects[b]), (a, b)
     for c in d.components.values():
         if not c.hint.edge:
             bx = boxes[c.ref]

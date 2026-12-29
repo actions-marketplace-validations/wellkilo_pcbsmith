@@ -83,13 +83,19 @@ def cmd_build(a) -> int:
         _print_json(d)
     else:
         out = Path(report.out_dir)
+        layers = report.board.get("layers", 2)
         print(("✅ " if report.ok else "⚠️  ") + f"{report.name}: "
-              f"{report.board['width_mm']:g}×{report.board['height_mm']:g} mm, "
+              f"{report.board['width_mm']:g}×{report.board['height_mm']:g} mm" +
+              (f", {layers} layers" if layers != 2 else "") + ", "
               f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / "
               f"{report.drc['unconnected']} unconnected" +
               (f", ERC {report.erc.get('errors')} errors" if report.erc else "") +
               (f", {report.routing.get('track_length_mm')} mm track, {report.routing.get('vias')} vias"
                if report.routing else ""))
+        for p in report.diff_pairs:
+            imp = f", ≈{p['estimated_ohm']:g} Ω" if p.get("impedance_controlled") else ""
+            print(f"   {'✓' if p['ok'] else '✗'} pair {p['name']}: {p['length_mm'][0]:g}/{p['length_mm'][1]:g} mm, "
+                  f"skew {p['skew_mm']:g} mm (max {p['max_skew_mm']:g}){imp}")
         for k, v in report.outputs.items():
             print(f"   {k:14s} {out / v}")
         for x in report.drc.get("errors_detail", []) + report.drc.get("unconnected_detail", []):

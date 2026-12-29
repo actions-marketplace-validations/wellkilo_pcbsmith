@@ -13,8 +13,11 @@ board:
   size: [40, 30]                  # mm (width, height). Omit to auto-size.
   mounting_holes: m3              # optional: four M3 holes in the corners
   corner_radius: 1                # optional rounded corners (mm)
-  ground_pour: true               # GND copper pour on both layers (default true)
+  ground_pour: true               # GND copper pour on the outer layers (default true)
   margin: 0.8                     # keep-out from the board edge for parts (mm)
+  layers: 2                       # 2 or 4. 4 = JLC04161H-7628 stackup: In1 solid GND plane,
+                                  # In2 signals + main supply pour (In2 becomes a solid plane too
+  # planes: [GND, 3V3]            #   when two plane nets are given here)
 
 rules:                            # optional; defaults are JLCPCB-safe
   track: 0.25                     # signal track width (mm)
@@ -47,6 +50,7 @@ parts:                            # reference -> part. References: letters + num
   #   near: U1  or  near: U1.VIN      keep close to a part or one of its pins (decoupling caps!)
   #   at: [x, y]  or  [x, y, rot]     fixed position in mm from the top-left corner
   #   rot: 90                         fixed rotation (degrees, counter-clockwise)
+  #   side: bottom                    mount on the back (decoupling caps under an IC, pull-ups, ...)
   #   block: Power                    schematic group (default: each IC with its support parts)
   # other keys: value, lcsc (override), dnp: true (not assembled), package ("0603"/"0805")
 
@@ -55,6 +59,12 @@ nets:                             # net name -> list of REF.PIN
   3V3: [U1.VOUT, C1.1, R1.1]
   # names matching GND/VCC/VDD/VBUS/3V3/5V/VIN/VOUT/VBAT... get power track widths;
   # list extra ones in `power_nets: [MOTOR_V]`
+
+diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
+  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
+  # lengths are matched after routing (serpentines) and checked by KiCad DRC (skew rule).
+  # 4-layer boards: width/gap solved for the impedance over the In1 ground plane (gap: 0.15 default);
+  # 2-layer boards cannot control impedance (plane 1.5 mm away) -- tight coupling + length matching only.
 
 Pin names: `pcbsmith parts show <part>` lists them. Multi-unit symbols (e.g. dual op-amps)
 use unit suffixes: +A, -A, +B, -B. Names with a slash (IO20/RXD) also answer to each half.
@@ -89,6 +99,7 @@ def spec_json_schema() -> dict:
             "near": {"type": "string"},
             "at": {"type": "array", "items": num, "minItems": 2, "maxItems": 3},
             "rot": num,
+            "side": {"type": "string", "enum": ["top", "bottom"]},
             "block": {"type": "string"},
         },
         "anyOf": [{"required": ["part"]}, {"required": ["symbol"]}, {"required": ["footprint"]}],
@@ -105,7 +116,8 @@ def spec_json_schema() -> dict:
                 "size": {"type": "array", "items": num, "minItems": 2, "maxItems": 2},
                 "mounting_holes": {"type": ["string", "boolean"]},
                 "corner_radius": num, "ground_pour": {"type": "boolean"}, "margin": num,
-                "thickness": num, "layers": {"type": "integer", "enum": [2]}}},
+                "thickness": num, "layers": {"type": "integer", "enum": [2, 4]},
+                "planes": {"type": "array", "items": {"type": "string"}, "maxItems": 2}}},
             "rules": {"type": "object", "properties": {
                 "track": num, "power_track": num, "clearance": num, "edge_clearance": num, "placement_gap": num,
                 "via": {"type": "object", "properties": {"diameter": num, "drill": num}}}},
@@ -114,5 +126,7 @@ def spec_json_schema() -> dict:
             "nets": {"type": "object", "additionalProperties": {
                 "type": "array", "items": {"type": "string", "pattern": "^[A-Za-z]+[0-9]+\\..+$"}}},
             "power_nets": {"type": "array", "items": {"type": "string"}},
+            "diff_pairs": {"description": "list of [P, N] net names, or name -> {nets: [P, N], impedance, max_skew, gap}",
+                           "type": ["array", "object"]},
         },
     }

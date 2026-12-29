@@ -44,7 +44,10 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (with *basic*/*extended* status), **all ~23k KiCad symbols and footprints** with pin names
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
   footprint, pin names and 3D model automatically.
-* **Manufacturable by default**: JLCPCB 2-layer design rules, edge connectors facing outwards,
+* **2 or 4 layers, both sides**: `layers: 4` adds a solid ground plane (JLCPCB's JLC04161H-7628
+  stackup), `side: bottom` puts parts on the back, and USB pairs become **length-matched differential
+  pairs** (90 Ω width/gap solved for the stackup) — the skew is re-checked by KiCad's own DRC.
+* **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
   readable silkscreen, JLCPCB-format BOM and pick-and-place files, live stock check before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
@@ -158,6 +161,17 @@ nets:
   LED:  [R3.2, D1.A]
 ```
 
+Four layers, parts on the back and differential pairs are a few more keys
+([`examples/esp32s3-4layer.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml)):
+
+```yaml
+board: {layers: 4}                    # In1 = solid GND plane, In2 = signals + 3V3 pour (JLC04161H-7628)
+parts:
+  C3: {part: capacitor, value: 22uF, near: U1.3V3, side: bottom}   # on the back, under the module
+diff_pairs:
+  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}    # sized for 90 Ω, length-matched
+```
+
 `pcbsmith schema` prints the full reference. Mistakes come back as fixes, all at once:
 
 ```text
@@ -192,7 +206,13 @@ nets:
   crystal and LEDs; or your own `block:` names) drawn with real KiCad symbols, power and ground symbols,
   net labels and no-connect flags; `kicad-cli` runs ERC and exports a PDF. Footprints are linked to their
   symbols, so DRC also checks schematic/PCB parity.
-* **Checking & outputs** — `kicad-cli` fills the GND pour, runs DRC with JLCPCB rules, plots Gerbers and
+* **Layers & sides** — back-side parts are mirrored exactly the way KiCad flips a footprint, and placement
+  keeps one occupancy map per side (through-hole parts block both). On 4 layers, In1 is a solid GND plane
+  (every ground pin gets its own via), In2 carries signals plus a pour of the main supply.
+* **Differential pairs** — pair nets get their own class (width/gap from a Hammerstad–Jensen microstrip
+  model on 4 layers). After routing, the shorter net gets serpentine bumps on the side away from its
+  partner, checked against all other copper; a `.kicad_dru` skew rule lets KiCad DRC verify the result.
+* **Checking & outputs** — `kicad-cli` fills the copper pours, runs DRC with JLCPCB rules, plots Gerbers and
   drill files and renders 3D previews. BOM/CPL are written in JLCPCB's format with rotation corrections.
 
 ## How it compares
@@ -208,18 +228,22 @@ pcbsmith happily coexists with these: its output is a plain KiCad project.
 
 ## Limitations
 
-2-layer boards, top-side parts, no length/impedance-matched routing (fine for USB full-speed, I²C,
-SPI, UART — not for DDR, PCIe or RF matching networks). Autorouted boards are a strong start; review power
-and safety-critical designs.
+Up to 4 layers. Differential pairs are routed net by net and then length-matched, not routed as coupled
+pairs, and impedance numbers are closed-form estimates — fine for USB 2.0, CAN, RS-485, LVDS at modest
+speeds, not for DDR, PCIe or RF matching networks (order JLCPCB impedance control for guaranteed values).
+Autorouted boards are a strong start; review power and safety-critical designs.
 
 ## Roadmap
 
 - [x] KiCad schematic generation from the spec (ERC + PDF + PCB parity)
 - [x] nicer schematic layout (functional blocks, power symbols)
 - [x] import any LCSC part (footprint + pin names + 3D model) by part number
-- [ ] 4-layer boards and bottom-side placement
-- [ ] differential pairs / length matching for USB HS
-- [ ] more curated parts and reference circuits (RP2040, STM32, CH32V, chargers, motor drivers)
+- [x] 4-layer boards (solid GND plane, JLC04161H-7628 stackup) and bottom-side placement
+- [x] differential pairs: impedance-sized width/gap, length matching, KiCad skew check
+- [x] more curated parts and reference circuits (RP2040, STM32, CH32V, chargers, motor drivers)
+- [ ] coupled differential-pair routing (keep both nets side by side, not just length-matched)
+- [ ] 6-layer stackups, blind/buried vias
+- [ ] web playground: paste a spec, get a board in the browser
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

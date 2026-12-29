@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+- **4-layer boards** (`board.layers: 4`): JLCPCB JLC04161H-7628 stackup written into the board,
+  In1 = solid GND plane (Freerouting gives every ground pin its own via; exposed pads may take a
+  via-in-pad), In2 = routing layer with a pour of the main supply (or a second solid plane with
+  `board.planes: [GND, 3V3]`), Gerbers include the inner layers.
+- **Back-side parts** (`side: bottom`): footprints mirrored exactly like KiCad flips them (pads,
+  graphics, texts, chamfers, custom pads, zones), per-side placement occupancy (through-hole parts
+  block both sides, thermal-via fields only where the vias are), back silkscreen, CPL `Bottom` layer
+  with mirrored JLCPCB rotation.
+- **Differential pairs** (`diff_pairs:`, or detected from USB names such as `USB_DP/USB_DM`): own
+  net class, width/gap solved for the target impedance on 4-layer boards (Hammerstad–Jensen +
+  IPC-2141 coupling), serpentine length matching after routing, a `.kicad_dru` skew rule so KiCad
+  DRC verifies it, and per-pair lengths/skew/impedance in `report.json`.
+- Placement uses the exact courtyard shape of T/L-shaped footprints (an ESP32 module plus its
+  antenna keep-out is two rectangles), and edge-facing parts only claim the board up to their front
+  face: the ESP32-C3 example shrank from 53×39 to 49×36 mm.
+- Fix: footprint keep-out zones (e.g. ESP32 antenna keep-outs) are now written in board
+  coordinates, as KiCad expects. Before, they ended up off the board and the GND pour filled
+  under the antenna.
+- New example `esp32s3-4layer` (USB-C + ESD + 90 Ω USB pair, parts on both sides); 16 more curated
+  parts and 6 more reference circuits (STM32F103, CH32V003, LiPo charger, motor driver, WS2812 bar,
+  LCSC import); schematic functional blocks and power symbols; import any LCSC part by number.
+
 ## 0.1.0 — first public version
 
 - YAML/JSON design spec with all-at-once validation and fix-it error messages.
