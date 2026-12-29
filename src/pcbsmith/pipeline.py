@@ -16,6 +16,7 @@ from .dsn import read_ses, track_length, write_dsn
 from .fab import assembly_lines, write_bom, write_cpl, zip_dir
 from .kicad import DrcReport, KiCadCli
 from .kicadlib import KiCadLibrary
+from .pairroute import route_pairs
 from .parts import PartLibrary
 from .placement import add_mounting_holes, place
 from .router import Freerouting
@@ -67,7 +68,7 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
     """Concrete next steps an agent (or a human) can apply to the spec."""
     tips: list[str] = []
     if unrouted:
-        more = ("" if design.board.layers == 4 else
+        more = ("" if design.board.layers >= 4 else
                 ", or switch to `board: {layers: 4}` (a solid ground plane frees most of the routing space)")
         tips.append(f"{unrouted} connection(s) could not be routed: enlarge board.size by ~15% "
                     f"(currently {design.board.width:g}x{design.board.height:g} mm), raise rules.placement_gap, "
@@ -97,6 +98,26 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
             tips.append(f"Fix DRC error '{v.type}': {v.description}")
             break
     return tips
+
+
+def _has_track(tracks: list, t) -> bool:
+    """Freerouting normally hands protected wiring back in the session; compare with a little slack."""
+    def close(a, b):
+        return len(a) == len(b) and all(abs(p[0] - q[0]) < 2e-3 and abs(p[1] - q[1]) < 2e-3 for p, q in zip(a, b))
+    return any(o.net == t.net and o.layer == t.layer and (close(o.points, t.points) or close(o.points[::-1], t.points))
+               for o in tracks)
+
+
+def _add_coupling(report: BuildReport, pair_routes: list) -> None:
+    by_name = {pr.pair: pr for pr in pair_routes}
+    for d in report.diff_pairs:
+        pr = by_name.get(d["name"])
+        if pr is None:
+            continue
+        d["coupled_joints"] = pr.joints
+        d["coupled_length_mm"] = round(pr.coupled_length, 2)
+        if pr.skipped:
+            d["coupled_notes"] = pr.skipped
 
 
 def _stage(report: BuildReport, name: str):
@@ -150,15 +171,37 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
         write_project(design, out / f"{design.name}.kicad_pro")
         if not opt.route:
             break
+        pair_routes = []
+        if any(dp.coupled for dp in design.diff_pairs):
+            with _stage(report, "pairs" if attempt == 0 else f"pairs (retry {attempt})"):
+                log("routing differential pairs side by side")
+                pair_routes = route_pairs(design)
+        prerouted = [t for pr in pair_routes for t in pr.tracks]
         with _stage(report, "route" if attempt == 0 else f"route (retry {attempt})"):
             log("routing with Freerouting")
-            dsn = write_dsn(design, out / f"{design.name}.dsn")
+            dsn = write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted)
             fr = Freerouting.locate()
             run = fr.route(dsn, out / f"{design.name}.ses", passes=opt.passes, optimize=opt.optimize_routes)
             tracks, vias = [], []
+            if prerouted and (not run.ok or run.unrouted):
+                # the autorouter could not finish around the coupled pairs: route this placement again
+                # without them (pairs then only get length-matched, as before) before growing the board
+                log("autorouting around the coupled pairs failed; routing them with everything else")
+                retry = fr.route(write_dsn(design, out / f"{design.name}.dsn"), out / f"{design.name}.ses",
+                                 passes=opt.passes, optimize=opt.optimize_routes)
+                if retry.ok and (not retry.unrouted or not run.ok or retry.unrouted < (run.unrouted or 0)):
+                    run, prerouted = retry, []
+                    for pr in pair_routes:
+                        pr.skipped.append("dropped: the autorouter could not finish the board around the pair")
+                        pr.tracks, pr.joints = [], 0
+                else:
+                    write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted)
+                    run = fr.route(out / f"{design.name}.dsn", out / f"{design.name}.ses", passes=opt.passes,
+                                   optimize=opt.optimize_routes)
             if run.ok:
                 ses = read_ses(out / f"{design.name}.ses", design)
                 tracks, vias = ses.tracks, ses.vias
+                tracks += [t for t in prerouted if not _has_track(tracks, t)]
             unrouted = run.unrouted
             report.routing = {"ok": run.ok and not unrouted, "unrouted": unrouted, "seconds": run.seconds,
                               "segments": sum(max(len(t.points) - 1, 0) for t in tracks), "vias": len(vias),
@@ -182,6 +225,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             log("matching differential pair lengths")
             pair_results = match_pairs(design, tracks, vias)
             report.diff_pairs = [p.to_dict() for p in pair_results]
+            _add_coupling(report, pair_routes)
             if report.routing:
                 report.routing["track_length_mm"] = round(track_length(tracks), 1)
             for p in pair_results:
@@ -229,6 +273,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 second.meanders += first.meanders
             pair_results = again
             report.diff_pairs = [p.to_dict() for p in pair_results]
+            _add_coupling(report, pair_routes)
             writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
                                  schematic=have_sch)
             writer.write(board_path)
@@ -294,6 +339,13 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     return report
 
 
+def _stackup_note(layers: int, pairs: bool) -> str:
+    from .board import STACKUPS
+    if layers not in STACKUPS:
+        return ""
+    return f", stackup {STACKUPS[layers][0]}" + (" — add impedance control for the diff pairs" if pairs else "")
+
+
 def render_markdown(r: BuildReport) -> str:
     status = "✅ all checks passed" if r.ok else "⚠️ needs attention"
     b = r.board
@@ -336,7 +388,7 @@ def render_markdown(r: BuildReport) -> str:
               "review the schematic PDF and the design notes above before ordering.", "",
               f"1. Upload `{r.outputs.get('gerbers_zip', 'gerbers.zip')}` at https://jlcpcb.com "
               f"({b.get('layers', 2)} layers, 1.6 mm"
-              f"{', stackup JLC04161H-7628 — add impedance control for the diff pairs' if b.get('layers') == 4 and r.diff_pairs else ''}).",
+              f"{_stackup_note(b.get('layers', 2), bool(r.diff_pairs))}).",
               f"2. For assembly enable *PCB Assembly*, then upload `{r.outputs.get('bom', 'bom.csv')}` and "
               f"`{r.outputs.get('cpl', 'cpl.csv')}`.", ""]
     return "\n".join(lines)

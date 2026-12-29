@@ -37,15 +37,22 @@ LAYERS_2 = [
     (31, "F.CrtYd", "user", "F.Courtyard"), (29, "B.CrtYd", "user", "B.Courtyard"),
     (35, "F.Fab", "user"), (33, "B.Fab", "user"),
 ]
-# inner copper of a 4-layer board: "power" = solid plane (no tracks), "mixed" = tracks + supply pour
-LAYERS_INNER = [(4, "In1.Cu", "power"), (6, "In2.Cu", "mixed")]
+# inner copper layers (KiCad numbering): "power" = solid plane (no tracks), "mixed" = tracks + pour
+LAYERS_INNER = [(4, "In1.Cu"), (6, "In2.Cu"), (8, "In3.Cu"), (10, "In4.Cu")]
 
-# JLCPCB's default 1.6 mm 4-layer stackup (JLC04161H-7628): 1 oz outer, 0.5 oz inner copper
-STACKUP_4 = [
+# JLCPCB's default 1.6 mm stackups: 1 oz outer, 0.5 oz inner copper
+STACKUP_4 = [   # JLC04161H-7628
     ("F.Cu", "copper", 0.035), ("dielectric 1", "prepreg", 0.2104, 4.4), ("In1.Cu", "copper", 0.0152),
     ("dielectric 2", "core", 1.065, 4.6), ("In2.Cu", "copper", 0.0152), ("dielectric 3", "prepreg", 0.2104, 4.4),
     ("B.Cu", "copper", 0.035),
 ]
+STACKUP_6 = [   # JLC06161H-2116
+    ("F.Cu", "copper", 0.035), ("dielectric 1", "prepreg", 0.2234, 4.137), ("In1.Cu", "copper", 0.0152),
+    ("dielectric 2", "core", 0.3, 4.6), ("In2.Cu", "copper", 0.0152), ("dielectric 3", "prepreg", 0.4168, 4.4),
+    ("In3.Cu", "copper", 0.0152), ("dielectric 4", "core", 0.3, 4.6), ("In4.Cu", "copper", 0.0152),
+    ("dielectric 5", "prepreg", 0.2234, 4.137), ("B.Cu", "copper", 0.035),
+]
+STACKUPS = {4: ("JLC04161H-7628", STACKUP_4), 6: ("JLC06161H-2116", STACKUP_6)}
 GRAPHIC_POINTS = ("start", "end", "mid", "center", "xy")
 
 
@@ -91,6 +98,16 @@ class Via:
     y: float
     diameter: float
     drill: float
+    layers: tuple[str, str] = ("F.Cu", "B.Cu")    # first and last copper layer it connects
+
+    def kind(self, copper: list[str]) -> str:
+        """through | micro (adjacent layers, one of them outer) | blind (outer to inner) | buried."""
+        a, b = sorted((copper.index(self.layers[0]), copper.index(self.layers[1])))
+        if a == 0 and b == len(copper) - 1:
+            return "through"
+        if b - a == 1 and (a == 0 or b == len(copper) - 1):
+            return "micro"
+        return "blind" if a == 0 or b == len(copper) - 1 else "buried"
 
 
 def board_to_kicad(x: float, y: float) -> tuple[float, float]:
@@ -454,30 +471,35 @@ class BoardWriter:
                 ex, ey = board_to_kicad(bx, by)
                 out.append(["segment", ["start", sx, sy], ["end", ex, ey], ["width", _r(t.width)],
                             ["layer", QStr(t.layer)], self._net_ref(t.net), ["uuid", _uuid(f"{self.design.name}/seg{n}")]])
+        copper = self.design.copper_layers
         for i, v in enumerate(self.vias):
             vx, vy = board_to_kicad(v.x, v.y)
-            out.append(["via", ["at", vx, vy], ["size", _r(v.diameter)], ["drill", _r(v.drill)],
-                        ["layers", QStr("F.Cu"), QStr("B.Cu")], self._net_ref(v.net),
-                        ["uuid", _uuid(f"{self.design.name}/via{i}")]])
+            kind = v.kind(copper)
+            head = ["via"] if kind == "through" else ["via", "blind" if kind == "buried" and self.kicad_major < 10 else kind]
+            out.append(head + [["at", vx, vy], ["size", _r(v.diameter)], ["drill", _r(v.drill)],
+                               ["layers", QStr(v.layers[0]), QStr(v.layers[1])], self._net_ref(v.net),
+                               ["uuid", _uuid(f"{self.design.name}/via{i}")]])
         return out
 
     # ------------------------------------------------------------------ board
     def layer_table(self) -> list[tuple]:
-        if self.design.board.layers == 4:
+        copper = self.design.copper_layers
+        if len(copper) > 2:
             solid = self.design.solid_planes()
-            inner = [(n, name, "power" if name in solid else "mixed") for n, name, _ in LAYERS_INNER]
+            inner = [(n, name, "power" if name in solid else "mixed") for n, name in LAYERS_INNER if name in copper]
             return LAYERS_2[:1] + inner + LAYERS_2[1:]
         return LAYERS_2
 
     def stackup_nodes(self) -> list[list]:
-        """Physical stackup (4-layer only): JLCPCB's JLC04161H-7628, used for impedance and 3-D views."""
-        if self.design.board.layers != 4:
+        """Physical stackup of multilayer boards (JLCPCB's defaults), used for impedance and 3-D views."""
+        if self.design.board.layers not in STACKUPS:
             return []
+        _, layers = STACKUPS[self.design.board.layers]
         st: list = ["stackup",
                     ["layer", QStr("F.SilkS"), ["type", QStr("Top Silk Screen")]],
                     ["layer", QStr("F.Paste"), ["type", QStr("Top Solder Paste")]],
                     ["layer", QStr("F.Mask"), ["type", QStr("Top Solder Mask")], ["thickness", 0.01]]]
-        for name, kind, thick, *er in STACKUP_4:
+        for name, kind, thick, *er in layers:
             node = ["layer", QStr(name), ["type", QStr(kind)], ["thickness", thick]]
             if er:
                 node += [["material", QStr("FR4")], ["epsilon_r", er[0]], ["loss_tangent", 0.02]]
@@ -571,7 +593,7 @@ def write_project(design: Design, path: str | Path) -> Path:
                     "min_silk_clearance": 0.0, "min_text_height": 0.6, "min_text_thickness": 0.08,
                     "min_microvia_diameter": 0.2, "min_microvia_drill": 0.1, "min_groove_width": 0.0,
                     "min_resolved_spokes": 1, "max_error": 0.005, "solder_mask_to_copper_clearance": 0.0,
-                    "allow_blind_buried_vias": False, "allow_microvias": False, "use_height_for_length_calcs": True,
+                    "allow_blind_buried_vias": r.hdi, "allow_microvias": r.hdi, "use_height_for_length_calcs": True,
                 },
                 "track_widths": [0.0, r.track, r.power_track],
                 "via_dimensions": [{"diameter": 0.0, "drill": 0.0}, {"diameter": r.via_diameter, "drill": r.via_drill}],
@@ -611,10 +633,12 @@ def write_project(design: Design, path: str | Path) -> Path:
 
 def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path | None:
     """Custom DRC rules (.kicad_dru, picked up by KiCad next to the project): differential-pair
-    skew limits, so KiCad's own DRC verifies the length matching."""
+    skew limits, so KiCad's own DRC verifies the length matching, and the HDI via limits (JLCPCB:
+    0.1 mm laser holes with 0.075 mm rings) when blind/buried vias are on."""
     pairs = design.diff_pairs if pairs is None else pairs
     path = Path(path)
-    if not pairs:
+    r = design.rules
+    if not pairs and not r.hdi:
         if path.exists():
             path.unlink()
         return None
@@ -623,6 +647,15 @@ def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path |
         cond = f"A.NetName == '{dp.p}' || A.NetName == '{dp.n}'"
         lines += [f'(rule "diff pair {dp.name}: skew"', f'  (condition "{cond}")',
                   f"  (constraint skew (max {dp.max_skew:g}mm)))"]
+    if r.hdi:
+        (mpad, mhole), (bpad, bhole) = r.micro_via, r.buried_via
+        lines += ['(rule "HDI laser microvias"', "  (condition \"A.Type == 'Via' && A.Via_Type == 'Micro'\")",
+                  f"  (constraint via_diameter (min {mpad:g}mm))", f"  (constraint hole_size (min {mhole:g}mm))",
+                  f"  (constraint annular_width (min {(mpad - mhole) / 2 - 0.001:g}mm)))",
+                  '(rule "HDI buried vias"',
+                  "  (condition \"A.Type == 'Via' && A.Via_Type != 'Through' && A.Via_Type != 'Micro'\")",
+                  f"  (constraint via_diameter (min {bpad:g}mm))", f"  (constraint hole_size (min {bhole:g}mm))",
+                  f"  (constraint annular_width (min {(bpad - bhole) / 2 - 0.001:g}mm)))"]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 

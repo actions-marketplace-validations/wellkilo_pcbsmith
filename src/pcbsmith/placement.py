@@ -157,9 +157,11 @@ class _Placer:
         self.board: Box = (0.0, 0.0, width, height)
         self.boxes: dict[str, Box] = {}        # placed courtyard bounding boxes (board-local)
         self.rects: dict[str, list[Box]] = {}  # the exact courtyard rectangles, on the part's own side
+        self.resv: dict[str, list[Box]] = {}   # differential-pair escapes kept free in front of pins
         self.thru: dict[str, Box] = {}         # what through-hole pins/vias block on the other side
         self.net_weight: dict[str, float] = {}
         self.comp_nets: dict[str, list[str]] = {r: [] for r in design.components}
+        self.pair_sites = _pair_sites(design)    # ref -> [(pair name, local outward direction)]
         for net in design.nets.values():
             refs = {r for r, _ in net.pins}
             if len(refs) < 2:
@@ -184,6 +186,14 @@ class _Placer:
     def rects_at(self, c: Component, x: float, y: float, rot: float) -> list[Box]:
         return [translate_box(b, x, y) for b in _courts(c, rot)]
 
+    def resv_at(self, c: Component, x: float, y: float, rot: float) -> list[Box]:
+        return [translate_box(local_box(b, rot, c.bottom), x, y) for b in c.reserved]
+
+    def related(self, a: str, b: str) -> bool:
+        """Both parts carry the same differential pair: each may sit in the other's pair escape."""
+        na = {s[0] for s in self.pair_sites.get(a, [])}
+        return bool(na & {s[0] for s in self.pair_sites.get(b, [])})
+
     def thru_at(self, c: Component, x: float, y: float, rot: float) -> Box | None:
         t = _through_local(c, rot)
         return translate_box(t, x, y) if t is not None else None
@@ -195,7 +205,9 @@ class _Placer:
         t = self.thru.get(ref)
         return [t] if t is not None else []
 
-    def obstacles(self, c: Component, side: str, gap: float) -> list[Box]:
+    def obstacles(self, c: Component, side: str, gap: float, reserved: bool = True) -> list[Box]:
+        """Inflated boxes ``c`` must stay out of: placed parts' courtyards (or their through-hole
+        footprint on the far side) and -- unless both carry the same pair -- their pair escapes."""
         target = c.hint.near.split(".")[0] if c.hint.near else None
         out = []
         for ref in self.boxes:
@@ -203,10 +215,12 @@ class _Placer:
                 continue
             g = self.d.rules.near_gap if ref == target else gap
             out += [inflate(b, g) for b in self.occupied(ref, side)]
+            if reserved and _side(self.d.components[ref]) == side and not self.related(c.ref, ref):
+                out += [inflate(b, g) for b in self.resv.get(ref, [])]
         return out
 
     def feasible(self, c: Component, box: Box, edge_part: bool = False, thru: Box | None = None,
-                 rects: list[Box] | None = None) -> bool:
+                 rects: list[Box] | None = None, pose: tuple[float, float, float] | None = None) -> bool:
         if edge_part:
             if not contains(self.board, inflate(box, -1e-6)) and not self._edge_ok(box):
                 return False
@@ -215,6 +229,7 @@ class _Placer:
         g = self.gap
         target = c.hint.near.split(".")[0] if c.hint.near else None
         mine_by_side = ((rects or [box], _side(c)), ([thru] if thru is not None else [], _far_side(c)))
+        my_resv = self.resv_at(c, *pose) if pose is not None else []
         for ref in self.boxes:
             if ref == c.ref:
                 continue
@@ -224,6 +239,16 @@ class _Placer:
                     for other in self.occupied(ref, side):
                         if overlaps(inflate(m, gap / 2), inflate(other, gap / 2)):
                             return False
+            if self.related(c.ref, ref):
+                continue
+            o = self.d.components[ref]
+            theirs = self.resv.get(ref, []) if _side(o) == _side(c) else []
+            for m in rects or [box]:
+                if any(overlaps(inflate(m, gap / 2), inflate(r, gap / 2)) for r in theirs):
+                    return False
+            for r in my_resv:
+                if any(overlaps(inflate(r, gap / 2), inflate(other, gap / 2)) for other in self.occupied(ref, _side(c))):
+                    return False
         return True
 
     def _edge_ok(self, box: Box) -> bool:
@@ -271,6 +296,57 @@ class _Placer:
             tx, ty = self._near_target(c.hint.near)
             if tx is not None:
                 total += NEAR_WEIGHT * math.hypot(x - tx, y - ty)
+        if c.ref in self.pair_sites:
+            total += self._facing_penalty(self._facing_terms(c, rot), x, y)
+        return total
+
+    def _facing_terms(self, c: Component, rot: float) -> list:
+        """For each differential pair: this part's P/N pin couples at ``rot`` (relative to its origin)
+        and, per other placed part on the pair, that part's couples in board coordinates."""
+        out = []
+        mine_by_pair: dict[str, list] = {}
+        for name, a, b, d in self.pair_sites.get(c.ref, []):
+            mine_by_pair.setdefault(name, []).append((
+                to_board(a.x, a.y, 0.0, 0.0, rot, c.bottom), to_board(b.x, b.y, 0.0, 0.0, rot, c.bottom),
+                _unit(rotate(d[0], -d[1] if c.bottom else d[1], rot))))
+        for name, mine in mine_by_pair.items():
+            targets = []
+            for ref, sites in self.pair_sites.items():
+                o = self.d.components[ref]
+                if ref == c.ref or not o.placed:
+                    continue
+                theirs = [(to_board(a.x, a.y, o.x, o.y, o.rot, o.bottom), to_board(b.x, b.y, o.x, o.y, o.rot, o.bottom),
+                           _unit(rotate(d[0], -d[1] if o.bottom else d[1], o.rot)))
+                          for n2, a, b, d in sites if n2 == name]
+                if theirs:
+                    targets.append(theirs)
+            if targets:
+                out.append((mine, targets))
+        return out
+
+    @staticmethod
+    def _facing_penalty(terms, x: float, y: float) -> float:
+        """Each other end of a pair costs up to PAIR_FACING_WEIGHT unless one of this part's pin
+        couples faces it with the right polarity (P on the same side at both ends), so the pair can
+        run straight between them without crossing over."""
+        def left(d, base, p):
+            return d[0] * (p[1] - base[1]) - d[1] * (p[0] - base[0]) < 0
+
+        total = 0.0
+        for mine, targets in terms:
+            for theirs in targets:
+                best = -1.0
+                for pa, pb, da in mine:
+                    pa = (pa[0] + x, pa[1] + y)
+                    pb = (pb[0] + x, pb[1] + y)
+                    ma = ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2)
+                    for qa, qb, db in theirs:
+                        mb = ((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)
+                        if left(da, ma, pa) != left((-db[0], -db[1]), mb, qa):
+                            continue
+                        v = _unit((mb[0] - ma[0], mb[1] - ma[1]))
+                        best = max(best, da[0] * v[0] + da[1] * v[1])
+                total += PAIR_FACING_WEIGHT * (1 - best) / 2
         return total
 
     def _near_target(self, near: str) -> tuple[float | None, float | None]:
@@ -305,6 +381,7 @@ class _Placer:
         c.x, c.y, c.rot, c.placed = round(x, 4), round(y, 4), rot % 360, True
         self.boxes[c.ref] = self.box_at(c, c.x, c.y, c.rot)
         self.rects[c.ref] = self.rects_at(c, c.x, c.y, c.rot)
+        self.resv[c.ref] = self.resv_at(c, c.x, c.y, c.rot)
         thru = self.thru_at(c, c.x, c.y, c.rot)
         if thru is not None:
             self.thru[c.ref] = thru
@@ -313,6 +390,7 @@ class _Placer:
         c.placed = False
         self.boxes.pop(c.ref, None)
         self.rects.pop(c.ref, None)
+        self.resv.pop(c.ref, None)
         self.thru.pop(c.ref, None)
 
     def ideal_point(self, c: Component, rot: float) -> tuple[float, float]:
@@ -370,6 +448,7 @@ class _Placer:
             tx, ty = self._near_target(c.hint.near)
             if tx is not None:
                 near = (tx, ty)
+        facing = self._facing_terms(c, rot) if c.ref in self.pair_sites else []
 
         def cost(x: float, y: float) -> float:
             total = 0.0
@@ -380,6 +459,8 @@ class _Placer:
                 total += w * ((b - a) + (f - e))
             if near is not None:
                 total += NEAR_WEIGHT * math.hypot(x - near[0], y - near[1])
+            if facing:
+                total += self._facing_penalty(facing, x, y)
             return total
         return cost
 
@@ -391,10 +472,14 @@ class _Placer:
         # Parts on the other side of the board only matter where their pins/vias go through.
         obstacles = self.obstacles(c, _side(c), self.gap)
         far = self.obstacles(c, _far_side(c), self.gap)
+        # my own pair escapes must not land on unrelated parts
+        resv_obs = [inflate(b, self.gap) for ref in self.boxes if ref != c.ref and not self.related(c.ref, ref)
+                    for b in self.occupied(ref, _side(c))] if c.reserved else []
         inner = self.inner
         R = max_radius if max_radius is not None else math.hypot(self.W, self.H)
         thru_local: Box | None = None
         parts_local: list[Box] = []
+        resv_local: list[Box] = []
 
         def free(box: Box, x: float = 0.0, y: float = 0.0) -> bool:
             if not (box[0] >= inner[0] - 1e-9 and box[1] >= inner[1] - 1e-9 and
@@ -415,6 +500,11 @@ class _Placer:
                 for o in far:
                     if t[0] < o[2] and o[0] < t[2] and t[1] < o[3] and o[1] < t[3]:
                         return False
+            for r in resv_local:
+                b = (r[0] + x, r[1] + y, r[2] + x, r[3] + y)
+                for o in resv_obs:
+                    if b[0] < o[2] and o[0] < b[2] and b[1] < o[3] and o[1] < b[3]:
+                        return False
             return True
 
         best = None
@@ -422,6 +512,7 @@ class _Placer:
             parts_local = _courts(c, rot)
             court = _bbox_of(parts_local)
             thru_local = _through_local(c, rot)
+            resv_local = [local_box(b, rot, c.bottom) for b in c.reserved]
             cost = self._fast_cost_fn(c, rot, net_boxes)
             ix, iy = self.ideal_point(c, rot)
             found = 0
@@ -489,7 +580,7 @@ class _Placer:
             px, py = pose(v)
             box = self.box_at(c, px, py, rot)
             if not self.feasible(c, box, edge_part=True, thru=self.thru_at(c, px, py, rot),
-                                 rects=self.rects_at(c, px, py, rot)):
+                                 rects=self.rects_at(c, px, py, rot), pose=(px, py, rot)):
                 continue
             k = self.cost(c, px, py, rot, net_boxes)
             if best is None or k < best[0] - 1e-9:
@@ -538,8 +629,94 @@ def _corner_holes(design: Design, width: float, height: float) -> list[tuple[flo
     return [(inset, inset), (width - inset, inset), (inset, height - inset), (width - inset, height - inset)]
 
 
+PAIR_FACING_WEIGHT = 12.0   # mm of wire length a pair end facing the wrong way is worth
+
+
+def _unit(v: tuple[float, float]) -> tuple[float, float]:
+    n = math.hypot(*v)
+    return (v[0] / n, v[1] / n) if n > 1e-12 else (0.0, 0.0)
+
+
+def _group(items: list) -> dict[str, list[tuple[float, float]]]:
+    out: dict[str, list[tuple[float, float]]] = {}
+    for name, d in items:
+        out.setdefault(name, []).append(d)
+    return out
+
+
+def _couples(design: Design, c: Component, p_net: str, n_net: str):
+    """Adjacent P/N pin couples of one part: (pad a, pad b, outward unit vector)."""
+    pads = [(p, design.net_of(c.ref, p.number)) for p in c.footprint.pads if p.number and p.is_copper]
+    P = [p for p, net in pads if net == p_net]
+    N = [p for p, net in pads if net == n_net]
+    if not (P and N):
+        return []
+    xs = [p.x for p, _ in pads]
+    ys = [p.y for p, _ in pads]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2     # centre of the pin field
+    out = []
+    for a in P:
+        for b in N:
+            if math.hypot(a.x - b.x, a.y - b.y) > 2.6:
+                continue
+            mx, my = (a.x + b.x) / 2 - cx, (a.y + b.y) / 2 - cy
+            if abs(a.y - b.y) >= abs(a.x - b.x):        # a column of pins: the pair leaves along x
+                d = (1.0 if mx >= 0 else -1.0, 0.0)
+            else:                                        # a row of pins: along y
+                d = (0.0, 1.0 if my >= 0 else -1.0)
+            out.append((a, b, d))
+    return out
+
+
+def _pair_sites(design: Design) -> dict[str, list]:
+    """ref -> [(pair name, P pad, N pad, local outward direction)] for parts carrying a coupled pair."""
+    sites: dict[str, list] = {}
+    for dp in design.diff_pairs:
+        if not dp.coupled:
+            continue
+        for c in design.components.values():
+            for a, b, d in _couples(design, c, dp.p, dp.n):
+                sites.setdefault(c.ref, []).append((dp.name, a, b, d))
+    return sites
+
+
+def reserve_pair_escapes(design: Design, depth: float = 1.2) -> None:
+    """Keep the board in front of differential-pair pins free, so the coupled pair can leave them:
+    each part gets an extra (footprint-local) rectangle in front of every P/N pin couple."""
+    for c in design.components.values():
+        c.reserved = []
+    for dp in design.diff_pairs:
+        if not dp.coupled:
+            continue
+        for c in design.components.values():
+            for a, b, d in _couples(design, c, dp.p, dp.n):
+                half = [max(q.w, q.h) / 2 for q in (a, b)]
+                # a pin between P and N (ESD array GND/VBUS) needs room for its via between the tracks
+                between = any(q.is_copper and q not in (a, b) and _between(q, a, b) for q in c.footprint.pads)
+                dd = depth + (design.rules.via_diameter + 2 * design.rules.clearance if between else 0.0)
+                if d[0]:
+                    edge = max(d[0] * q.x + hh for q, hh in zip((a, b), half))
+                    x0, x1 = sorted((d[0] * edge, d[0] * (edge + dd)))
+                    y0, y1 = min(a.y, b.y) - 0.55, max(a.y, b.y) + 0.55
+                else:
+                    edge = max(d[1] * q.y + hh for q, hh in zip((a, b), half))
+                    y0, y1 = sorted((d[1] * edge, d[1] * (edge + dd)))
+                    x0, x1 = min(a.x, b.x) - 0.55, max(a.x, b.x) + 0.55
+                c.reserved.append((x0, y0, x1, y1))
+
+
+def _between(q, a, b) -> bool:
+    L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
+    if L2 < 1e-12:
+        return False
+    t = ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / L2
+    off = abs((q.x - a.x) * (b.y - a.y) - (q.y - a.y) * (b.x - a.x)) / math.sqrt(L2)
+    return 0.05 < t < 0.95 and off < 0.3
+
+
 def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     """Place every component of ``design`` in place (sets x/y/rot). Returns board size."""
+    reserve_pair_escapes(design)
     auto_size = design.board.width is None or design.board.height is None
     if auto_size:
         w, h = estimate_board_size(design)

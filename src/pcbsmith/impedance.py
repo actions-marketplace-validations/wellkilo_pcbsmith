@@ -6,7 +6,8 @@ IPC-2141 coupling factor ``Zdiff = 2 * Z0 * (1 - 0.48 * exp(-0.96 * s / h))``, g
 for the 0.5 < s/h < 2 range that board houses use for USB / LVDS.
 
 These are *estimates* for choosing track geometry. For guaranteed impedance, order JLCPCB's
-impedance control with the same stackup (pcbsmith uses JLC04161H-7628 for 4-layer boards).
+impedance control with the same stackup (pcbsmith uses JLC04161H-7628 for 4-layer and
+JLC06161H-2116 for 6-layer boards).
 """
 
 from __future__ import annotations
@@ -76,7 +77,10 @@ def solve_width(target: float, m: Microstrip, gap: float | None = None,
 
 def outer_microstrip(layers: int, thickness: float = 1.6) -> Microstrip:
     """Outer-layer microstrip of the stackup pcbsmith writes: JLC04161H-7628 for 4 layers (7628
-    prepreg, 0.2104 mm, er 4.4), plain 2-layer FR-4 otherwise (reference plane on the far side)."""
+    prepreg, 0.2104 mm, er 4.4), JLC06161H-2116 for 6 layers (2116 + 2313, 0.2234 mm, er 4.137),
+    plain 2-layer FR-4 otherwise (reference plane on the far side)."""
     if layers == 4:
         return Microstrip(h=0.2104, er=4.4, t=0.035)
+    if layers == 6:
+        return Microstrip(h=0.2234, er=4.137, t=0.035)
     return Microstrip(h=max(thickness - 0.07, 0.2), er=4.5, t=0.035)

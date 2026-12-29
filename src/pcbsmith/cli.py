@@ -394,7 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--no-pour", action="store_true", help="no GND copper pour")
     b.add_argument("--no-schematic", action="store_true", help="skip schematic generation")
     b.add_argument("--passes", type=int, default=100, help="Freerouting max passes")
-    b.add_argument("--layers", type=int, choices=[2, 4], help="override board.layers from the spec")
+    b.add_argument("--layers", type=int, choices=[2, 4, 6], help="override board.layers from the spec")
     b.add_argument("--effort", choices=["fast", "normal"], default="normal",
                    help="fast skips Freerouting's optimizer (quicker, a few more vias)")
     b.add_argument("--quality", choices=["basic", "high"], default="high", help="render quality")

@@ -12,7 +12,7 @@ board:
 parts:
   U1: {part: esp32-s3-wroom-1, edge: top}           # antenna end at the board edge
   J1: {part: usb-c-16p, edge: bottom}
-  U2: {part: usblc6-2sc6, near: J1}                 # USB ESD, right at the connector
+  U2: {part: usblc6-2sc6, near: J1.DP}              # USB ESD, right in front of the data pins
   R1: {part: resistor, value: 5.1k, near: J1, side: bottom}   # CC pull-downs (USB-C sink)
   R2: {part: resistor, value: 5.1k, near: J1, side: bottom}
   U3: {part: ap2112k-3.3}

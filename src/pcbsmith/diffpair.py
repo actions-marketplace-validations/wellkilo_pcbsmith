@@ -233,11 +233,16 @@ def _tune(design: Design, dp: DiffPair, tracks: list[Track], vias: list[Via], ne
         progress = False
         for L, ti, si, key in cands:
             tried.add(key)
-            if _bump_segment(tracks[ti], si, L, need - added, net, partner, partner_pts, obstacles,
+            t = tracks[ti]
+            before = len(t.points)
+            if _bump_segment(t, si, L, need - added, net, partner, partner_pts, obstacles,
                              clearance, dp.gap, inner, out := []):
                 added += out[0]
                 placed += out[1]
                 progress = True
+                # never put bumps on bumps: only the straight pieces left of the old segment stay candidates
+                new = t.points[si + 1:si + 1 + len(t.points) - before]
+                tried.update((t.layer, a, b) for a, b in zip(new, new[1:]))
                 break
         if not progress:
             break

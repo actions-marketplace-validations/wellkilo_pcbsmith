@@ -135,7 +135,7 @@ def test_four_layer_board_and_dsn(kicad_lib, tmp_path):
 
 def test_four_layer_spec_errors(kicad_lib):
     spec = _four_layer_spec()
-    spec["board"]["layers"] = 6
+    spec["board"]["layers"] = 8
     spec["board"]["planes"] = ["GND", "NOPE"]
     with pytest.raises(DesignError) as ei:
         load_design(spec, kicad=kicad_lib)
@@ -229,3 +229,77 @@ def test_kicad_skew_violations_become_length_offsets():
                 items=[{"description": "Track [USB_DP] on F.Cu, length 0.7850 mm"}])
     off = kicad_offsets(_D, tracks, [], [v])
     assert off["USB_DN"] == pytest.approx(0.2) and off["USB_DP"] == pytest.approx(-0.1)
+
+
+# ---------------------------------------------------------------------- 6 layers, HDI vias
+
+def test_six_layer_board(kicad_lib, tmp_path):
+    spec = _four_layer_spec()
+    spec["board"]["layers"] = 6
+    d = load_design(spec, kicad=kicad_lib)
+    assert d.copper_layers == ["F.Cu", "In1.Cu", "In2.Cu", "In3.Cu", "In4.Cu", "B.Cu"]
+    assert d.solid_planes() == {"In1.Cu", "In4.Cu"}
+    assert d.plane_nets() == {"In1.Cu": "GND", "In2.Cu": "GND", "In3.Cu": "VIN", "In4.Cu": "GND"}
+    place(d)
+    tree = BoardWriter(d).board_node()
+    layers = {str(e[1]): (int(e[0]), str(e[2])) for e in sexpr.find(tree, "layers")[1:]}
+    assert layers["In4.Cu"] == (10, "power") and layers["In3.Cu"] == (8, "mixed")
+    st = sexpr.find(sexpr.find(tree, "setup"), "stackup")
+    assert any(isinstance(e, list) and str(e[1]) == "dielectric 5" for e in st)
+    dsn = write_dsn(d, tmp_path / "t.dsn").read_text()
+    assert "(plane GND" in dsn and "Via[0-5]" in dsn and dsn.count("(type power)") == 2
+
+
+def test_hdi_vias_round_trip(kicad_lib, tmp_path):
+    from pcbsmith.board import write_rules
+    from pcbsmith.dsn import read_ses, via_spans
+    spec = _four_layer_spec()
+    spec["board"]["layers"] = 6
+    spec["rules"] = {"hdi": True}
+    d = load_design(spec, kicad=kicad_lib)
+    assert via_spans(d) == [(0, 5, (0.6, 0.3)), (0, 1, (0.25, 0.1)), (4, 5, (0.25, 0.1)), (1, 4, (0.45, 0.2))]
+    place(d)
+    dsn = write_dsn(d, tmp_path / "t.dsn").read_text()
+    assert "Via[0-1]_250:100_um" in dsn and "Via[1-4]_450:200_um" in dsn
+    ses = tmp_path / "t.ses"
+    ses.write_text("""(session t (routes (resolution um 10) (parser (string_quote ")) (network_out
+      (net GND (via "Via[0-1]_250:100_um" 30000 -20000) (via "Via[1-4]_450:200_um" 40000 -20000)
+                (via "Via[0-5]_600:300_um" 50000 -20000)))))""")
+    vias = read_ses(ses, d).vias
+    assert [(v.layers, v.diameter, v.kind(d.copper_layers)) for v in vias] == [
+        (("F.Cu", "In1.Cu"), 0.25, "micro"), (("In1.Cu", "In4.Cu"), 0.45, "buried"), (("F.Cu", "B.Cu"), 0.6, "through")]
+    tree = BoardWriter(d, vias=vias).board_node()
+    heads = [e[1] if len(e) > 1 and isinstance(e[1], str) else "through" for e in sexpr.find_all(tree, "via")]
+    assert heads == ["micro", "buried", "through"]
+    rules = write_rules(d, tmp_path / "t.kicad_dru", []).read_text()
+    assert "Via_Type == 'Micro'" in rules and "(constraint hole_size (min 0.1mm))" in rules
+    with pytest.raises(DesignError):
+        load_design({**tiny_spec(), "rules": {"hdi": True}}, kicad=kicad_lib)
+
+
+# ---------------------------------------------------------------------- coupled pair routing
+
+def test_coupled_pair_routing(kicad_lib):
+    from pcbsmith.diffpair import _pt_seg
+    from pcbsmith.pairroute import route_pairs
+    spec = {"board": {"size": [40, 24], "layers": 4},
+            "parts": {"J1": {"part": "usb-c-16p", "edge": "left"}, "U1": {"part": "ch340c", "at": [28, 12]},
+                      "C1": {"part": "capacitor", "value": "100nF", "at": [28, 20]}},
+            "nets": {"USB_DP": ["J1.DP", "U1.UD+"], "USB_DN": ["J1.DN", "U1.UD-"],
+                     "VBUS": ["J1.VBUS", "U1.VCC", "C1.1"], "GND": ["J1.GND", "U1.GND", "C1.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    (dp,) = d.diff_pairs
+    assert dp.coupled                                  # default on 4-layer boards
+    place(d)
+    (res,) = route_pairs(d)
+    assert res.joints == 1, res.skipped
+    dp_tracks = [t for t in res.tracks if t.net == "USB_DP"]
+    dn_tracks = [t for t in res.tracks if t.net == "USB_DN"]
+    assert dp_tracks and dn_tracks and res.coupled_length > 2
+    # side by side: (almost) every DP corner has the DN track within a pitch or two
+    pitch = dp.width + dp.gap
+    far = [p for t in dp_tracks for p in t.points[1:-1]
+           if min(_pt_seg(p, a, b) for u in dn_tracks for a, b in zip(u.points, u.points[1:])) > pitch * 2.5]
+    assert len(far) <= 2
+    d2 = load_design({**spec, "board": {"size": [40, 24]}}, kicad=kicad_lib)
+    assert not d2.diff_pairs[0].coupled               # 2 layers: length matching only, unless asked

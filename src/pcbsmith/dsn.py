@@ -81,7 +81,10 @@ def _padstack_shapes(p: Pad, rot_total: float, layers: list[str]) -> tuple[str, 
     return name, shapes
 
 
-def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Path:
+def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
+              prerouted: list[Track] | None = None) -> Path:
+    """Specctra DSN for Freerouting. ``prerouted`` tracks (coupled differential pairs) are passed as
+    protected wiring: the autorouter keeps them and routes everything else around them."""
     d = design
     r = d.rules
     clearance = _um(r.clearance) + 0.1  # tiny margin so DRC never sees an exact-clearance hit
@@ -144,9 +147,12 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
         images.append(img)
         placement.append(["component", img_name, ["place", c.ref, _um(c.x), -_um(c.y), "front", 0]])
 
-    via_name = f"Via[0-{len(copper) - 1}]_{_um(r.via_diameter):g}:{_um(r.via_drill):g}_um"
-    padstacks[via_name] = ["padstack", QStr(via_name)] + \
-        [["shape", ["circle", lay, _um(r.via_diameter)]] for lay in copper] + [["attach", "off"]]
+    via_names = []
+    for a, b, (dia, drill) in via_spans(design):
+        name = f"Via[{a}-{b}]_{_um(dia):g}:{_um(drill):g}_um"
+        padstacks[name] = ["padstack", QStr(name)] + \
+            [["shape", ["circle", lay, _um(dia)]] for lay in copper[a:b + 1]] + [["attach", "off"]]
+        via_names.append(name)
 
     networks: list = []
     default_nets, power_nets, fine_nets, diff_nets = [], [], [], []
@@ -160,7 +166,7 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
         {"Power": power_nets, "Fine": fine_nets, "Diff": diff_nets}.get(net.klass, default_nets).append(_name(name))
 
     def klass(cname, nets, width, clr=clearance, layers=None):
-        circuit = ["circuit", ["use_via", QStr(via_name)]] + ([["use_layer", *layers]] if layers else [])
+        circuit = ["circuit", ["use_via", *[QStr(v) for v in via_names]]] + ([["use_layer", *layers]] if layers else [])
         return ["class", cname, *nets, circuit, ["rule", ["width", _um(width)], ["clearance", clr]]]
 
     classes = []
@@ -199,18 +205,33 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True) -> Pa
          *layer_nodes,
          ["boundary", ["path", "pcb", 0, *pts]],
          *planes,
-         ["via", QStr(via_name)],
+         ["via", *[QStr(v) for v in via_names]],
          ["rule", ["width", _um(r.track)], ["clearance", clearance],
           ["clearance", clearance, ["type", "default_smd"]],
           ["clearance", round(clearance / 4, 1), ["type", "smd_smd"]]]],
         ["placement", *placement],
         ["library", *images, *padstacks.values()],
         ["network", *networks, *classes],
-        ["wiring"],
+        ["wiring", *[["wire", ["path", t.layer, _um(t.width), *[v for x, y in t.points for v in (_um(x), -_um(y))]],
+                      ["net", _name(t.net)], ["type", "protect"]] for t in (prerouted or [])]],
     ]
     path = Path(path)
     path.write_text(_dump_dsn(tree) + "\n", encoding="utf-8")
     return path
+
+
+def via_spans(design: Design) -> list[tuple[int, int, tuple[float, float]]]:
+    """Via types the router may use, as (first layer index, last layer index, (pad, hole)): the
+    through via always; with ``rules.hdi`` laser microvias from each outer layer to its neighbour and,
+    on 6 layers, mechanical buried vias between the inner layers."""
+    r = design.rules
+    n = len(design.copper_layers)
+    spans = [(0, n - 1, (r.via_diameter, r.via_drill))]
+    if r.hdi and n >= 4:
+        spans += [(0, 1, r.micro_via), (n - 2, n - 1, r.micro_via)]
+        if n >= 6:
+            spans.append((1, n - 2, r.buried_via))
+    return spans
 
 
 def _dump_dsn(tree) -> str:
@@ -240,6 +261,7 @@ def read_ses(path: str | Path, design: Design) -> SesResult:
         to_mm = {"um": 1e-3, "mm": 1.0, "mil": 0.0254, "inch": 25.4, "cm": 10.0}.get(unit, 1e-3)
         scale = to_mm / per
     r = design.rules
+    copper = design.copper_layers
     tracks: list[Track] = []
     vias: list[Via] = []
     net_out = find(routes, "network_out")
@@ -260,7 +282,15 @@ def read_ses(path: str | Path, design: Design) -> SesResult:
                 tracks.append(Track(net=name, layer=layer, width=round(max(width, MIN_TRACK), 4), points=pts))
         for via in find_all(net, "via"):
             x, y = float(via[2]) * scale, -float(via[3]) * scale
-            vias.append(Via(net=name, x=round(x, 6), y=round(y, 6), diameter=r.via_diameter, drill=r.via_drill))
+            dia, drill, layers = r.via_diameter, r.via_drill, (copper[0], copper[-1])
+            m = re.match(r"Via\[(\d+)-(\d+)\]_([\d.]+):([\d.]+)_um", str(via[1]))
+            if m:
+                a, b = int(m.group(1)), int(m.group(2))
+                if b < len(copper):
+                    layers = (copper[a], copper[b])
+                dia, drill = float(m.group(3)) / UM, float(m.group(4)) / UM
+            vias.append(Via(net=name, x=round(x, 6), y=round(y, 6), diameter=round(dia, 4), drill=round(drill, 4),
+                            layers=layers))
     return SesResult(tracks, vias)
 
 

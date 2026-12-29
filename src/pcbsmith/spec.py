@@ -42,7 +42,7 @@ KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_ne
              "diff_pairs"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes"}
-KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill",
+KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
               "at", "rot", "rotation", "edge", "near", "side", "required", "facing", "note", "description", "block"}
@@ -69,6 +69,9 @@ class Rules:
     fine_clearance: float = 0.15
     diff_track: float = 0.25        # differential pairs (set from diff_pairs)
     diff_gap: float = 0.15
+    hdi: bool = False               # blind/buried vias: laser microvias outer<->first inner layer,
+    micro_via: tuple[float, float] = (0.25, 0.1)     # (pad, hole) -- JLCPCB HDI: 0.1 mm laser hole
+    buried_via: tuple[float, float] = (0.45, 0.2)    # mechanical, between the inner layers (6 layers)
 
 
 @dataclass
@@ -106,6 +109,7 @@ class Component:
     rot: float = 0.0
     placed: bool = False
     auto: bool = False               # added by pcbsmith (e.g. mounting holes)
+    reserved: list = field(default_factory=list)   # extra local keep-clear boxes (pair escapes)
 
     @property
     def value(self) -> str:
@@ -150,6 +154,8 @@ class DiffPair:
     est_impedance: float | None = None
     controlled: bool = False         # True when the stackup lets us hit the impedance (4 layers)
     auto: bool = False               # detected from net names
+    coupled: bool | None = None      # route both nets side by side before the autorouter
+                                     # (default: on 4/6-layer boards, where the pair has a plane to sit on)
 
 
 @dataclass
@@ -169,29 +175,52 @@ class Design:
 
     @property
     def copper_layers(self) -> list[str]:
-        return ["F.Cu", "In1.Cu", "In2.Cu", "B.Cu"] if self.board.layers == 4 else ["F.Cu", "B.Cu"]
+        n = self.board.layers
+        return ["F.Cu"] + [f"In{i}.Cu" for i in range(1, n - 1)] + ["B.Cu"]
+
+    def _ground_and_rail(self) -> tuple[str | None, str | None]:
+        gnd = next((n.name for n in sorted(self.nets.values(), key=lambda n: -len(n.pins)) if n.is_ground), None)
+        rails = sorted((n for n in self.nets.values() if n.supply and not n.is_ground and len(n.pins) >= 2),
+                       key=lambda n: (-len(n.pins), n.name))
+        return gnd, (rails[0].name if rails else None)
 
     def plane_nets(self) -> dict[str, str]:
-        """Inner layer -> net poured over it (4-layer boards): In1 is the ground plane, In2 the main
-        supply (the rail with the most pins) unless ``board.planes`` says otherwise."""
-        if self.board.layers != 4:
+        """Inner layer -> net poured over it.
+
+        4 layers: In1 ground plane, In2 routing + main-supply pour (or a second plane: ``board.planes``).
+        6 layers: In1 and In4 ground planes (outer layers both sit over ground, so impedances match),
+        In2 routing + ground pour, In3 routing + main-supply pour."""
+        n = self.board.layers
+        if n < 4:
             return {}
+        gnd, rail = self._ground_and_rail()
         planes = [p for p in self.board.planes if p in self.nets]
-        gnd = next((n.name for n in sorted(self.nets.values(), key=lambda n: -len(n.pins)) if n.is_ground), None)
-        if not planes:
-            rails = sorted((n for n in self.nets.values() if n.supply and not n.is_ground and len(n.pins) >= 2),
-                           key=lambda n: (-len(n.pins), n.name))
-            planes = [p for p in (gnd, rails[0].name if rails else gnd) if p]
-        if not planes:
-            return {}
-        return {"In1.Cu": planes[0], "In2.Cu": planes[1] if len(planes) > 1 else planes[0]}
+        if n == 4:
+            if not planes:
+                planes = [p for p in (gnd, rail or gnd) if p]
+            if not planes:
+                return {}
+            return {"In1.Cu": planes[0], "In2.Cu": planes[1] if len(planes) > 1 else planes[0]}
+        first = planes[0] if planes else gnd
+        last = planes[1] if len(planes) > 1 else first
+        out = {}
+        if first:
+            out["In1.Cu"] = first
+            out["In2.Cu"] = gnd or first
+        if rail or gnd:
+            out["In3.Cu"] = rail or gnd
+        if last:
+            out["In4.Cu"] = last
+        return out
 
     def solid_planes(self) -> set[str]:
-        """Inner layers kept free of tracks. In1 (ground) always; In2 only when ``board.planes`` names
-        two nets -- by default In2 is a routing layer whose leftover area is poured with the supply."""
-        if self.board.layers != 4:
-            return set()
-        return {"In1.Cu", "In2.Cu"} if len(self.board.planes) >= 2 else {"In1.Cu"}
+        """Inner layers kept free of tracks: In1 on 4 layers (and In2 when ``board.planes`` names two
+        nets), In1 and In4 on 6 layers. The other inner layers are routed, their spare area poured."""
+        if self.board.layers == 4:
+            return {"In1.Cu", "In2.Cu"} if len(self.board.planes) >= 2 else {"In1.Cu"}
+        if self.board.layers == 6:
+            return {"In1.Cu", "In4.Cu"}
+        return set()
 
     def __post_init__(self):
         self._pad_net: dict[tuple[str, str], str] = {}
@@ -317,18 +346,18 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         layers = int(b.get("layers", 2))
     except (TypeError, ValueError):
         layers = 0
-    if layers not in (2, 4):
-        errors.append(f"board.layers: 2 or 4, got {b.get('layers')!r}")
-    board.layers = layers if layers in (2, 4) else 2
+    if layers not in (2, 4, 6):
+        errors.append(f"board.layers: 2, 4 or 6, got {b.get('layers')!r}")
+    board.layers = layers if layers in (2, 4, 6) else 2
     planes = b.get("planes")
     if planes is not None:
         planes = [planes] if isinstance(planes, str) else planes
         if not isinstance(planes, list) or not 1 <= len(planes) <= 2:
-            errors.append("board.planes: up to two net names for In1.Cu and In2.Cu, e.g. [GND, +3V3]")
+            errors.append("board.planes: up to two net names for the solid planes, e.g. [GND, +3V3]")
         else:
             board.planes = [str(p) for p in planes]
-            if board.layers != 4:
-                warnings.append("board.planes: inner planes need `layers: 4`; ignored")
+            if board.layers == 2:
+                warnings.append("board.planes: inner planes need `layers: 4` or `6`; ignored")
     board.thickness = _num(b.get("thickness", 1.6), "board.thickness", errors) or 1.6
     board.margin = _num(b.get("margin", board.margin), "board.margin", errors) or board.margin
     board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
@@ -367,6 +396,9 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         errors.append(f"rules.track {rules.track} mm is below JLCPCB's 0.127 mm minimum")
     if rules.clearance < 0.127:
         errors.append(f"rules.clearance {rules.clearance} mm is below JLCPCB's 0.127 mm minimum")
+    rules.hdi = bool(r.get("hdi", False))
+    if rules.hdi and board.layers < 4:
+        errors.append("rules.hdi: blind/buried vias need `board.layers: 4` or `6`")
     if rules.via_drill < 0.3:
         errors.append(f"rules.via drill {rules.via_drill} mm is below JLCPCB's 0.3 mm standard minimum")
     if rules.via_diameter - rules.via_drill < 0.25:
@@ -627,6 +659,8 @@ def _parse_diff_pairs(raw, nets: dict[str, Net], errors: list[str], warnings: li
                 if val is not None:
                     setattr(dp, key, val)
         dp.controlled = "gap" in opts   # remembered: the user fixed the gap
+        if opts.get("coupled") is not None:
+            dp.coupled = bool(opts["coupled"])
         pairs.append(dp)
     return pairs
 
@@ -641,8 +675,10 @@ def _size_diff_pairs(pairs: list[DiffPair], board: BoardSpec, rules: Rules, nets
     from .impedance import diff_z, outer_microstrip, solve_width
     m = outer_microstrip(board.layers, board.thickness)
     for dp in pairs:
+        if dp.coupled is None:
+            dp.coupled = board.layers >= 4
         user_gap = dp.controlled
-        if board.layers == 4:
+        if board.layers >= 4:
             dp.gap = dp.gap if user_gap else 0.15
             try:
                 dp.width = round(solve_width(dp.impedance, m, gap=dp.gap), 3)
