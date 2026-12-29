@@ -215,12 +215,24 @@ def og_card(hero: Path, dest: Path) -> None:
         a = int(70 * (1 - i / 60) ** 2)
         gd.ellipse([(860 - i * 5, 330 - i * 4), (860 + i * 5, 330 + i * 4)], fill=(31, 160, 100, a))
     card = Image.alpha_composite(card, glow)
-    board = Image.open(hero).convert("RGBA")
-    bbox = board.getchannel("A").getbbox()
-    if bbox:
-        board = board.crop(bbox)
-    board.thumbnail((600, 500), Image.LANCZOS)
-    card.alpha_composite(board, (W - board.width - 36, (H - board.height) // 2 + 10))
+    def cut(img: Image.Image, box: tuple[int, int]) -> Image.Image:
+        bbox = img.getchannel("A").getbbox()
+        img = img.crop(bbox) if bbox else img
+        img.thumbnail(box, Image.LANCZOS)
+        return img
+
+    trio = [IMG / f"{k}-iso.webp" for k in ("macropad-32u4", "ws2812-ring")]
+    if all(f.is_file() for f in trio):
+        # the board range in one picture: a keyboard, a round LED ring and the ESP32 board in front
+        pad = cut(Image.open(trio[0]).convert("RGBA"), (330, 330))
+        ring = cut(Image.open(trio[1]).convert("RGBA"), (300, 260))
+        main = cut(Image.open(hero).convert("RGBA"), (420, 330))
+        card.alpha_composite(pad, (W - pad.width - 40, 36))
+        card.alpha_composite(ring, (W - 620, 40))
+        card.alpha_composite(main, (W - main.width - 150, H - main.height - 40))
+    else:
+        board = cut(Image.open(hero).convert("RGBA"), (600, 500))
+        card.alpha_composite(board, (W - board.width - 36, (H - board.height) // 2 + 10))
     draw = ImageDraw.Draw(card)
 
     def font(size: int, bold: bool = True):
