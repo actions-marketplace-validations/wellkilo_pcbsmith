@@ -2,6 +2,7 @@
 
 ## 0.3.0 — unreleased
 
+### Boards
 - **Coupled differential-pair routing**: each pair is routed before the autorouter as one fat trace
   (A* on a 0.1 mm grid, 45° moves, no folds), split into two parallel tracks with fan-ins and passed
   to Freerouting as protected wiring. Placement keeps the area in front of pair pins free and turns
@@ -14,53 +15,69 @@
 - **HDI vias** (`rules: {hdi: true}`): 0.25/0.1 mm laser microvias between each outer layer and its
   neighbour plus buried vias on 6 layers, read back from Freerouting, written as KiCad micro/buried
   vias, with JLCPCB HDI rules in the custom DRC file; drill files per via span.
-- **Web playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
-  footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
-  keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the
-  board should do and Claude (with the visitor's own API key, called from the page) writes the spec,
-  runs pcbsmith's checks in the page and fixes what they report until the board places cleanly.
-- Website: every example can be opened in the playground and its Gerbers, BOM, CPL and KiCad board
-  downloaded (ready to order); the playground takes `#example=<name>` links.
-- Website: every example can be **spun in 3D** (KiCad's GLB export, Draco-compressed, shown with
-  `<model-viewer>`); `KiCadCli.glb()`.
-- **Keyboards**: `matrix:` writes out a key-switch matrix (switches on a grid, a diode per key,
-  row/column nets, QMK's COL2ROW by default); `switch-mx` (Cherry MX, hand-soldered), `encoder-ec11`,
-  `atmega32u4-au` and `crystal-16mhz` in the curated library; `at:` names the key centre for switches
-  (`anchor: center`); a QMK-ready 3×3 macropad example (`examples/macropad-32u4.yaml`).
-- **Design review** in `check`/`build`/MCP: `review:` warnings for the circuit mistakes ERC cannot see
-  -- USB-C CC pins without their own 5.1k to GND, supply nets feeding chips without a capacitor to GND,
-  I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply.
-- `board: {text: "MACROPAD rev1"}`: a line of silkscreen text, put in free space near an edge.
 - **Round and polygon boards** (`board: {shape: round, diameter: 50}` or `board: {outline: [[x, y], ...]}`):
   the outline, copper pour and router boundary follow the shape; parts stay inside it and edge connectors
-  slide in until they fit; examples: a 12-LED WS2812B ring (`ws2812-ring`) and a hexagonal LED tile
-  (`hex-led-tile`).
+  slide in until they fit.
+- **Keyboards**: `matrix:` writes out a key-switch matrix (switches on a grid, a diode per key,
+  row/column nets, QMK's COL2ROW by default, its own schematic block); `switch-mx` (Cherry MX,
+  hand-soldered), `encoder-ec11`, `atmega32u4-au` and `crystal-16mhz` in the curated library; `at:`
+  names the key centre for switches (`anchor: center`).
 - **Labelled connectors**: header, JST and screw-terminal pins get their net names on the silkscreen
   (GND, 3V3, TXD, ...), like a commercial breakout board; placement keeps room for the labels next to
   edge connectors (`board: {pin_labels: false}` turns it off).
-- **Better-looking renders**: every board carries a stackup with a JLCPCB-green mask (or
-  `board: {color: black|blue|red|purple|yellow|white}`), white silk and HASL/ENIG pads, and renders use it; stand-in 3-D models for parts KiCad ships without one (USB-C
-  receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
+- `board: {color: black|blue|red|purple|yellow|white}` (JLCPCB's mask colours, in every render) and
+  `board: {text: "MACROPAD rev1"}` (a line of silkscreen text in free space).
+
+### Checks and routing
+- **Design review** in `check`/`build`/MCP: `review:` warnings for the circuit mistakes ERC cannot see
+  -- USB-C CC pins without their own 5.1k to GND, supply nets feeding chips without a capacitor to GND,
+  I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply.
+- Routing is checked for copper clearance right away (Freerouting occasionally leaves a track a few
+  hundredths of a millimetre too close to a via); such a board is routed again instead of failing DRC.
+- An auto-sized board that Freerouting cannot finish (no complete route and no progress for minutes) is
+  grown instead of waiting for the full timeout; a few connections left means 6 % more room.
+- Auto-sizing also tries shrinking one side at a time and stops at an estimated wiring density the
+  router can handle: most examples came out 10-35 % smaller. Boards with parts placed by `at:` are never
+  auto-sized smaller than those parts; edge connectors are no longer pulled towards fixed parts by their
+  ground pins.
+
+### Tools
 - **`pcbsmith import board.kicad_sch`**: a schematic drawn in KiCad becomes a spec (KiCad exports the
   netlist): symbols, footprints, values, LCSC numbers and nets, known footprints mapped to curated parts,
   `near:` hints for decoupling capacitors -- so pcbsmith can place and route hand-drawn schematics.
 - **GitHub Action**: `uses: wellkilo/pcbsmith@main` with `spec: board.yaml` builds a board in CI with the
   all-in-one image.
+- `pcbsmith stock` (and the MCP tool) estimates the parts cost at today's JLCPCB prices, including
+  attrition and JLCPCB's minimum quantities (`-q` boards).
 - The examples ship in the wheel: `pcbsmith init --example usb-c-led` copies one (the README's quick
   start now works after a plain `pip install`); `--example` alone lists them.
 - `pcbsmith parts show Lib:Name` lists the pins of any KiCad symbol (and says when it needs a footprint).
-- `pcbsmith stock` (and the MCP tool) estimates the parts cost at today's JLCPCB prices, including
-  attrition and JLCPCB's minimum quantities (`-q` boards).
-- Routing is checked for copper clearance right away (Freerouting occasionally leaves a track a few
-  hundredths of a millimetre too close to a via); such a board is routed again instead of failing DRC.
-- Auto-sizing also tries shrinking one side at a time and stops at an estimated wiring density the
-  router can handle: most examples came out 10-35 % smaller.
-- Auto-sized boards now always hold the parts placed with `at:`; edge connectors are no longer pulled
-  towards fixed parts by their ground pins; repeated design notes are grouped (`SW1-SW9`).
-- `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`).
+- `pcbsmith check --svg preview.svg`: placement preview without KiCad (`pcbsmith.preview`), with the
+  connector pin labels.
+- MCP: `pcbsmith_example` (known-good example specs), `pcbsmith_import_schematic`.
+- Docker mode works on Windows (board folder mounted at /work).
+
+### Web
+- **Playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
+  footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
+  keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the
+  board should do and Claude (with the visitor's own API key, called from the page) writes the spec,
+  runs pcbsmith's checks in the page and fixes what they report until the board places cleanly.
+- Website: every example can be **spun in 3D** (KiCad's GLB export, Draco-compressed, shown with
+  `<model-viewer>`), opened in the playground, and its Gerbers, BOM, CPL and KiCad board downloaded;
+  `llms.txt` / `llms-full.txt` for AI agents.
+- **Better-looking renders**: every board carries a stackup (JLCPCB-green mask unless `color:` says
+  otherwise, white silk, HASL/ENIG pads) that the renders use; stand-in 3-D models for parts KiCad ships
+  without one (USB-C receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
+- New examples: a QMK 3×3 macropad (`macropad-32u4`), a 48-key ortholinear keyboard (`ortho-4x12`),
+  a round 12-LED ring (`ws2812-ring`) and a hexagonal LED tile (`hex-led-tile`) -- 16 in all, every
+  one DRC- and ERC-clean in CI.
 - README demo GIF redrawn at 2× (1600×900) with ffmpeg palettes, plus a 4-layer scene.
-- Fix: the last symbol of a KiCad symbol library failed to parse ("unbalanced ')'").
+
+### Fixes
+- The last symbol of a KiCad symbol library failed to parse ("unbalanced ')'").
 - Serpentines are no longer stacked on earlier serpentines.
+- Repeated design notes are grouped (`SW1-SW9`); Freerouting's profile telemetry is off.
 
 ## 0.2.0 — 2026-12-29
 
