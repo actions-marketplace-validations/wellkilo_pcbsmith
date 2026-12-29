@@ -240,7 +240,10 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
         m = 1.2 + h / 2
         spots = [(W / 2, H - m), (W / 2, m), (W / 2, H / 2),
                  (1.2 + tl / 2, H - m), (W - 1.2 - tl / 2, H - m), (1.2 + tl / 2, m), (W - 1.2 - tl / 2, m)]
-        if design.board.shape != "rect":             # round / polygon: scan up from the bottom, centre first
+        if design.board.shape == "round":           # round: the middle, then outwards
+            n = int((H / 2 - m) / 0.5)
+            spots = [(W / 2, H / 2 + sgn * 0.5 * i) for i in range(n + 1) for sgn in (1, -1)]
+        elif design.board.shape != "rect":          # polygon: scan up from the bottom, centre first
             n = int((H - 2 * m) / 0.5)
             spots = [(W / 2 + dx, H - m - 0.5 * i) for i in range(n + 1) for dx in (0.0, -W / 6, W / 6)]
         for x, y in spots:

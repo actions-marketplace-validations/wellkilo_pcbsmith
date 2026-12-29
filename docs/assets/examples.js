@@ -534,7 +534,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 53
+   "seconds": 43
   },
   "views": {
    "iso": {
@@ -544,7 +544,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/ws2812-ring-top.webp",
-    "w": 1387,
+    "w": 1386,
     "h": 1320
    },
    "3d": {

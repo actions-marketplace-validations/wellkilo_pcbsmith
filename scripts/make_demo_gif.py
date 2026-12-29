@@ -448,7 +448,7 @@ def main() -> int:
     centered(d, f"text-to-PCB for AI agents · KiCad · JLCPCB · {n_examples} example boards, all DRC-clean",
              font(16), MUTED, 80)
     gallery = [(ROOT / "docs" / "assets" / "img" / f"{k}-iso.webp", t) for k, t in
-               (("macropad-32u4", "QMK macropad"), ("rp2040-minimal", "RP2040 + QSPI flash"),
+               (("macropad-32u4", "QMK macropad"), ("ws2812-ring", "round LED ring"),
                 ("esp32s3-4layer", "ESP32-S3 · 4 layers"))]
     gallery = [(Image.open(f).convert("RGBA"), t) for f, t in gallery if f.is_file()]
     if gallery:
