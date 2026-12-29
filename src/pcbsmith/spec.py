@@ -528,9 +528,6 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         demoted.append(f"{net.name}->{net.klass}")
     if any(d.endswith("Fine") for d in demoted):
         rules.fine_track = max(0.127, min(rules.fine_track, rules.track))
-    if demoted:
-        warnings.append(f"fine-pitch pads: narrower tracks for {', '.join(demoted)} "
-                        f"(Fine = {rules.fine_track:g} mm track / {rules.fine_clearance:g} mm clearance)")
 
     for p in board.planes:
         if p not in nets:
@@ -538,6 +535,10 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
 
     diff_pairs = _parse_diff_pairs(data.get("diff_pairs", "auto"), nets, errors, warnings)
     _size_diff_pairs(diff_pairs, board, rules, nets, components, pad_owner, warnings)
+    demoted = [d for d in demoted if nets[d.split("->")[0]].klass != "Diff"]   # pairs have their own class
+    if demoted:
+        warnings.append(f"fine-pitch pads: narrower tracks for {', '.join(demoted)} "
+                        f"(Fine = {rules.fine_track:g} mm track / {rules.fine_clearance:g} mm clearance)")
 
     # required pins
     for c in components.values():
