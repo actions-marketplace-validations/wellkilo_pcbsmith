@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use pcbsmith in your work, please cite it as below."
+title: "pcbsmith: an open-source text-to-PCB engine for AI agents"
+type: software
+authors:
+  - name: "wellkilo"
+repository-code: "https://github.com/wellkilo/pcbsmith"
+url: "https://wellkilo.github.io/pcbsmith/"
+license: MIT
+keywords: [pcb, eda, kicad, autorouting, ai-agents, text-to-pcb, jlcpcb, mcp]
+abstract: >-
+  pcbsmith turns a short YAML description of a circuit into a placed, autorouted, DRC- and ERC-clean
+  KiCad project with schematic, Gerbers, BOM and pick-and-place files, designed to be driven by AI
+  agents through a CLI and an MCP server.
