@@ -168,68 +168,10 @@ def _obstacles(design: Design, tracks: list[Track], vias: list[Via]) -> list[_Ob
 
 # ---------------------------------------------------------------------- lengths
 
-def _inside_interval(a: Pt, b: Pt, o: _Obstacle) -> tuple[float, float] | None:
-    """Parametric part [t0, t1] of segment a-b that lies inside a pad (convex polygon or circle)."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    if o.kind == "circle":
-        fx, fy = a[0] - o.a[0], a[1] - o.a[1]
-        A = dx * dx + dy * dy
-        if A < 1e-18:
-            return None
-        B = 2 * (fx * dx + fy * dy)
-        C = fx * fx + fy * fy - o.r * o.r
-        disc = B * B - 4 * A * C
-        if disc <= 0:
-            return None
-        r = math.sqrt(disc)
-        t0, t1 = max((-B - r) / (2 * A), 0.0), min((-B + r) / (2 * A), 1.0)
-        return (t0, t1) if t1 > t0 else None
-    if o.kind != "poly" or len(o.poly) < 3:
-        return None
-    t0, t1 = 0.0, 1.0
-    n = len(o.poly)
-    # orientation of the polygon, so "inside" is on the same side of every edge
-    area = sum(o.poly[i][0] * o.poly[(i + 1) % n][1] - o.poly[(i + 1) % n][0] * o.poly[i][1] for i in range(n))
-    sign = 1.0 if area > 0 else -1.0
-    for i in range(n):
-        (x0, y0), (x1, y1) = o.poly[i], o.poly[(i + 1) % n]
-        ex, ey = x1 - x0, y1 - y0
-        # inside: sign * cross(edge, p - p0) >= 0
-        num = sign * (ex * (a[1] - y0) - ey * (a[0] - x0))
-        den = sign * (ex * dy - ey * dx)
-        if abs(den) < 1e-15:
-            if num < 0:
-                return None
-            continue
-        t = -num / den
-        if den > 0:
-            t0 = max(t0, t)
-        else:
-            t1 = min(t1, t)
-        if t1 <= t0:
-            return None
-    return (t0, t1)
-
-
-def net_length(tracks: list[Track], vias: list[Via], net: str, via_len: float = 0.0,
-               pads: list[_Obstacle] | None = None) -> float:
-    """Routed length of a net, measured the way KiCad's DRC does: track inside the net's own pads
-    does not count, each via adds the stack height."""
-    total = 0.0
-    for t in tracks:
-        if t.net != net:
-            continue
-        mine = [p for p in pads or [] if t.layer in p.layers]
-        for a, b in zip(t.points, t.points[1:]):
-            L = _seg_len(a, b)
-            spans = sorted(iv for p in mine if (iv := _inside_interval(a, b, p)) is not None)
-            covered, end = 0.0, 0.0
-            for s0, s1 in spans:
-                s0 = max(s0, end)
-                if s1 > s0:
-                    covered += s1 - s0
-                    end = s1
-            total += L * (1.0 - covered)
+def net_length(tracks: list[Track], vias: list[Via], net: str, via_len: float = 0.0) -> float:
+    """Routed length of a net: all its track segments plus the stack height per via (as KiCad
+    counts it). KiCad's own figure can still differ slightly at pads -- see :func:`kicad_offsets`."""
+    total = sum(_seg_len(a, b) for t in tracks if t.net == net for a, b in zip(t.points, t.points[1:]))
     return total + via_len * sum(1 for v in vias if v.net == net)
 
 
