@@ -20,6 +20,18 @@ jobs:
       - run: ruff check src tests
       - run: pytest -q tests/test_core.py
 
+  action:
+    # the GitHub Action (action.yml) end to end, with the published all-in-one image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          spec: examples/ne555-blinker.yaml
+      - run: |
+          test -s build/ne555-blinker/ne555-blinker-gerbers.zip
+          python3 -c "import json, sys; sys.exit(0 if json.load(open('build/ne555-blinker/report.json'))['ok'] else 1)"
+
   integration:
     # full pipeline: KiCad libraries + kicad-cli come from the official Docker image
     runs-on: ubuntu-latest
