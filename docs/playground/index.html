@@ -48,6 +48,30 @@
         </div>
       </div>
 
+      <section class="describe" id="describe" aria-label="describe a board">
+        <div class="describe-head">
+          <h2 data-i18n="d.title">Describe it — Claude writes the spec</h2>
+          <span class="describe-badge" data-i18n="d.badge">uses your own Anthropic API key · runs in this page</span>
+        </div>
+        <textarea id="prompt" class="describe-prompt" rows="2" spellcheck="true" data-i18n-ph="d.placeholder"
+          placeholder="e.g. a USB-C powered ESP32-C3 board with a BME280 sensor, two buttons and a status LED"></textarea>
+        <div class="describe-chips">
+          <button type="button" class="chip-prompt" data-prompt="A USB-C powered ESP32-C3 board with a BME280 temperature/humidity sensor on I2C, a reset and a boot button, a status LED and a 4-pin header for I2C.">ESP32-C3 + BME280</button>
+          <button type="button" class="chip-prompt" data-prompt="A single-cell LiPo charger: USB-C input, MCP73831 at 500 mA, a charge LED, a JST-PH battery connector and a 2-pin output header.">LiPo charger</button>
+          <button type="button" class="chip-prompt" data-prompt="A CH340C USB-C to UART adapter with a 3.3 V LDO, TX/RX LEDs and a 6-pin header (GND, 3V3, 5V, TX, RX, DTR).">USB-UART</button>
+          <button type="button" class="chip-prompt" data-prompt="A 4-layer RP2040 board: USB-C, 16 MB QSPI flash, 12 MHz crystal, BOOTSEL and RESET buttons, an LED on GPIO25 and an 8-pin GPIO header. Put the small decoupling capacitors on the back.">RP2040, 4 layers</button>
+          <button type="button" class="chip-prompt" data-prompt="A dual DC motor driver with a TB6612FNG, screw terminals for 2 motors and for 6-12 V power, a 3.3 V regulator for the logic and a header for the control signals.">Motor driver</button>
+        </div>
+        <div class="describe-row">
+          <input id="apikey" class="describe-key" type="password" autocomplete="off" spellcheck="false"
+            data-i18n-ph="d.key" placeholder="Anthropic API key (kept in this browser only)">
+          <label class="describe-remember"><input type="checkbox" id="remember"> <span data-i18n="d.remember">remember</span></label>
+          <button class="btn btn-primary btn-sm" id="gen" type="button"><span data-i18n="d.go">Design it</span> <kbd>Ctrl ⏎</kbd></button>
+          <button class="btn btn-ghost btn-sm" id="stopgen" type="button" hidden data-i18n="d.stop">Stop</button>
+        </div>
+        <ol class="agent-log" id="agent-log" aria-live="polite"></ol>
+      </section>
+
       <div class="pg-grid">
         <section class="code-card pg-editor" aria-label="spec">
           <div class="code-head">
@@ -93,5 +117,6 @@
   </footer>
 
   <script src="../assets/playground.js" defer></script>
+  <script src="../assets/describe.js" type="module"></script>
 </body>
 </html>

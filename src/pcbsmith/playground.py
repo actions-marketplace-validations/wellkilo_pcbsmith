@@ -9,7 +9,7 @@ import os
 import tempfile
 from pathlib import Path
 
-__all__ = ["run"]
+__all__ = ["run", "catalog", "reference"]
 
 
 def run(spec_text: str) -> str:
@@ -67,3 +67,50 @@ def run(spec_text: str) -> str:
         "ok": True, "name": d.name, "errors": [], "warnings": d.warnings + res.notes, "stats": stats,
         "svg": board_svg(d), "kicad_pcb": dumps(BoardWriter(d).board_node()) + "\n", "kicad_pro": pro,
     })
+
+
+def reference() -> str:
+    """The spec format reference (same text as ``pcbsmith schema``)."""
+    from .schema import SPEC_REFERENCE
+    return SPEC_REFERENCE
+
+
+def catalog() -> str:
+    """Compact listing of the curated parts with their pin names -- what an LLM needs to write a
+    spec that only uses parts the playground can resolve."""
+    from .kicadlib import KiCadLibrary
+    from .parts import PartLibrary
+
+    lib = KiCadLibrary(os.environ.get("PCBSMITH_KICAD_SHARE") or None)
+    parts = PartLibrary()
+    lines = []
+    for key, e in sorted(parts.entries.items()):
+        kind = e.get("kind", "")
+        if kind == "mechanical":
+            continue
+        entry: dict = {"part": key}
+        extra = ""
+        if kind in ("resistor", "capacitor"):
+            pk = e["packages"]
+            entry.update({"value": next(iter(next(iter(pk.values())).get("values", {"10k": 0})))})
+            stocked = sorted({v for d in pk.values() for v in d.get("values", {})},
+                             key=lambda v: (len(v), v))
+            extra = f" | needs value:, stocked values: {', '.join(stocked)}"
+        elif kind == "led" and "colors" in e:
+            extra = f" | color: {'|'.join(e['colors'])}"
+        elif e.get("footprint_pattern"):
+            lo, hi = e.get("count_range", [1, 40])
+            entry["count"] = 4
+            extra = f" | needs count: {lo}-{hi} (rows: 1|2)"
+        try:
+            rp = parts.resolve("X1", entry, lib)
+        except Exception:  # noqa: BLE001 -- a part the bundled library cannot resolve is left out
+            continue
+        named = sorted(n for n in rp.pins if not n.isdigit())     # pad numbers work too, names read better
+        pins = ", ".join(named or sorted(rp.pins, key=lambda n: (len(n), n)))
+        if kind in ("resistor", "capacitor"):
+            pins = "1, 2"
+        notes = f" | notes: {rp.notes}" if rp.notes else ""
+        edge = f" | faces {e['facing']}: put it on an edge" if e.get("facing") else ""
+        lines.append(f"- {key} ({kind}): {e.get('description', '')}{extra} | pins: {pins}{edge}{notes}")
+    return "\n".join(lines)

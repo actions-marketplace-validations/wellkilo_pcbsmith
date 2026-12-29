@@ -19,6 +19,9 @@
     "pg.copied": "链接已复制", "pg.loadfail": "加载失败：",
     "st.parts": "元件", "st.board": "板子", "st.nets": "网络", "st.jlc": "嘉立创基础/扩展", "st.back": "背面元件",
     "st.pair": "差分对", "st.time": "用时",
+    "d.title": "用一句话描述电路，Claude 来写规格", "d.badge": "使用你自己的 Anthropic API Key · 只在这个页面里运行",
+    "d.placeholder": "例如：USB-C 供电的 ESP32-C3 板子，带 BME280 温湿度气压传感器、两个按键和一个状态灯",
+    "d.key": "Anthropic API Key（只保存在这个浏览器里）", "d.remember": "记住", "d.go": "开始设计", "d.stop": "停止",
   };
   const EN = {
     "pg.ready": "Ready: edit the spec, then press “Place it” (Ctrl+Enter).",
@@ -29,6 +32,7 @@
     "st.pair": "diff pair", "st.time": "time",
   };
   document.querySelectorAll("[data-i18n]").forEach(el => { EN[el.dataset.i18n] = EN[el.dataset.i18n] ?? el.textContent; });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { EN[el.dataset.i18nPh] = EN[el.dataset.i18nPh] ?? el.placeholder; });
 
   let lang = "en";
   try {
@@ -40,6 +44,7 @@
   function applyLang() {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
     document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
     document.getElementById("lang").textContent = t("lang.btn");
     setStatus(statusKey, statusState, statusExtra);
     if (lastResult) showResult(lastResult, lastMs);
@@ -56,7 +61,7 @@
   function setStatus(key, state = "", extra = "") {
     statusKey = key; statusState = state; statusExtra = extra;
     $("status").className = "pg-status" + (state ? " " + state : "");
-    $("status-text").textContent = t(key) + extra;
+    if (key) $("status-text").textContent = t(key) + extra;
   }
 
   // ------------------------------------------------------------------ examples + sharing
@@ -199,9 +204,48 @@ from pcbsmith.playground import run
       run.disabled = false;
       setStatus("pg.ready", "ok");
       place();
+      exposeApi();
     } catch (e) {
       setStatus("pg.loadfail", "err", String(e && e.message || e));
     }
+  }
+
+  // ------------------------------------------------------------------ API for describe.js (Claude agent)
+  let apiResolve;
+  const apiReady = new Promise(r => { apiResolve = r; });
+  window.pcbsmithPlayground = {
+    ready: apiReady,
+    lang: () => lang,
+  };
+  function exposeApi() {
+    let catalog, reference;
+    try {
+      catalog = py.runPython("from pcbsmith.playground import catalog; catalog()");
+      reference = py.runPython("from pcbsmith.playground import reference; reference()");
+    } catch (e) {
+      window.pcbsmithPlayground.error = String(e && e.message || e);
+      console.error("pcbsmith playground API:", e);
+      apiResolve(window.pcbsmithPlayground);
+      return;
+    }
+    const examples = Object.fromEntries(manifest.examples.map(e => [e.key, e.yaml]));
+    Object.assign(window.pcbsmithPlayground, {
+      catalog, reference, examples,
+      setSpec(text) { spec.value = text; sel.selectedIndex = -1; },
+      check(text) {                      // run pcbsmith on a spec; show it; return the result object
+        const t0 = performance.now();
+        const r = JSON.parse(runSpec(text));
+        lastResult = r; lastMs = performance.now() - t0;
+        showResult(r, lastMs);
+        return r;
+      },
+      status(text, state = "") {
+        statusKey = ""; statusState = state; statusExtra = "";
+        $("status").className = "pg-status" + (state ? " " + state : "");
+        $("status-text").textContent = text;
+      },
+    });
+    apiResolve(window.pcbsmithPlayground);
   }
 
   applyLang();
