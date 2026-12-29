@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .kicadlib import KiCadLibrary, LibraryNotFound, normalize_pin_name
 from .sexpr import QStr, dumps, find, find_all, parse, value
-from .spec import Component, Design
+from .spec import GROUND_NET_RE, Component, Design
 from .version import __version__
 
 __all__ = ["write_schematic", "symbol_uuid", "schematic_symbol_id"]
@@ -259,15 +259,149 @@ def _props(c: Component, x: float, y: float, top: float, bottom: float, sym_prop
     return out
 
 
+SUPPLY_RE = re.compile(
+    r"^(\+?\d+V\d*|\+?\d+V\d+|V\d+V\d*|VCC.*|VDD.*|AVDD|DVDD|VBUS|VIN|VSYS|VBAT|BAT\+?|VM|VMOT|V_.*|PWR.*|"
+    r"\+?3V3|\+?5V|\+?12V|\+?24V|\+?1V8|\+?1V1|VREF)$", re.IGNORECASE)
+ANCHOR_KINDS = {"ic", "module", "regulator", "connector", "sensor", "protection", "mechanical", "part"}
+BLOCK_ORDER = {"connector": 0, "protection": 1, "regulator": 2, "module": 3, "ic": 3, "part": 4, "sensor": 5}
+STUB = 2.54
+
+
+@dataclass
+class _Placed:
+    comp: Component
+    unit: int
+    x: float
+    y: float
+    rot: int                      # 0 or 180 (2-pin parts are flipped to put ground at the bottom)
+
+
+@dataclass
+class _Block:
+    title: str
+    members: list[tuple[Component, int]]
+    order: tuple = ()
+
+
+def _is_anchor(c: Component) -> bool:
+    npads = len(c.footprint.pad_numbers())
+    if c.part.kind in ("resistor", "capacitor", "led", "diode", "crystal", "switch", "transistor"):
+        return c.part.kind == "led" and npads > 4
+    return c.part.kind in ANCHOR_KINDS or npads > 4
+
+
+def _rot_pin(p: SymPin, rot: int) -> tuple[float, float, float]:
+    if rot % 360 == 180:
+        return -p.x, -p.y, (p.angle + 180) % 360
+    return p.x, p.y, p.angle % 360
+
+
+def _rot_box(b: tuple[float, float, float, float], rot: int):
+    if rot % 360 == 180:
+        return (-b[2], -b[3], -b[0], -b[1])
+    return b
+
+
+def _outward(angle: float) -> str:
+    """Direction pointing away from the symbol body for a pin with this (y-up) angle."""
+    return {0: "left", 90: "down", 180: "right", 270: "up"}.get(int(round(angle)) % 360, "left")
+
+
+GND_ROT = {"down": 0, "right": 90, "up": 180, "left": 270}
+VCC_ROT = {"up": 0, "left": 90, "down": 180, "right": 270}
+
+
+def _make_blocks(design: Design, comps: list[Component], infos: dict, psym_nets: set[str]) -> list[_Block]:
+    by_ref = {c.ref: c for c in comps}
+    explicit: dict[str, list[str]] = {}
+    for c in comps:
+        if c.hint.block:
+            explicit.setdefault(c.hint.block, []).append(c.ref)
+    owner: dict[str, str] = {}               # ref -> anchor ref (or "block:<name>")
+    for name, refs in explicit.items():
+        for r in refs:
+            owner[r] = f"block:{name}"
+    anchors = [c for c in comps if _is_anchor(c) and c.ref not in owner]
+    anchor_refs = {c.ref for c in anchors}
+    nets_of: dict[str, set[str]] = {c.ref: set() for c in comps}
+    refs_on: dict[str, set[str]] = {}
+    for net in design.nets.values():
+        for r, _ in net.pins:
+            if r in nets_of:
+                nets_of[r].add(net.name)
+                refs_on.setdefault(net.name, set()).add(r)
+    sats = [c for c in comps if c.ref not in anchor_refs and c.ref not in owner]
+    for c in sats:                           # 1. near: hints
+        tgt = c.hint.near.split(".")[0] if c.hint.near else None
+        if tgt in anchor_refs:
+            owner[c.ref] = tgt
+    for _ in range(len(sats) + 1):           # 2. signal nets to anchors, then to already-owned satellites
+        changed = False
+        for c in sats:
+            if c.ref in owner:
+                continue
+            votes: dict[str, int] = {}
+            for n in nets_of[c.ref]:
+                if n in psym_nets:
+                    continue
+                for r in refs_on.get(n, ()):
+                    if r == c.ref:
+                        continue
+                    tgt = r if r in anchor_refs else owner.get(r)
+                    if tgt:
+                        votes[tgt] = votes.get(tgt, 0) + (2 if r in anchor_refs else 1)
+            if votes:
+                owner[c.ref] = max(sorted(votes), key=lambda k: votes[k])
+                changed = True
+        if not changed:
+            break
+    for c in sats:                           # 3. supply nets (decoupling caps without hints)
+        if c.ref in owner:
+            continue
+        votes = {}
+        for n in nets_of[c.ref]:
+            if n in psym_nets and not GROUND_NET_RE.match(n):
+                for r in refs_on.get(n, ()):
+                    if r in anchor_refs:
+                        votes[r] = votes.get(r, 0) + 1
+        if votes:
+            owner[c.ref] = max(sorted(votes), key=lambda k: votes[k])
+    blocks: list[_Block] = []
+
+    def units(c):
+        return [(c, u) for u in range(1, infos[c.ref].units + 1)]
+
+    for a in anchors:
+        members = units(a) + [m for c in comps if owner.get(c.ref) == a.ref for m in units(c)]
+        title = f"{a.ref} · {a.value}"
+        if a.part.kind == "mechanical":
+            continue
+        blocks.append(_Block(title, members, (BLOCK_ORDER.get(a.part.kind, 4), _ref_key(a.ref))))
+    for name, refs in explicit.items():
+        members = [m for r in refs for m in units(by_ref[r])]
+        blocks.append(_Block(name, members, (-1, name)))
+    rest = [c for c in comps if c.ref not in anchor_refs and c.ref not in owner]
+    mech = [c for c in comps if c.part.kind == "mechanical" and c.ref in anchor_refs]
+    if rest:
+        blocks.append(_Block("Other parts", [m for c in rest for m in units(c)], (8, "")))
+    if mech:
+        blocks.append(_Block("Mechanical", [m for c in mech for m in units(c)], (9, "")))
+    blocks.sort(key=lambda b: b.order)
+    return blocks
+
+
+def _ref_key(ref: str):
+    m = re.match(r"([A-Za-z]+)(\d+)", ref)
+    return (m.group(1), int(m.group(2))) if m else (ref, 0)
+
+
 def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict:
-    """Write ``path`` and return stats: symbols, labels, no_connects, generated box symbols."""
+    """Write ``path`` and return stats: symbols, labels, power symbols, no_connects, blocks."""
     path = Path(path)
     root = root_uuid(design)
     lib_symbols: dict[str, list] = {}
     infos: dict[str, SymInfo] = {}
-    comps = sorted(design.components.values(), key=lambda c: (
-        {"module": 0, "ic": 0, "sensor": 1, "regulator": 2, "connector": 3}.get(c.part.kind, 5),
-        re.sub(r"\d+", "", c.ref), int(re.sub(r"\D", "", c.ref) or 0)))
+    comps = sorted(design.components.values(), key=lambda c: _ref_key(c.ref))
     boxes = 0
     for c in comps:
         sid = schematic_symbol_id(c)
@@ -284,92 +418,192 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
         lib_symbols.setdefault(sid, node)
         infos[c.ref] = _sym_info(lib_symbols[sid], sid)
 
-    # PWR_FLAG wherever a net feeds power inputs but nothing on it drives power (ERC semantics),
-    # never on nets with an output pin (that would be an output-vs-power-output conflict)
+    # nets drawn as power symbols: ground and supply rails, unless something on them is a plain output
     net_types: dict[str, set[str]] = {}
     for c in comps:
         for p in infos[c.ref].pins:
             net = _pin_net(design, c, p)
             if net:
                 net_types.setdefault(net, set()).add(p.etype)
-    power_nets = sorted(n for n, t in net_types.items()
-                        if "power_in" in t and not t & {"power_out", "output"})
-    flag_node = None
-    try:
-        flag_node = flatten_symbol(lib, "power:PWR_FLAG")
-        lib_symbols["power:PWR_FLAG"] = flag_node
-    except LibraryNotFound:
-        power_nets = []
+    psym_nets = {n.name for n in design.nets.values()
+                 if (n.is_ground or SUPPLY_RE.match(n.name)) and "output" not in net_types.get(n.name, set())}
+    power_syms: dict[str, str] = {}
+    for sid in ("power:GND", "power:VCC", "power:PWR_FLAG"):
+        try:
+            lib_symbols[sid] = flatten_symbol(lib, sid)
+            power_syms[sid] = sid
+        except LibraryNotFound:
+            pass
+    if "power:GND" not in power_syms or "power:VCC" not in power_syms:
+        psym_nets = set()
+    flags = sorted(n for n in set(net_types) | psym_nets
+                   if ("power_in" in net_types.get(n, set()) or n in psym_nets)
+                   and not net_types.get(n, set()) & {"power_out", "output"})
+    if "power:PWR_FLAG" not in power_syms:
+        flags = []
 
-    # ---- layout: rows of cells, label room on both sides
+    # ------------------------------------------------------------- blocks and their internal layout
+    blocks = _make_blocks(design, comps, infos, psym_nets)
     longest = max((len(n) for n in design.nets), default=4)
-    label_room = longest * 1.3 + 4
-    cells = []
-    for c in comps:
+    label_room = longest * 1.25 + 3.5
+
+    def orient(c: Component, u: int) -> int:
         info = infos[c.ref]
-        for u in range(1, info.units + 1):
-            b = info.bbox[u]
-            w = (b[2] - b[0]) + 2 * label_room
-            h = (b[3] - b[1]) + 12
-            cells.append((c, u, w, h))
-    flags_w = 20.0
-    total = sum(w * h for _, _, w, h in cells) + len(power_nets) * flags_w * 15
-    margin = 15.0
-    start = next((i for i, p in enumerate(PAPERS) if p[1] * p[2] * 0.45 > total), len(PAPERS) - 1)
-    for paper in PAPERS[start:]:
+        pins = [p for p in info.pins if p.unit in (0, u)]
+        if len(pins) != 2 or _is_anchor(c):
+            return 0
+        top = max(pins, key=lambda p: p.y)
+        bottom = min(pins, key=lambda p: p.y)
+        if abs(top.y - bottom.y) < 1e-6:
+            return 0
+        tn, bn = _pin_net(design, c, top), _pin_net(design, c, bottom)
+        if (tn and GROUND_NET_RE.match(tn)) or (bn and bn in psym_nets and not GROUND_NET_RE.match(bn)):
+            return 180
+        return 0
+
+    def cell(c: Component, u: int, rot: int):
+        b = _rot_box(infos[c.ref].bbox[u], rot)
+        w = (b[2] - b[0]) + 2 * label_room
+        h = (b[3] - b[1]) + 2 * 7.0
+        return b, w, h
+
+    laid: list[tuple[_Block, list[tuple[Component, int, int, float, float]], float, float]] = []
+    for blk in blocks:
+        items, x, y, row_h, bw = [], 0.0, 0.0, 0.0, 0.0
+        anchor_first = blk.members and _is_anchor(blk.members[0][0]) and blk.title != "Other parts"
+        mem = list(blk.members)
+        ax_w = 0.0
+        if anchor_first:
+            c, u = mem.pop(0)
+            b, w, h = cell(c, u, 0)
+            items.append((c, u, 0, 0.0 - b[0] + label_room, 7.0 + b[3]))
+            ax_w, row_h = w, h
+            x = ax_w
+        cols = 3 if len(mem) > 4 else max(1, len(mem))
+        col_x0 = x
+        gx, gy, g_row_h, n_in_row = col_x0, 0.0, 0.0, 0
+        for c, u in mem:
+            rot = orient(c, u)
+            b, w, h = cell(c, u, rot)
+            if n_in_row >= cols:
+                gx, gy, n_in_row = col_x0, gy + g_row_h, 0
+                g_row_h = 0.0
+            items.append((c, u, rot, gx - b[0] + label_room, gy + 7.0 + b[3]))
+            gx += w
+            g_row_h = max(g_row_h, h)
+            n_in_row += 1
+            bw = max(bw, gx)
+        bh = max(row_h, gy + g_row_h)
+        bw = max(bw, ax_w)
+        laid.append((blk, items, bw, bh))
+
+    # ------------------------------------------------------------- pack blocks on the sheet
+    margin, title_h, pad = 15.0, 7.0, 4.0
+    flag_area_h = 22.0 if flags else 0.0
+    placed: list[_Placed] = []
+    rects: list[tuple[str, float, float, float, float]] = []
+    paper = PAPERS[-1]
+    for paper in PAPERS:
         pw, ph = paper[1], paper[2]
-        x, y, row_h = margin, margin + 5, 0.0
-        placed: list[tuple[Component, int, float, float]] = []
-        for c, u, w, h in cells:
-            if x + w > pw - margin and x > margin:
-                x, y, row_h = margin, y + row_h, 0.0
-            b = infos[c.ref].bbox[u]
-            ox = _snap(x + label_room - b[0])
-            oy = _snap(y + 6 + b[3])                  # symbol +y up -> sheet y = oy - sy
-            placed.append((c, u, ox, oy))
-            x += w
-            row_h = max(row_h, h)
-        y_flags = y + row_h + 5
-        if y_flags + 20 < ph - 40:                    # keep clear of the title block
+        placed, rects = [], []
+        x, y, row_h, ok = margin, margin, 0.0, True
+        for blk, items, bw, bh in laid:
+            W, H = bw + 2 * pad, bh + 2 * pad + title_h
+            if x + W > pw - margin and x > margin:
+                x, y, row_h = margin, y + row_h + 6.0, 0.0
+            if x + W > pw - margin:
+                ok = False
+            ox, oy = x + pad, y + pad + title_h
+            for c, u, rot, ix, iy in items:
+                placed.append(_Placed(c, u, _snap(ox + ix), _snap(oy + iy), rot))
+            rects.append((blk.title, x, y, x + W, y + H))
+            x += W + 6.0
+            row_h = max(row_h, H)
+        bottom = y + row_h + flag_area_h
+        if ok and bottom < ph - 40:
             break
 
+    # ------------------------------------------------------------- emit
     items: list = []
-    labels = ncs = 0
-    for c, u, ox, oy in placed:
+    stats = {"symbols": 0, "labels": 0, "power_symbols": 0, "no_connects": 0}
+    pwr_n = 0
+
+    def power_symbol(net: str, x: float, y: float, direction: str, seed: str):
+        nonlocal pwr_n
+        pwr_n += 1
+        ground = bool(GROUND_NET_RE.match(net))
+        sid = "power:GND" if ground else "power:VCC"
+        rot = (GND_ROT if ground else VCC_ROT)[direction]
+        vy = -3.81 if ground else 3.556
+        vx, vyy = rotate_pt(0.0, vy, rot)
+        ref = f"#PWR{pwr_n:03d}"
+        items.append(["symbol", ["lib_id", QStr(sid)], ["at", x, y, rot], ["unit", 1],
+                      ["exclude_from_sim", "no"], ["in_bom", "yes"], ["on_board", "yes"], ["dnp", "no"],
+                      ["uuid", _uuid(f"{design.name}/pwr/{seed}")],
+                      ["property", QStr("Reference"), QStr(ref), ["at", x, y, 0],
+                       ["effects", ["font", ["size", 1.27, 1.27]], ["hide", "yes"]]],
+                      ["property", QStr("Value"), QStr(net), ["at", round(x + vx, 4), round(y - vyy, 4), 0],
+                       ["effects", ["font", ["size", 1.27, 1.27]]]],
+                      ["pin", QStr("1"), ["uuid", _uuid(f"{design.name}/pwr/{seed}/pin")]],
+                      ["instances", ["project", QStr(design.name),
+                                     ["path", QStr("/" + root), ["reference", QStr(ref)], ["unit", 1]]]]])
+        stats["power_symbols"] += 1
+
+    for pl in placed:
+        c, u, ox, oy, rot = pl.comp, pl.unit, pl.x, pl.y, pl.rot
         info = infos[c.ref]
-        b = info.bbox[u]
-        sym_props = {str(p[1]): str(p[2]) for p in find_all(info.node, "property")}
-        inst = ["symbol", ["lib_id", QStr(info.lib_id)], ["at", ox, oy, 0], ["unit", u],
+        b = _rot_box(info.bbox[u], rot)
+        sym_props = {str(pp[1]): str(pp[2]) for pp in find_all(info.node, "property")}
+        inst = ["symbol", ["lib_id", QStr(info.lib_id)], ["at", ox, oy, rot], ["unit", u],
                 ["exclude_from_sim", "no"], ["in_bom", "no" if c.part.kind == "mechanical" else "yes"],
-                ["on_board", "yes"], ["dnp", "yes" if c.part.dnp else "no"],
+                ["on_board", "yes"], ["dnp", "no"],   # pcbsmith `dnp` = not assembled by JLCPCB, still fitted
                 ["uuid", QStr(symbol_uuid(design, c.ref, u))]]
-        inst += _props(c, ox, oy, oy - b[3], oy - b[1], sym_props, info.node)
+        fields = _props(c, ox, oy, oy - b[3], oy - b[1], sym_props, info.node)
+        if rot:
+            for fld in fields[:2]:
+                at = find(fld, "at")
+                dx, dy = float(at[1]) - ox, oy - float(at[2])
+                rx, ry = rotate_pt(dx, dy, rot)
+                at[1], at[2] = round(ox + rx, 4), round(oy - ry, 4)
+        inst += fields
         unit_pins = [p for p in info.pins if p.unit in (0, u)]
         for p in unit_pins:
             inst.append(["pin", QStr(p.number), ["uuid", _uuid(f"{design.name}/{c.ref}/pin/{p.number}/{u}")]])
         inst.append(["instances", ["project", QStr(design.name),
                                     ["path", QStr("/" + root), ["reference", QStr(c.ref)], ["unit", u]]]])
         items.append(inst)
+        stats["symbols"] += 1
         for p in unit_pins:
             net = _pin_net(design, c, p)
-            px, py = round(ox + p.x, 4), round(oy - p.y, 4)
-            if net:
-                ang = _label_angle(p.angle)
+            px_, py_, pang = _rot_pin(p, rot)
+            px, py = round(ox + px_, 4), round(oy - py_, 4)
+            if net and net in psym_nets:
+                power_symbol(net, px, py, _outward(pang), f"{c.ref}/{u}/{p.number}")
+            elif net:
+                ang = _label_angle(pang)
                 items.append(["label", QStr(net), ["at", px, py, ang],
                               ["effects", ["font", ["size", 1.27, 1.27]], _justify(ang)],
                               ["uuid", _uuid(f"{design.name}/{c.ref}/{u}/{p.number}/label")]])
-                labels += 1
+                stats["labels"] += 1
             elif p.etype != "no_connect":
                 items.append(["no_connect", ["at", px, py], ["uuid", _uuid(f"{design.name}/{c.ref}/{u}/{p.number}/nc")]])
-                ncs += 1
+                stats["no_connects"] += 1
 
-    # ---- PWR_FLAGs on power nets (marks them as driven for ERC)
-    if flag_node is not None:
-        finfo = _sym_info(flag_node, "power:PWR_FLAG")
-        fpin = finfo.pins[0]
-        fx = margin + 10
-        for i, net in enumerate(power_nets):
-            ox, oy = _snap(fx), _snap(y_flags + 6)
+    for title, x0, y0, x1, y1 in rects:
+        items.append(["rectangle", ["start", round(x0, 3), round(y0, 3)], ["end", round(x1, 3), round(y1, 3)],
+                      ["stroke", ["width", 0.2], ["type", "dash"]], ["fill", ["type", "none"]],
+                      ["uuid", _uuid(f"{design.name}/block/{title}")]])
+        items.append(["text", QStr(title), ["exclude_from_sim", "no"], ["at", round(x0 + 2.5, 3), round(y0 + 5.0, 3), 0],
+                      ["effects", ["font", ["size", 1.8, 1.8], ["thickness", 0.3], ["bold", "yes"]],
+                       ["justify", "left", "bottom"]],
+                      ["uuid", _uuid(f"{design.name}/block/{title}/title")]])
+
+    # PWR_FLAGs: one per undriven power net, in a row under the blocks
+    if flags:
+        fy = _snap(max((r[4] for r in rects), default=margin) + 14)
+        fx = margin + 8
+        for i, net in enumerate(flags):
+            ox, oy = _snap(fx), fy
             ref = f"#FLG{i + 1:02d}"
             items.append(["symbol", ["lib_id", QStr("power:PWR_FLAG")], ["at", ox, oy, 0], ["unit", 1],
                           ["exclude_from_sim", "no"], ["in_bom", "yes"], ["on_board", "yes"], ["dnp", "no"],
@@ -378,14 +612,16 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
                            ["effects", ["font", ["size", 1.27, 1.27]], ["hide", "yes"]]],
                           ["property", QStr("Value"), QStr("PWR_FLAG"), ["at", ox, oy - 3.81, 0],
                            ["effects", ["font", ["size", 1.27, 1.27]]]],
-                          ["pin", QStr(fpin.number), ["uuid", _uuid(f"{design.name}/flag/{net}/pin")]],
+                          ["pin", QStr("1"), ["uuid", _uuid(f"{design.name}/flag/{net}/pin")]],
                           ["instances", ["project", QStr(design.name),
                                          ["path", QStr("/" + root), ["reference", QStr(ref)], ["unit", 1]]]]])
-            px, py = round(ox + fpin.x, 4), round(oy - fpin.y, 4)
-            items.append(["label", QStr(net), ["at", px, py, 270], ["effects", ["font", ["size", 1.27, 1.27]],
+            if net in psym_nets:
+                power_symbol(net, ox, oy, "down", f"flag/{net}")
+            else:
+                items.append(["label", QStr(net), ["at", ox, oy, 270], ["effects", ["font", ["size", 1.27, 1.27]],
                                                                        _justify(270)],
-                          ["uuid", _uuid(f"{design.name}/flag/{net}/label")]])
-            fx += flags_w
+                              ["uuid", _uuid(f"{design.name}/flag/{net}/label")]])
+            fx += 16 + len(net) * 1.0
 
     tree = ["kicad_sch", ["version", FORMAT_VERSION], ["generator", QStr("pcbsmith")],
             ["generator_version", QStr(__version__)], ["uuid", QStr(root)], ["paper", QStr(paper[0])],
@@ -394,5 +630,16 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
             ["lib_symbols", *lib_symbols.values()], *items,
             ["sheet_instances", ["path", QStr("/"), ["page", QStr("1")]]], ["embedded_fonts", "no"]]
     path.write_text(dumps(tree) + "\n", encoding="utf-8")
-    return {"symbols": len(placed), "labels": labels, "no_connects": ncs, "box_symbols": boxes,
-            "paper": paper[0], "power_flags": len(power_nets)}
+    return {**stats, "box_symbols": boxes, "paper": paper[0], "power_flags": len(flags), "blocks": len(rects)}
+
+
+def rotate_pt(x: float, y: float, deg: int) -> tuple[float, float]:
+    """Rotate a y-up point counter-clockwise by a multiple of 90 degrees."""
+    d = deg % 360
+    if d == 90:
+        return -y, x
+    if d == 180:
+        return -x, -y
+    if d == 270:
+        return y, -x
+    return x, y

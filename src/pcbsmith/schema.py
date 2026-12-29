@@ -47,6 +47,7 @@ parts:                            # reference -> part. References: letters + num
   #   near: U1  or  near: U1.VIN      keep close to a part or one of its pins (decoupling caps!)
   #   at: [x, y]  or  [x, y, rot]     fixed position in mm from the top-left corner
   #   rot: 90                         fixed rotation (degrees, counter-clockwise)
+  #   block: Power                    schematic group (default: each IC with its support parts)
   # other keys: value, lcsc (override), dnp: true (not assembled), package ("0603"/"0805")
 
 nets:                             # net name -> list of REF.PIN
@@ -88,6 +89,7 @@ def spec_json_schema() -> dict:
             "near": {"type": "string"},
             "at": {"type": "array", "items": num, "minItems": 2, "maxItems": 3},
             "rot": num,
+            "block": {"type": "string"},
         },
         "anyOf": [{"required": ["part"]}, {"required": ["symbol"]}, {"required": ["footprint"]}],
     }

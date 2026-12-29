@@ -72,8 +72,9 @@ nets:
   USB full-speed, I2C, SPI, UART; not for high-speed DDR/PCIe/RF matching).
 - The autorouter is good but not an expert: for anything safety-critical or high-power,
   recommend a human review of the KiCad project.
-- The generated schematic (`<name>-schematic.pdf`) is label-based: correct and ERC-checked, not pretty.
-  Keep the YAML readable with comments — it is the design intent.
+- The generated schematic (`<name>-schematic.pdf`) groups parts into functional blocks automatically;
+  add `block: "Power"` (any name) to parts to choose the grouping yourself. Keep the YAML readable
+  with comments — it is the design intent.
 
 ## MCP alternative
 

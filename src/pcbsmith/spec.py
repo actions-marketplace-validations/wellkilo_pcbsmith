@@ -44,7 +44,7 @@ KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "moun
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
-              "at", "rot", "rotation", "edge", "near", "side", "required", "facing", "note", "description"}
+              "at", "rot", "rotation", "edge", "near", "side", "required", "facing", "note", "description", "block"}
 
 
 class DesignError(ValueError):
@@ -88,6 +88,7 @@ class Hint:
     edge: str | None = None
     near: str | None = None          # "U1" or "U1.VIN"
     side: str = "top"
+    block: str | None = None         # schematic block (functional group) name
 
 
 @dataclass
@@ -351,6 +352,8 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
                 hint.edge = e_
         if entry.get("near"):
             hint.near = str(entry["near"])
+        if entry.get("block"):
+            hint.block = str(entry["block"])
         side = str(entry.get("side", "top")).lower()
         if side not in ("top", "front"):
             errors.append(f"parts.{ref}.side: only top-side placement is supported in this version")

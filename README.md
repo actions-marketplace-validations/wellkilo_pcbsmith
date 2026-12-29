@@ -188,9 +188,10 @@ nets:
 * **Routing** — a Specctra DSN is generated straight from the placement (no KiCad scripting API), routed
   by [Freerouting](https://github.com/freerouting/freerouting), and the session is imported back.
   If an auto-sized board does not route completely, it grows and retries.
-* **Schematic** — real KiCad symbols (generated boxes as a fallback) are laid out on a sheet with a net
-  label on every connected pin, no-connect flags elsewhere and PWR_FLAGs where needed; `kicad-cli` runs ERC
-  and exports a PDF. Footprints are linked to their symbols, so DRC also checks schematic/PCB parity.
+* **Schematic** — parts are grouped into functional blocks (each IC with its decoupling caps, pull-ups,
+  crystal and LEDs; or your own `block:` names) drawn with real KiCad symbols, power and ground symbols,
+  net labels and no-connect flags; `kicad-cli` runs ERC and exports a PDF. Footprints are linked to their
+  symbols, so DRC also checks schematic/PCB parity.
 * **Checking & outputs** — `kicad-cli` fills the GND pour, runs DRC with JLCPCB rules, plots Gerbers and
   drill files and renders 3D previews. BOM/CPL are written in JLCPCB's format with rotation corrections.
 
@@ -208,13 +209,13 @@ pcbsmith happily coexists with these: its output is a plain KiCad project.
 ## Limitations
 
 2-layer boards, top-side parts, no length/impedance-matched routing (fine for USB full-speed, I²C,
-SPI, UART — not for DDR, PCIe or RF matching networks). The generated schematic is label-based and
-functional rather than pretty. Autorouted boards are a strong start; review power and safety-critical designs.
+SPI, UART — not for DDR, PCIe or RF matching networks). Autorouted boards are a strong start; review power
+and safety-critical designs.
 
 ## Roadmap
 
 - [x] KiCad schematic generation from the spec (ERC + PDF + PCB parity)
-- [ ] nicer schematic layout (functional blocks, power symbols)
+- [x] nicer schematic layout (functional blocks, power symbols)
 - [x] import any LCSC part (footprint + pin names + 3D model) by part number
 - [ ] 4-layer boards and bottom-side placement
 - [ ] differential pairs / length matching for USB HS

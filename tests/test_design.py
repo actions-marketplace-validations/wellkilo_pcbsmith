@@ -159,9 +159,14 @@ def test_schematic_generation(kicad_lib, tmp_out: Path):
     tree = sexpr.parse((tmp_out / "w.kicad_sch").read_text())
     assert tree[0] == "kicad_sch"
     insts = sexpr.find_all(tree, "symbol")
-    assert len(insts) == stats["symbols"] + stats["power_flags"]
+    assert len(insts) == stats["symbols"] + stats["power_flags"] + stats["power_symbols"]
     labels = {str(e[1]) for e in sexpr.find_all(tree, "label")}
-    assert {"SDA", "SCL", "USB_DP", "3V3", "GND"} <= labels
+    assert {"SDA", "SCL", "USB_DP"} <= labels
+    power_values = {str(sexpr.find(i, "property")[2]) for i in insts if str(sexpr.find(i, "lib_id")[1]).startswith("power:")}
+    power_values |= {str(p[2]) for i in insts if str(sexpr.find(i, "lib_id")[1]) in ("power:GND", "power:VCC")
+                     for p in sexpr.find_all(i, "property") if str(p[1]) == "Value"}
+    assert {"3V3", "GND", "VBUS"} <= power_values
+    assert stats["blocks"] >= 4 and len(sexpr.find_all(tree, "rectangle")) == stats["blocks"]
     names = {str(e[1]) for e in sexpr.find(tree, "lib_symbols")[1:]}
     assert "Connector:USB_C_Receptacle_USB2.0_16P" in names and "Device:R" in names
     assert stats["box_symbols"] == 0
