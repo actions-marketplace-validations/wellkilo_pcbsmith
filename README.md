@@ -107,7 +107,7 @@ Every board below was generated from the spec in [`examples/`](https://github.co
 
 All examples are rebuilt in CI. Times are end-to-end (KiCad via Docker) on one busy machine, including
 schematic, DRC, Gerbers and three high-quality renders. The RP2040 time includes a first routing attempt
-that did not complete — pcbsmith then grows the board and routes again.
+that did not complete — pcbsmith then grows the board a little and routes again.
 
 | example | parts | board | vias | DRC / ERC | time | |
 |---|---|---|---|---|---|---|
@@ -122,7 +122,7 @@ that did not complete — pcbsmith then grows the board and routes again.
 | [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 47 s | module + antenna keep-out |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 38×27 mm | 20 | 0 / 0 errors | 1.7 min | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×42 mm | 29 | 0 / 0 errors | 44 s | **4 layers**, parts on **both sides**, 90 Ω USB pair |
-| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 54×37 mm | 51 | 0 / 0 errors | 13.7 min | QFN-56, QSPI flash, two USB pairs |
+| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 51×35 mm | 51 | 0 / 0 errors | 14.1 min | QFN-56, QSPI flash, two USB pairs |
 
 ## Use it from your AI agent
 

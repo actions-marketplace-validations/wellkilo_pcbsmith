@@ -72,17 +72,17 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/esp32s3-4layer-iso.webp",
     "w": 1400,
-    "h": 1083
+    "h": 1084
    },
    "top": {
     "src": "assets/img/esp32s3-4layer-top.webp",
     "w": 1400,
-    "h": 1022
+    "h": 1023
    },
    "bottom": {
     "src": "assets/img/esp32s3-4layer-bottom.webp",
     "w": 1400,
-    "h": 1082
+    "h": 1083
    },
    "sch": {
     "src": "assets/img/esp32s3-4layer-sch.webp",
@@ -120,7 +120,7 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/stm32f103-usb-iso.webp",
     "w": 1400,
-    "h": 1084
+    "h": 1083
    },
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
@@ -147,17 +147,17 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps\n  C14: {part: capacitor, value: 22pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\n# USB full-speed (12 Mbit/s): match the connector side tightly; between the 27R resistors and the\n# RP2040 pins a few mm of skew is harmless (and there is no room for serpentines there)\ndiff_pairs:\n  USB_C: {nets: [USB_DP_C, USB_DN_C], max_skew: 0.5}\n  USB:   {nets: [USB_DP, USB_DM], max_skew: 5}\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
   "stats": {
    "parts": 33,
-   "width": 54.0,
+   "width": 51.0,
    "layers": 2,
-   "height": 37.0,
+   "height": 35.0,
    "vias": 51,
-   "track": 940.4,
+   "track": 917.1,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 822
+   "seconds": 844
   },
   "views": {
    "iso": {
@@ -168,7 +168,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 980
+    "h": 981
    },
    "sch": {
     "src": "assets/img/rp2040-minimal-sch.webp",
@@ -211,7 +211,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 1074
+    "h": 1075
    },
    "sch": {
     "src": "assets/img/ch340c-usb-uart-sch.webp",
@@ -249,7 +249,7 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/usb-c-led-iso.webp",
     "w": 1400,
-    "h": 1061
+    "h": 1060
    },
    "top": {
     "src": "assets/img/usb-c-led-top.webp",
@@ -292,12 +292,12 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/ne555-blinker-iso.webp",
     "w": 1400,
-    "h": 1027
+    "h": 1028
    },
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1040
+    "h": 1043
    },
    "sch": {
     "src": "assets/img/ne555-blinker-sch.webp",
@@ -335,7 +335,7 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/lipo-charger-iso.webp",
     "w": 1400,
-    "h": 1079
+    "h": 1080
    },
    "top": {
     "src": "assets/img/lipo-charger-top.webp",
@@ -378,12 +378,12 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/motor-driver-iso.webp",
     "w": 1400,
-    "h": 1082
+    "h": 1081
    },
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1053
+    "h": 1055
    },
    "sch": {
     "src": "assets/img/motor-driver-sch.webp",
