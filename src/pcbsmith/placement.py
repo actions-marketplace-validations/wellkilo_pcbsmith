@@ -187,7 +187,7 @@ class _Placer:
         return [translate_box(b, x, y) for b in _courts(c, rot)]
 
     def resv_at(self, c: Component, x: float, y: float, rot: float) -> list[Box]:
-        return [translate_box(local_box(b, rot, c.bottom), x, y) for b in c.reserved]
+        return [translate_box(local_box(b, rot, c.bottom), x, y) for b in c.reserved + c.label_strips]
 
     def related(self, a: str, b: str) -> bool:
         """Both parts carry the same differential pair: each may sit in the other's pair escape."""
@@ -589,6 +589,9 @@ class _Placer:
             k = self.cost(c, px, py, rot, net_boxes)
             if best is None or k < best[0] - 1e-9:
                 best = (k, px, py, rot)
+        if best is None and c.label_strips and self.d.board.labels_optional:
+            c.label_strips = []        # no room for its pin labels: place the connector without them
+            return self.place_edge(c)
         if best is None:
             need = (court[3] - court[1]) if edge in ("left", "right") else (court[2] - court[0])
             raise PlacementError(f"no room for {c.ref} on the {edge} edge (it needs {need + self.gap:.1f} mm of free "
@@ -684,6 +687,34 @@ def _pair_sites(design: Design) -> dict[str, list]:
     return sites
 
 
+def reserve_pin_labels(design: Design) -> None:
+    """Room for the net-name labels next to the pins of edge connectors (silk.py): a strip along
+    both sides of the pin row -- the one facing the board edge lies outside the board anyway."""
+    for c in design.components.values():
+        c.label_strips = []
+    if not design.board.pin_labels:
+        return
+    from .silk import PIN_LABEL_SIZE, _pitch_ok
+    for c in design.components.values():
+        if c.part.kind != "connector" or not c.hint.edge or not _pitch_ok(c):
+            continue
+        pads = [p for p in c.footprint.pads if p.is_copper and p.number]
+        names = [design.net_of(c.ref, p.number) or "" for p in pads]
+        longest = max((min(len(n), 8) for n in names), default=0)
+        if not longest:
+            continue
+        reach = 0.15 + longest * PIN_LABEL_SIZE * 0.72 + 0.2            # label length beyond the body
+        xs, ys = [p.x for p in pads], [p.y for p in pads]
+        half = max(max(p.w, p.h) for p in pads) / 2
+        x0, y0, x1, y1 = c.footprint.courtyard
+        if max(xs) - min(xs) >= max(ys) - min(ys):          # pin row along local x: strips above/below
+            c.label_strips += [(min(xs) - half, y0 - reach, max(xs) + half, y0),
+                               (min(xs) - half, y1, max(xs) + half, y1 + reach)]
+        else:                                                # along local y: strips left/right
+            c.label_strips += [(x0 - reach, min(ys) - half, x0, max(ys) + half),
+                               (x1, min(ys) - half, x1 + reach, max(ys) + half)]
+
+
 def reserve_pair_escapes(design: Design, depth: float = 1.2) -> None:
     """Keep the board in front of differential-pair pins free, so the coupled pair can leave them:
     each part gets an extra (footprint-local) rectangle in front of every P/N pin couple."""
@@ -726,7 +757,10 @@ MAX_ROUTE_DEMAND = 0.14     # auto-sizing stops shrinking at this wiring density
 def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     """Place every component of ``design`` in place (sets x/y/rot). Returns board size."""
     reserve_pair_escapes(design)
+    reserve_pin_labels(design)
     auto_size = design.board.width is None or design.board.height is None
+    # an auto-sized board grows to keep the room for connector pin labels; a fixed one may drop it
+    design.board.labels_optional = not auto_size and not design.board.routing_slack_applied
     min_w, min_h = _fixed_extent(design)          # parts placed with `at:` set a lower bound
     if auto_size:
         w, h = estimate_board_size(design)

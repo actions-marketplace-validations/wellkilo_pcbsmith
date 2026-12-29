@@ -58,7 +58,7 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   KiCad board.
 * **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
-  readable silkscreen, JLCPCB-format BOM and pick-and-place files, live stock check and parts cost
+  readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files, live stock check and parts cost
   before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
   (DRC with schematic parity), Gerbers — that you can open, tweak and own.

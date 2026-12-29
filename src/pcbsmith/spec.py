@@ -41,7 +41,7 @@ EDGES = ("left", "right", "top", "bottom")
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
              "diff_pairs", "matrix"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
-               "ground_pour", "origin", "planes"}
+               "ground_pour", "origin", "planes", "pin_labels"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -85,7 +85,9 @@ class BoardSpec:
     corner_radius: float = 0.0
     ground_pour: bool = True
     planes: list[str] = field(default_factory=list)   # 4-layer: nets poured on In1.Cu / In2.Cu
+    pin_labels: bool = True               # net names on the silkscreen next to connector pins
     routing_slack_applied: bool = False   # internal: auto-size search already done
+    labels_optional: bool = True          # internal: a fixed-size board may drop pin-label room
 
 
 @dataclass
@@ -110,6 +112,7 @@ class Component:
     placed: bool = False
     auto: bool = False               # added by pcbsmith (e.g. mounting holes)
     reserved: list = field(default_factory=list)   # extra local keep-clear boxes (pair escapes)
+    label_strips: list = field(default_factory=list)   # local room for connector pin labels (dropped if tight)
 
     @property
     def value(self) -> str:
@@ -362,6 +365,7 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     board.margin = _num(b.get("margin", board.margin), "board.margin", errors) or board.margin
     board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
     board.ground_pour = bool(b.get("ground_pour", True))
+    board.pin_labels = bool(b.get("pin_labels", True))
     mh = b.get("mounting_holes")
     if mh:
         mh_s = str(mh).lower()

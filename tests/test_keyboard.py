@@ -187,3 +187,31 @@ def test_init_example(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     assert main(["init", "--example"]) == 0 and "ortho-4x12" in capsys.readouterr().out
     assert main(["init", "--example", "nope"]) == 2
+
+
+def test_connector_pin_labels(kicad_lib):
+    from pcbsmith.board import BoardWriter
+    from pcbsmith.sexpr import dumps
+    from pcbsmith.silk import layout_pin_labels, pin_label_box
+
+    spec = {"name": "lbl", "parts": {
+                "J1": {"part": "header", "count": 4, "edge": "right"},
+                "U1": {"part": "ams1117-3.3"},
+                "C1": {"part": "capacitor", "value": "10uF", "near": "U1.VIN"},
+                "C2": {"part": "capacitor", "value": "22uF", "near": "U1.VOUT"}},
+            "nets": {"VIN": ["J1.1", "U1.VIN", "C1.1"], "3V3": ["J1.2", "U1.VOUT", "C2.1"],
+                     "GND": ["J1.3", "U1.GND", "C1.2", "C2.2"], "SDA": ["J1.4"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    labels = layout_pin_labels(d)
+    assert [lab.text for lab in labels] == ["VIN", "3V3", "GND", "SDA"]   # named, even if only on J1
+    j1 = d.components["J1"]
+    for lab in labels:                    # inside the board, left of the header (the board side)
+        b = pin_label_box(lab)
+        assert 0 < b[0] and b[2] < j1.x and 0 < b[1] and b[3] < d.board.height
+    pcb = dumps(BoardWriter(d).board_node())
+    assert '(gr_text "VIN"' in pcb and '(gr_text "GND"' in pcb
+    spec["board"] = {"pin_labels": False}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    assert layout_pin_labels(d) == [] and "gr_text" not in dumps(BoardWriter(d).board_node())

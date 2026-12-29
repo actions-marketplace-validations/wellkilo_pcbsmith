@@ -142,8 +142,11 @@ class BoardWriter:
         self.net_index = {name: i + 1 for i, name in enumerate(sorted(self.design.nets))}
         self.notes: list[str] = []
         self._enlarged: dict[str, int] = {}
-        from .silk import layout_references
-        self.silk = layout_references(self.design) if all(c.placed for c in self.design.components.values()) else {}
+        from .silk import layout_pin_labels, layout_references
+        placed = all(c.placed for c in self.design.components.values())
+        # connector pin labels first (their room was reserved during placement), then references
+        self.pin_labels = layout_pin_labels(self.design) if placed else []
+        self.silk = layout_references(self.design, avoid=self.pin_labels) if placed else {}
 
     # ------------------------------------------------------------------ nets
     def _net_node(self, name: str | None) -> list | None:
@@ -402,6 +405,19 @@ class BoardWriter:
         return out
 
     # ------------------------------------------------------------------ outline
+    def pin_label_nodes(self) -> list[list]:
+        """Connector pin net names (silk.py) as board texts on the part's silkscreen."""
+        out = []
+        for i, lab in enumerate(self.pin_labels):
+            x, y = board_to_kicad(lab.x, lab.y)
+            eff = ["effects", ["font", ["size", lab.size, lab.size], ["thickness", 0.12]]]
+            if lab.bottom:
+                eff.append(["justify", "mirror"])
+            out.append(["gr_text", QStr(lab.text), ["at", _r(x), _r(y)] + ([_r(lab.angle)] if lab.angle else []),
+                        ["layer", QStr("B.SilkS" if lab.bottom else "F.SilkS")],
+                        ["uuid", _uuid(f"{self.design.name}/pinlabel/{i}/{lab.text}")], eff])
+        return out
+
     def outline_nodes(self) -> list[list]:
         d = self.design
         w, h = d.board.width, d.board.height
@@ -561,6 +577,7 @@ class BoardWriter:
         for c in sorted(d.components.values(), key=lambda c: c.ref):
             node.append(self.footprint_node(c))
         node += self.outline_nodes()
+        node += self.pin_label_nodes()
         node += self.track_nodes()
         node += self.zone_nodes()
         node.append(["embedded_fonts", "no"])

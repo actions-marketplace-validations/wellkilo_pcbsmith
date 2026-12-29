@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from .geometry import Box, inflate, local_box, overlaps, rotate, to_board, translate_box
 from .spec import Component, Design
 
-__all__ = ["SilkLabel", "layout_references", "text_size"]
+__all__ = ["PinLabel", "SilkLabel", "layout_pin_labels", "layout_references", "text_size"]
 
 
 @dataclass
@@ -40,9 +40,15 @@ def _sides(c: Component) -> tuple[str, ...]:
     return ("top", "bottom") if c.both_sides else (("bottom",) if c.bottom else ("top",))
 
 
-def layout_references(design: Design) -> dict[str, SilkLabel]:
+def pin_label_box(lab: PinLabel) -> Box:
+    tl = len(lab.text) * lab.size * 0.72 + 0.2
+    w, h = (tl, lab.size + 0.2) if lab.angle == 0.0 else (lab.size + 0.2, tl)
+    return (lab.x - w / 2, lab.y - h / 2, lab.x + w / 2, lab.y + h / 2)
+
+
+def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dict[str, SilkLabel]:
     """Labels go on the silkscreen of the part's own side; only pads and parts on that side
-    (through-hole ones count for both) are obstacles."""
+    (through-hole ones count for both) are obstacles -- and the connector pin labels in ``avoid``."""
     comps = [c for c in design.components.values() if c.placed]
     pad_boxes: dict[str, list[Box]] = {"top": [], "bottom": []}
     for c in comps:
@@ -58,6 +64,8 @@ def layout_references(design: Design) -> dict[str, SilkLabel]:
     courts: dict[str, list[Box]] = {c.ref: [inflate(b, -0.1) for b in _courts(c)] for c in comps}
     board: Box = (0.3, 0.3, design.board.width - 0.3, design.board.height - 0.3)
     placed: dict[str, list[Box]] = {"top": [], "bottom": []}
+    for lab in avoid:
+        placed["bottom" if lab.bottom else "top"].append(pin_label_box(lab))
     out: dict[str, SilkLabel] = {}
     # big parts first: they have the most room and the most visible labels
     order = sorted(comps, key=lambda c: -((c.footprint.courtyard[2] - c.footprint.courtyard[0]) *
@@ -100,6 +108,101 @@ def layout_references(design: Design) -> dict[str, SilkLabel]:
         # either side (the back-side mirroring is already part of the stored coordinates)
         lx, ly = rotate(tx - c.x, ty - c.y, -c.rot)
         out[c.ref] = SilkLabel(round(lx, 4), round(ly, 4), 0.0, size)
+    return out
+
+
+@dataclass
+class PinLabel:
+    text: str
+    x: float             # board position of the text centre
+    y: float
+    angle: float         # 0 = horizontal, 90 = reading bottom to top
+    size: float
+    bottom: bool = False
+
+
+PIN_LABEL_SIZE = 0.8
+
+
+def _pitch_ok(c: Component) -> bool:
+    """Through-hole connectors with room between pins (headers, JST, terminal blocks) -- not USB-C."""
+    tht = [p for p in c.footprint.pads if p.kind == "thru_hole" and p.number]
+    if len(tht) < 2 or len(tht) != len([p for p in c.footprint.pads if p.is_copper and p.number]):
+        return False
+    pitch = min(((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5 for i, a in enumerate(tht) for b in tht[i + 1:])
+    return pitch >= 1.9
+
+
+def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) -> list[PinLabel]:
+    """Net names next to the pins of through-hole connectors (headers, JST, screw terminals), the
+    way breakout boards are labelled: beside each pin, away from the row, skipped where they would
+    hit a pad, another part, a reference or the board edge."""
+    if not design.board.pin_labels:
+        return []
+    comps = [c for c in design.components.values() if c.placed]
+    pad_boxes: list[Box] = []
+    for c in comps:
+        for p in c.footprint.pads:
+            if p.is_copper:
+                px, py = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
+                ang = (c.rot - p.angle) if c.bottom else (c.rot + p.angle)
+                pw, ph = (p.h, p.w) if int(round(ang)) % 180 == 90 else (p.w, p.h)
+                pad_boxes.append(inflate((px - pw / 2, py - ph / 2, px + pw / 2, py + ph / 2), 0.2))
+    taken: list[Box] = []
+    for c in comps:                                  # reference labels already placed, if any
+        lab = (refs or {}).get(c.ref)
+        if lab is not None and not lab.hidden:
+            dx, dy = rotate(lab.local_x, lab.local_y, c.rot)
+            taken.append(_text_box(c.x + dx, c.y + dy, c.ref, lab.size))
+    board: Box = (0.4, 0.4, design.board.width - 0.4, design.board.height - 0.4)
+    out: list[PinLabel] = []
+    size = PIN_LABEL_SIZE
+    for c in sorted(comps, key=lambda c: c.ref):
+        if c.part.kind != "connector" or not _pitch_ok(c):
+            continue
+        others = [cb for o in comps if o.ref != c.ref and (o.both_sides or o.bottom == c.bottom or c.both_sides)
+                  for cb in (inflate(b, -0.1) for b in _courts(o))]
+        pads = [(p, to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)) for p in c.footprint.pads
+                if p.is_copper and p.number]
+        xs, ys = [q[1][0] for q in pads], [q[1][1] for q in pads]
+        horizontal = (max(xs) - min(xs)) >= (max(ys) - min(ys))      # the pin row runs along x
+        mid = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        court = _court(c)                    # labels start just outside the body (header plastic, ...)
+        mine: list[PinLabel] = []
+        boxes: list[Box] = []
+        complete = True
+        for p, (px, py) in pads:
+            net = design.net_of(c.ref, p.number)
+            if not net:
+                continue
+            text = net if len(net) <= 8 else net[:7] + "~"
+            tl = len(text) * size * 0.72 + 0.2
+            # outward from the row (2-row headers: each row on its own side), then the other side
+            if horizontal:
+                first = -1 if py <= mid[1] + 1e-6 else 1
+                spots = [(px, (court[1] - 0.15 - tl / 2) if s < 0 else (court[3] + 0.15 + tl / 2), 90.0)
+                         for s in (first, -first)]
+            else:
+                first = -1 if px <= mid[0] + 1e-6 else 1
+                spots = [((court[0] - 0.15 - tl / 2) if s < 0 else (court[2] + 0.15 + tl / 2), py, 0.0)
+                         for s in (first, -first)]
+            for tx, ty, ang in spots:
+                w, h = (tl, size + 0.2) if ang == 0.0 else (size + 0.2, tl)
+                box = (tx - w / 2, ty - h / 2, tx + w / 2, ty + h / 2)
+                if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
+                    continue
+                if any(overlaps(box, b) for b in pad_boxes) or any(overlaps(box, b) for b in taken + boxes):
+                    continue
+                if any(overlaps(box, b) for b in others):
+                    continue
+                boxes.append(box)
+                mine.append(PinLabel(text, round(tx, 4), round(ty, 4), ang, size, c.bottom and not c.both_sides))
+                break
+            else:
+                complete = False
+        if complete:                     # a connector is labelled completely or not at all
+            taken += boxes
+            out += mine
     return out
 
 
