@@ -63,7 +63,8 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files,
   live stock check and parts cost before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
-  (DRC with schematic parity), Gerbers — that you can open, tweak and own.
+  (DRC with schematic parity), Gerbers — that you can open, tweak and own. And the other way round:
+  `pcbsmith import board.kicad_sch` turns a schematic you drew in KiCad into a spec to place and route.
 
 ## Quick start
 
@@ -236,6 +237,7 @@ diff_pairs:
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, renders, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it) |
+| `pcbsmith import board.kicad_sch` | turn a schematic you drew in KiCad into a spec (parts, footprints, LCSC numbers, nets, `near:` hints for decoupling caps) — then let pcbsmith place and route it |
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search (`parts show Lib:Name` for any KiCad symbol) |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |
 | `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |

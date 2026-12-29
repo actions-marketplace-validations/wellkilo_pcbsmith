@@ -39,6 +39,9 @@
 - **Better-looking renders**: every board carries a stackup with a JLCPCB-green mask (or
   `board: {color: black|blue|red|purple|yellow|white}`), white silk and HASL/ENIG pads, and renders use it; stand-in 3-D models for parts KiCad ships without one (USB-C
   receptacle, MX switch, EC11 encoder with knob, 5 mm tactile switch).
+- **`pcbsmith import board.kicad_sch`**: a schematic drawn in KiCad becomes a spec (KiCad exports the
+  netlist): symbols, footprints, values, LCSC numbers and nets, known footprints mapped to curated parts,
+  `near:` hints for decoupling capacitors -- so pcbsmith can place and route hand-drawn schematics.
 - **GitHub Action**: `uses: wellkilo/pcbsmith@main` with `spec: board.yaml` builds a board in CI with the
   all-in-one image.
 - The examples ship in the wheel: `pcbsmith init --example usb-c-led` copies one (the README's quick

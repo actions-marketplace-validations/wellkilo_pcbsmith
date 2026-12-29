@@ -454,6 +454,29 @@ def cmd_init(a) -> int:
     return 0
 
 
+def cmd_import(a) -> int:
+    from .importer import import_schematic
+    from .kicad import KiCadNotFound
+    src = Path(a.schematic)
+    if src.suffix != ".kicad_sch" or not src.is_file():
+        _err(f"{src}: expected a KiCad schematic (.kicad_sch)")
+        return 2
+    out = Path(a.output) if a.output else src.with_suffix(".yaml")
+    if out.exists() and not a.force:
+        _err(f"{out} exists (use --force to overwrite, or -o another.yaml)")
+        return 2
+    try:
+        path, notes = import_schematic(src, out)
+    except (KiCadNotFound, RuntimeError) as e:
+        _err(f"netlist export failed: {e}")
+        return 3
+    print(f"wrote {path}")
+    for n in notes:
+        print(f"  ! {n}")
+    print(f"next: pcbsmith check {path}  (then pcbsmith build {path})")
+    return 0
+
+
 def cmd_schema(a) -> int:
     from .schema import SPEC_REFERENCE, spec_json_schema
     if a.json:
@@ -549,6 +572,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="copy a bundled example (e.g. usb-c-led, macropad-32u4); without NAME: list them")
     i.add_argument("--force", action="store_true")
     i.set_defaults(func=cmd_init)
+
+    im = sub.add_parser("import", help="turn a KiCad schematic (.kicad_sch) into a spec: placement and routing "
+                                       "for a schematic you drew yourself")
+    im.add_argument("schematic")
+    im.add_argument("-o", "--output", help="spec to write (default: next to the schematic, .yaml)")
+    im.add_argument("--force", action="store_true")
+    im.set_defaults(func=cmd_import)
 
     sc = sub.add_parser("schema", help="print the spec format reference (or JSON schema with --json)")
     sc.add_argument("--json", action="store_true")
