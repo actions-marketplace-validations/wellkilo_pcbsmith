@@ -13,32 +13,124 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# ESP32-C3 Wi-Fi weather sensor: USB-C (native USB, no UART bridge), 3.3 V LDO,\n# BME280 temperature/humidity/pressure sensor on I2C, reset + boot buttons, status LED.\nname: esp32c3-weather\ndescription: ESP32-C3-WROOM-02 + BME280 Wi-Fi weather station, powered and programmed over USB-C.\n\nboard:\n  mounting_holes: m3\n  corner_radius: 1.5\n\nparts:\n  U2: {part: esp32-c3-wroom-02, edge: top}       # antenna end on the board edge\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}    # USB-C CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U1.VIN}\n  C2: {part: capacitor, value: 22uF, near: U1.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U2.3V3}\n  C6: {part: capacitor, value: 10uF, near: U2.3V3}\n  R3: {part: resistor, value: 10k, near: U2.EN}  # EN pull-up + RC reset delay\n  C4: {part: capacitor, value: 1uF, near: U2.EN}\n  SW1: {part: button-ts1187a}                    # RESET\n  SW2: {part: button-ts1187a}                    # BOOT (IO9 low at reset = download mode)\n  U3: {part: bme280}\n  C5: {part: capacitor, value: 100nF, near: U3}\n  R4: {part: resistor, value: 4.7k}              # I2C pull-ups\n  R5: {part: resistor, value: 4.7k}\n  R6: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                  # status LED on IO8 (active low)\n\nnets:\n  VBUS:   [J1.VBUS, U1.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, C6.2, C4.2, C5.2,\n           U2.GND, U3.GND, U3.SDO, SW1.2, SW2.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U1.VOUT, C2.1, C3.1, C6.1, U2.3V3, R3.1, R4.1, R5.1, U3.VDD, U3.VDDIO, U3.CSB, C5.1, R6.1]\n  EN:     [U2.EN, R3.2, C4.1, SW1.1]\n  BOOT:   [U2.IO9, SW2.1]\n  USB_DP: [J1.DP, U2.USB_DP]\n  USB_DN: [J1.DN, U2.USB_DN]\n  SDA:    [U2.IO4, U3.SDA, R4.2]\n  SCL:    [U2.IO5, U3.SCL, R5.2]\n  LED_A:  [R6.2, D1.A]\n  LED_K:  [D1.K, U2.IO8]\n",
   "stats": {
    "parts": 19,
-   "width": 53.0,
-   "height": 39.0,
-   "vias": 14,
-   "track": 401.1,
+   "width": 49.0,
+   "layers": 2,
+   "height": 36.0,
+   "vias": 15,
+   "track": 330.4,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 3,
-   "seconds": 66
+   "seconds": 47
   },
   "views": {
    "iso": {
     "src": "assets/img/esp32c3-weather-iso.webp",
     "w": 1400,
-    "h": 1078
+    "h": 1077
    },
    "top": {
     "src": "assets/img/esp32c3-weather-top.webp",
-    "w": 1359,
-    "h": 1041
+    "w": 1365,
+    "h": 1045
    },
    "sch": {
     "src": "assets/img/esp32c3-weather-sch.webp",
-    "w": 1697,
-    "h": 1164
+    "w": 1800,
+    "h": 1247
+   }
+  }
+ },
+ {
+  "key": "esp32s3-4layer",
+  "title": {
+   "en": "ESP32-S3 on 4 layers",
+   "zh": "ESP32-S3 四层板"
+  },
+  "summary": {
+   "en": "ESP32-S3-WROOM-1 on 4 layers — USB-C + USBLC6 ESD, 90 Ω length-matched USB pair over a GND plane, parts on both sides.",
+   "zh": "ESP32-S3-WROOM-1 四层板：USB-C + USBLC6 静电保护，90 Ω 等长 USB 差分对走在完整地平面上，元件双面放置。"
+  },
+  "spec": "# ESP32-S3 board on four layers: USB-C with ESD protection, the USB pair routed as a 90-ohm\n# differential pair over a solid ground plane, and decoupling parts on the back side.\n#\n# Stackup (JLC04161H-7628): F.Cu signals | In1 GND plane | In2 signals + 3V3 pour | B.Cu signals.\nname: esp32s3-4layer\ndescription: ESP32-S3-WROOM-1 on 4 layers — USB-C + USBLC6 ESD, 90 Ω length-matched USB pair over a GND plane, parts on both sides.\n\nboard:\n  layers: 4\n  corner_radius: 1.5\n\nparts:\n  U1: {part: esp32-s3-wroom-1, edge: top}           # antenna end at the board edge\n  J1: {part: usb-c-16p, edge: bottom}\n  U2: {part: usblc6-2sc6, near: J1}                 # USB ESD, right at the connector\n  R1: {part: resistor, value: 5.1k, near: J1, side: bottom}   # CC pull-downs (USB-C sink)\n  R2: {part: resistor, value: 5.1k, near: J1, side: bottom}\n  U3: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U3.VIN}\n  C2: {part: capacitor, value: 10uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 22uF, near: U1.3V3, side: bottom}    # module bulk + HF decoupling\n  C4: {part: capacitor, value: 100nF, near: U1.3V3, side: bottom}\n  R3: {part: resistor, value: 10k, near: U1.EN, side: bottom}       # EN pull-up + 1 uF reset delay\n  C5: {part: capacitor, value: 1uF, near: U1.EN, side: bottom}\n  SW1: {part: button-ts1187a}                       # RESET\n  SW2: {part: button-ts1187a}                       # BOOT (IO0 low at reset = download mode)\n  R4: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                     # status LED on IO38\n  J2: {part: header, count: 6, edge: left}          # GND 3V3 IO4 IO5 IO6 IO7\n  J3: {part: header, count: 6, edge: right}         # GND 3V3 TXD0 RXD0 IO1 IO2\n\ndiff_pairs:\n  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}\n\nnets:\n  VBUS:   [J1.VBUS, U2.VBUS, U3.VIN, U3.EN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, U3.GND, C1.2, C2.2, C3.2, C4.2, C5.2, U1.GND,\n           SW1.2, SW2.2, D1.K, J2.1, J3.1]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, C3.1, C4.1, U1.3V3, R3.1, J2.2, J3.2]\n  EN:     [U1.EN, R3.2, C5.1, SW1.1]\n  BOOT:   [U1.IO0, SW2.1]\n  USB_DP: [J1.DP, U2.IO1, U1.USB_DP]\n  USB_DN: [J1.DN, U2.IO2, U1.USB_DN]\n  LED:    [U1.IO38, R4.1]\n  LED_A:  [R4.2, D1.A]\n  IO4:    [U1.IO4, J2.3]\n  IO5:    [U1.IO5, J2.4]\n  IO6:    [U1.IO6, J2.5]\n  IO7:    [U1.IO7, J2.6]\n  TXD0:   [U1.TXD0, J3.3]\n  RXD0:   [U1.RXD0, J3.4]\n  IO1:    [U1.IO1, J3.5]\n  IO2:    [U1.IO2, J3.6]\n",
+  "stats": {
+   "parts": 18,
+   "width": 58.0,
+   "layers": 4,
+   "height": 42.0,
+   "vias": 29,
+   "track": 359.5,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 9,
+   "extended": 4,
+   "seconds": 44
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/esp32s3-4layer-iso.webp",
+    "w": 1400,
+    "h": 1083
+   },
+   "top": {
+    "src": "assets/img/esp32s3-4layer-top.webp",
+    "w": 1400,
+    "h": 1022
+   },
+   "bottom": {
+    "src": "assets/img/esp32s3-4layer-bottom.webp",
+    "w": 1400,
+    "h": 1082
+   },
+   "sch": {
+    "src": "assets/img/esp32s3-4layer-sch.webp",
+    "w": 1800,
+    "h": 1236
+   }
+  }
+ },
+ {
+  "key": "stm32f103-usb",
+  "title": {
+   "en": "STM32F103 USB board",
+   "zh": "STM32F103 USB 开发板"
+  },
+  "summary": {
+   "en": "STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.",
+   "zh": "STM32F103C8T6 + USB-C 全速设备：AP2112K 3.3 V 稳压、8 MHz 晶振、SWD、复位按键和 LED。"
+  },
+  "spec": "# STM32F103C8T6 board with USB-C (USB full-speed), 3.3 V LDO, 8 MHz crystal, SWD header,\n# reset button and an LED on PC13 -- a \"blue pill\" done properly.\nname: stm32f103-usb\ndescription: STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: stm32f103c8t6}\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U2: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U2.VIN}\n  C2: {part: capacitor, value: 1uF, near: U2.VOUT}\n  C3: {part: capacitor, value: 10uF, near: U2.VOUT}\n  C4: {part: capacitor, value: 100nF, near: U1.24}      # one 100 nF per VDD pin\n  C5: {part: capacitor, value: 100nF, near: U1.36}\n  C6: {part: capacitor, value: 100nF, near: U1.48}\n  C7: {part: capacitor, value: 4.7uF, near: U1.VDD}     # bulk\n  C8: {part: capacitor, value: 100nF, near: U1.VDDA}\n  C9: {part: capacitor, value: 1uF, near: U1.VDDA}\n  Y1: {part: crystal-8mhz, near: U1.OSC_IN}\n  C10: {part: capacitor, value: 18pF, near: Y1.X1}\n  C11: {part: capacitor, value: 18pF, near: Y1.X2}\n  R3: {part: resistor, value: 10k, near: U1.BOOT0}      # BOOT0 low = run from flash\n  C12: {part: capacitor, value: 100nF, near: U1.NRST}\n  SW1: {part: button-ts1187a}                           # RESET\n  R4: {part: resistor, value: 1.5k, near: U1.USB_DP}    # D+ pull-up announces a full-speed device\n  R5: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                         # PC13, active low\n  J2: {part: header, count: 4, edge: right}             # SWD: 3V3 SWDIO SWCLK GND\n\nnets:\n  VBUS:    [J1.VBUS, U2.VIN, U2.EN, C1.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2,\n            C10.2, C11.2, C12.2, U1.VSS, U1.VSSA, Y1.GND, R3.2, SW1.2, J2.4]\n  3V3:     [U2.VOUT, C2.1, C3.1, U1.VDD, U1.VBAT, U1.VDDA, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, R4.1, R5.1, J2.1]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, U1.USB_DP, R4.2]\n  USB_DN:  [J1.DN, U1.USB_DM]\n  OSC_IN:  [U1.OSC_IN, Y1.X1, C10.1]\n  OSC_OUT: [U1.OSC_OUT, Y1.X2, C11.1]\n  BOOT0:   [U1.BOOT0, R3.1]\n  NRST:    [U1.NRST, C12.1, SW1.1]\n  SWDIO:   [U1.SWDIO, J2.2]\n  SWCLK:   [U1.SWCLK, J2.3]\n  LED_A:   [R5.2, D1.A]\n  LED_K:   [D1.K, U1.PC13]\n",
+  "stats": {
+   "parts": 24,
+   "width": 38.0,
+   "layers": 2,
+   "height": 27.0,
+   "vias": 20,
+   "track": 413.6,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 11,
+   "extended": 4,
+   "seconds": 103
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/stm32f103-usb-iso.webp",
+    "w": 1400,
+    "h": 1084
+   },
+   "top": {
+    "src": "assets/img/stm32f103-usb-top.webp",
+    "w": 1400,
+    "h": 1020
+   },
+   "sch": {
+    "src": "assets/img/stm32f103-usb-sch.webp",
+    "w": 1800,
+    "h": 1244
    }
   }
  },
@@ -52,19 +144,20 @@ window.PCBSMITH_EXAMPLES = [
    "en": "RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.",
    "zh": "RP2040 + 16 MB QSPI Flash 最小系统板：USB-C、12 MHz 晶振、1.1 V 内核、SWD 和 GPIO 排针。"
   },
-  "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps\n  C14: {part: capacitor, value: 22pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
+  "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps\n  C14: {part: capacitor, value: 22pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\n# USB full-speed (12 Mbit/s): match the connector side tightly; between the 27R resistors and the\n# RP2040 pins a few mm of skew is harmless (and there is no room for serpentines there)\ndiff_pairs:\n  USB_C: {nets: [USB_DP_C, USB_DN_C], max_skew: 0.5}\n  USB:   {nets: [USB_DP, USB_DM], max_skew: 5}\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
   "stats": {
    "parts": 33,
-   "width": 48.0,
-   "height": 33.0,
-   "vias": 47,
-   "track": 823.1,
+   "width": 54.0,
+   "layers": 2,
+   "height": 37.0,
+   "vias": 51,
+   "track": 940.4,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 489
+   "seconds": 822
   },
   "views": {
    "iso": {
@@ -75,12 +168,12 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 983
+    "h": 980
    },
    "sch": {
     "src": "assets/img/rp2040-minimal-sch.webp",
     "w": 1800,
-    "h": 1256
+    "h": 1261
    }
   }
  },
@@ -98,15 +191,16 @@ window.PCBSMITH_EXAMPLES = [
   "stats": {
    "parts": 13,
    "width": 29.0,
+   "layers": 2,
    "height": 21.0,
    "vias": 5,
-   "track": 224.6,
+   "track": 230.1,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 37
+   "seconds": 49
   },
   "views": {
    "iso": {
@@ -117,12 +211,12 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 1073
+    "h": 1074
    },
    "sch": {
     "src": "assets/img/ch340c-usb-uart-sch.webp",
-    "w": 1678,
-    "h": 1164
+    "w": 1800,
+    "h": 1256
    }
   }
  },
@@ -140,6 +234,7 @@ window.PCBSMITH_EXAMPLES = [
   "stats": {
    "parts": 9,
    "width": 40.0,
+   "layers": 2,
    "height": 26.0,
    "vias": 6,
    "track": 160.9,
@@ -148,13 +243,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 6,
    "extended": 1,
-   "seconds": 29
+   "seconds": 57
   },
   "views": {
    "iso": {
     "src": "assets/img/usb-c-led-iso.webp",
     "w": 1400,
-    "h": 1059
+    "h": 1061
    },
    "top": {
     "src": "assets/img/usb-c-led-top.webp",
@@ -182,15 +277,16 @@ window.PCBSMITH_EXAMPLES = [
   "stats": {
    "parts": 9,
    "width": 22.0,
+   "layers": 2,
    "height": 16.0,
    "vias": 4,
-   "track": 90.2,
+   "track": 81.6,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 30
+   "seconds": 52
   },
   "views": {
    "iso": {
@@ -201,12 +297,98 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1043
+    "h": 1040
    },
    "sch": {
     "src": "assets/img/ne555-blinker-sch.webp",
     "w": 1678,
     "h": 1164
+   }
+  }
+ },
+ {
+  "key": "lipo-charger",
+  "title": {
+   "en": "LiPo charger",
+   "zh": "锂电池充电板"
+  },
+  "summary": {
+   "en": "USB-C powered MCP73831 LiPo charger (500 mA) with charge LED and JST-PH battery connector.",
+   "zh": "USB-C 供电的 MCP73831 单节锂电池充电板（500 mA），带充电指示灯和 JST-PH 电池座。"
+  },
+  "spec": "# USB-C single-cell LiPo charger: MCP73831 at 500 mA, charge LED, JST-PH battery connector and\n# a 2-pin output header.\nname: lipo-charger\ndescription: USB-C powered MCP73831 LiPo charger (500 mA) with charge LED and JST-PH battery connector.\n\nboard:\n  mounting_holes: m3\n\nparts:\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: mcp73831}\n  C1: {part: capacitor, value: 4.7uF, near: U1.VDD}\n  C2: {part: capacitor, value: 4.7uF, near: U1.VBAT}\n  R3: {part: resistor, value: 2k, near: U1.PROG}         # 1000 V / 2k = 500 mA\n  R4: {part: resistor, value: 1k}\n  D1: {part: led, color: red}                            # on while charging\n  J2: {part: jst-ph-2, edge: right}                      # battery: 1 = +, 2 = -\n  J3: {part: header, count: 2, edge: bottom}             # output: 1 = BAT+, 2 = GND\n\nnets:\n  VBUS:  [J1.VBUS, U1.VDD, C1.1, R4.1]\n  GND:   [J1.GND, J1.SHIELD, R1.2, R2.2, U1.VSS, C1.2, C2.2, R3.2, J2.2, J3.2]\n  VBAT:  [U1.VBAT, C2.1, J2.1, J3.1]\n  CC1:   [J1.CC1, R1.1]\n  CC2:   [J1.CC2, R2.1]\n  PROG:  [U1.PROG, R3.1]\n  STAT_LED: [R4.2, D1.A]\n  STAT:  [D1.K, U1.STAT]\n",
+  "stats": {
+   "parts": 11,
+   "width": 41.0,
+   "layers": 2,
+   "height": 31.0,
+   "vias": 6,
+   "track": 160.3,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 5,
+   "extended": 3,
+   "seconds": 58
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/lipo-charger-iso.webp",
+    "w": 1400,
+    "h": 1079
+   },
+   "top": {
+    "src": "assets/img/lipo-charger-top.webp",
+    "w": 1400,
+    "h": 1122
+   },
+   "sch": {
+    "src": "assets/img/lipo-charger-sch.webp",
+    "w": 1800,
+    "h": 1239
+   }
+  }
+ },
+ {
+  "key": "motor-driver",
+  "title": {
+   "en": "Dual motor driver",
+   "zh": "双路电机驱动"
+  },
+  "summary": {
+   "en": "TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.",
+   "zh": "TB6612FNG 双路直流电机驱动（每路 1.2 A），接线端子接电机和电源，排针接控制信号。"
+  },
+  "spec": "# Dual DC motor driver: TB6612FNG with screw terminals for the motor supply and both motors,\n# and a 9-pin logic header (VCC GND STBY AIN1 AIN2 PWMA BIN1 BIN2 PWMB).\nname: motor-driver\ndescription: TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.\n\nboard:\n  mounting_holes: m3\n\nparts:\n  U1: {part: tb6612fng}\n  C1: {part: capacitor, value: 10uF, near: U1.VM1}       # motor supply bulk (25 V)\n  C2: {part: capacitor, value: 100nF, near: U1.VM2}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  J1: {part: terminal-2p-5mm, edge: left}                # motor supply: 1 = VM, 2 = GND\n  J2: {part: terminal-2p-5mm, edge: right}               # motor A\n  J3: {part: terminal-2p-5mm, edge: right}               # motor B\n  J4: {part: header, count: 9, edge: bottom}             # logic\n\npower_nets: [MOTA1, MOTA2, MOTB1, MOTB2]\n\nnets:\n  VM:    [J1.1, U1.VM1, U1.VM2, U1.VM3, C1.1, C2.1]\n  GND:   [J1.2, U1.GND, U1.PGND1, U1.PGND2, C1.2, C2.2, C3.2, J4.2]\n  VCC:   [J4.1, U1.VCC, C3.1]\n  STBY:  [J4.3, U1.STBY]\n  AIN1:  [J4.4, U1.AIN1]\n  AIN2:  [J4.5, U1.AIN2]\n  PWMA:  [J4.6, U1.PWMA]\n  BIN1:  [J4.7, U1.BIN1]\n  BIN2:  [J4.8, U1.BIN2]\n  PWMB:  [J4.9, U1.PWMB]\n  MOTA1: [U1.AO1, J2.1]\n  MOTA2: [U1.AO2, J2.2]\n  MOTB1: [U1.BO1, J3.1]\n  MOTB2: [U1.BO2, J3.2]\n",
+  "stats": {
+   "parts": 8,
+   "width": 68.0,
+   "layers": 2,
+   "height": 51.0,
+   "vias": 9,
+   "track": 316.2,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 2,
+   "extended": 2,
+   "seconds": 72
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/motor-driver-iso.webp",
+    "w": 1400,
+    "h": 1082
+   },
+   "top": {
+    "src": "assets/img/motor-driver-top.webp",
+    "w": 1400,
+    "h": 1053
+   },
+   "sch": {
+    "src": "assets/img/motor-driver-sch.webp",
+    "w": 1800,
+    "h": 1256
    }
   }
  }

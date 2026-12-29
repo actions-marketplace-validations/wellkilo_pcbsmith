@@ -105,16 +105,24 @@ Every board below was generated from the spec in [`examples/`](https://github.co
 
 ### Example builds
 
-All examples are rebuilt in CI. Times are end-to-end on one machine (KiCad via Docker), including
-schematic, DRC, Gerbers and three high-quality renders.
+All examples are rebuilt in CI. Times are end-to-end (KiCad via Docker) on one busy machine, including
+schematic, DRC, Gerbers and three high-quality renders. The RP2040 time includes a first routing attempt
+that did not complete — pcbsmith then grows the board and routes again.
 
-| example | parts | board | vias | DRC / ERC | time |
-|---|---|---|---|---|---|
-| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 22×16 mm | 4 | 0 / 0 errors | 30 s |
-| [`usb-c-led`](https://github.com/wellkilo/pcbsmith/blob/main/examples/usb-c-led.yaml) | 9 | 40×26 mm | 6 | 0 / 0 errors | 31 s |
-| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 29×21 mm | 5 | 0 / 0 errors | 38 s |
-| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 53×39 mm | 14 | 0 / 0 errors | 66 s |
-| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 48×33 mm | 47 | 0 / 0 errors | ~8 min (5.5 min with `--effort fast`) |
+| example | parts | board | vias | DRC / ERC | time | |
+|---|---|---|---|---|---|---|
+| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 22×16 mm | 4 | 0 / 0 errors | 52 s | classic 555 astable |
+| [`ch32v003-blinky`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch32v003-blinky.yaml) | 7 | 25×18 mm | 1 | 0 / 0 errors | 49 s | RISC-V MCU, SOP-8 |
+| [`usb-c-led`](https://github.com/wellkilo/pcbsmith/blob/main/examples/usb-c-led.yaml) | 9 | 40×26 mm | 6 | 0 / 0 errors | 57 s | USB-C sink, LDO, mounting holes |
+| [`lipo-charger`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lipo-charger.yaml) | 11 | 41×31 mm | 6 | 0 / 0 errors | 58 s | MCP73831 + JST-PH |
+| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 29×21 mm | 5 | 0 / 0 errors | 49 s | USB pair length-matched |
+| [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 29×21 mm | 8 | 0 / 0 errors | 78 s | parts imported by LCSC number |
+| [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 60 s | 8 LEDs at fixed positions |
+| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 68×51 mm | 9 | 0 / 0 errors | 72 s | TB6612FNG, screw terminals |
+| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 47 s | module + antenna keep-out |
+| [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 38×27 mm | 20 | 0 / 0 errors | 1.7 min | LQFP-48, crystal, SWD |
+| [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×42 mm | 29 | 0 / 0 errors | 44 s | **4 layers**, parts on **both sides**, 90 Ω USB pair |
+| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 54×37 mm | 51 | 0 / 0 errors | 13.7 min | QFN-56, QSPI flash, two USB pairs |
 
 ## Use it from your AI agent
 
