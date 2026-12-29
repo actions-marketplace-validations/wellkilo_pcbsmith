@@ -46,21 +46,22 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (`U1.TXD`, `U2.VDDIO`, ...), and **any LCSC part by number** — `U1: {lcsc: C2040}` imports the
   footprint, pin names and 3D model automatically.
 * **2, 4 or 6 layers, both sides, round or rectangular**: `layers: 4|6` adds solid ground planes
-  (JLCPCB's stackups), `side: bottom` puts parts on the back, `shape: round` makes a circular board, `rules: {hdi: true}` allows laser microvias and buried vias,
-  and USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
-  stackup, routed side by side) — the skew is re-checked by KiCad's own DRC.
+  (JLCPCB's stackups), `side: bottom` puts parts on the back, `shape: round` makes a circular board,
+  `rules: {hdi: true}` allows laser microvias and buried vias, and USB pairs become **coupled,
+  length-matched differential pairs** (90 Ω width/gap solved for the stackup, routed side by side) —
+  the skew is re-checked by KiCad's own DRC.
 * **Keyboards too**: `matrix: {rows: 4, cols: 12, ...}` lays out Cherry MX switches on a 19.05 mm
   grid with a diode per key and the row/column nets; add rotary encoders and a QMK-ready ATmega32U4 —
   the [macropad example](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)
-  is 72 lines of YAML.
+  is 74 lines of YAML.
 * **Try it in the browser**: the [playground](https://wellkilo.github.io/pcbsmith/playground/) runs
   pcbsmith itself (Python in WebAssembly) — describe a board in plain English and Claude writes the
   spec (with your own API key), or paste one; see every part placed with its ratsnest, download the
   KiCad board.
 * **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
-  readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files, live stock check and parts cost
-  before you order.
+  readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files,
+  live stock check and parts cost before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
   (DRC with schematic parity), Gerbers — that you can open, tweak and own.
 

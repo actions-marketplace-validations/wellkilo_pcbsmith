@@ -44,7 +44,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
   等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走），等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
 * **键盘也能做**：`matrix: {rows: 4, cols: 12, ...}` 一行就能把 Cherry MX 轴按 19.05 mm 网格排好，
   每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
-  [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 72 行 YAML。
+  [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 74 行 YAML。
 * **浏览器里直接试**：[在线试用页面](https://wellkilo.github.io/pcbsmith/playground/)直接运行 pcbsmith 本身
   （Python 编译成 WebAssembly）：用一句话描述电路，Claude 帮你写规格（使用你自己的 API Key），或者直接粘贴规格，
   就能看到所有元件摆好、带飞线的板子，还能下载 KiCad 板文件。
