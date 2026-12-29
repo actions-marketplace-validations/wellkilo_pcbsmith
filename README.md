@@ -75,6 +75,9 @@ pcbsmith init --example usb-c-led      # copies an example spec here (`--example
 pcbsmith build usb-c-led.yaml
 ```
 
+> This README follows `main`. Until 0.3.0 is on PyPI, `pip install git+https://github.com/wellkilo/pcbsmith`
+> gets you everything described here (keyboards, round boards, `init --example`, `import`, ...).
+
 Or with nothing but Docker (KiCad 10, Freerouting and pcbsmith in one image):
 
 ```bash
