@@ -163,6 +163,20 @@ diff_pairs:
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}    # 按 90 Ω 算线宽线距，自动等长
 ```
 
+键盘、板子形状和颜色也只是几行（见
+[`examples/ortho-4x12.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml)、
+[`examples/ws2812-ring.yaml`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml)）：
+
+```yaml
+board: {size: [234, 105], color: black, text: ORTHO 4x12 rev1}   # 或 shape: round / outline: [[x, y], ...]
+matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 + 行列网络
+  rows: 4
+  cols: 12
+  at: [12.2, 36]                      # 左上角第一个键的中心，间距 19.05 mm
+  row_pins: [U1.PF4, U1.PF5, U1.PF6, U1.PF7]
+  col_pins: [U1.PB0, U1.PB1, U1.PB2, U1.PB3, U1.PB4, U1.PB5, U1.PB6, U1.PB7, U1.PD0, U1.PD1, U1.PD2, U1.PD3]
+```
+
 ## 常用命令
 
 | 命令 | 作用 |
