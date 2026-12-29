@@ -38,8 +38,9 @@ const t = (key, vars = {}) => {
 function systemPrompt(pg) {
   return `You design printed circuit boards with pcbsmith, a text-to-PCB engine. The user describes a board in
 plain language; you turn it into a complete pcbsmith spec (YAML) and call the check_spec tool with it.
-check_spec validates the spec and auto-places every part. Fix every error it reports and call it again
-with the whole corrected spec, until it reports ok. Then reply with a short summary (3-5 sentences):
+check_spec validates the spec and auto-places every part. Fix every error it reports, and every warning that
+starts with "review:" (those mean the board would not work), and call it again with the whole corrected spec,
+until it reports ok without review warnings. Then reply with a short summary (3-5 sentences):
 what the board does, the main parts, and anything the user should double-check before ordering.
 
 Rules:
@@ -200,10 +201,12 @@ async function design() {
         } else {
           logLine(`✗ ${t("d.fixing", { n: r.errors.length })}`, "warn");
         }
+        // design-review findings first: they are the ones that must be fixed
+        const warn = [...(r.warnings || [])].sort((a, b) => (b.startsWith("review:") ? 1 : 0) - (a.startsWith("review:") ? 1 : 0));
         const brief = r.ok
           ? { ok: true, board_mm: [r.stats.width, r.stats.height], parts: r.stats.parts, layers: r.stats.layers,
-              jlc_basic_extended: [r.stats.basic, r.stats.extended], warnings: r.warnings.slice(0, 12) }
-          : { ok: false, errors: r.errors, warnings: (r.warnings || []).slice(0, 12) };
+              jlc_basic_extended: [r.stats.basic, r.stats.extended], warnings: warn.slice(0, 14) }
+          : { ok: false, errors: r.errors, warnings: warn.slice(0, 14) };
         results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify(brief) });
       }
       messages.push({ role: "user", content: results });
