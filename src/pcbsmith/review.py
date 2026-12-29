@@ -16,6 +16,7 @@ __all__ = ["review"]
 
 _I2C_RE = re.compile(r"^(?:.*_)?(?:I2C\d*_)?(SDA|SCL)\d*$", re.IGNORECASE)
 _POWER_PIN = re.compile(r"^(A|D|IO|U|P)?V(CC|DD|IN|OUT|O$|I$|M|S|BAT|SYS|REG|BUS|IO|\d)", re.IGNORECASE)
+_CONTROL_PIN = re.compile(r"^(EN|CHIP_EN|CHIP_PU|RESET|NRST|RST|NRESET|RUN|XRES|BOOT0)$", re.IGNORECASE)
 _PASSIVE = {"resistor", "capacitor", "inductor", "led", "diode", "crystal", "connector", "switch", "encoder",
             "mechanical", "fuse", "ferrite", "part"}
 
@@ -118,6 +119,19 @@ def review(design: Design) -> list[str]:
         if signal and missing:
             out.append(f"review: crystal {c.ref}: {', '.join(missing)} has no load capacitor to GND -- add one "
                        f"per crystal pin (see the part's notes for the value)")
+
+    # reset / enable / boot-mode pins left open: pcbsmith marks unused pins no-connect, so ERC stays
+    # quiet -- but an ESP32 with EN floating does not start, an STM32 with BOOT0 floating may not boot
+    for c in comps.values():
+        if _kind(c) in _PASSIVE:
+            continue
+        for name, pads in c.part.pins.items():
+            if not _CONTROL_PIN.match(name) or not pads:
+                continue
+            if all((c.ref, p) not in net_of for p in pads):
+                what = "BOOT0 low (10k to GND)" if name.upper().startswith("BOOT") else \
+                    "a pull-up (10k to the supply; ESP32 EN also 1 uF to GND)"
+                out.append(f"review: {c.ref}.{name} is not connected -- it usually needs {what}")
 
     # LED straight across a supply
     for c in comps.values():

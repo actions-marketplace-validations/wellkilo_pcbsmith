@@ -79,3 +79,16 @@ def test_crystal_load_caps(kicad_lib):
                      "GND": ["Y1.GND", "C1.2", "U1.GND"]}}
     found = [w for w in load_design(spec, kicad=kicad_lib).warnings if w.startswith("review: crystal")]
     assert len(found) == 1 and "XOUT" in found[0] and "XIN" not in found[0]
+
+
+def test_floating_enable_pin(kicad_lib):
+    spec = {"name": "en", "parts": {"U1": {"part": "esp32-c3-wroom-02"},
+                                    "C1": {"part": "capacitor", "value": "10uF"},
+                                    "C2": {"part": "capacitor", "value": "100nF"}},
+            "nets": {"3V3": ["U1.3V3", "C1.1", "C2.1"], "GND": ["U1.GND", "C1.2", "C2.2"]}}
+    found = _review(kicad_lib, spec)
+    assert any(w.startswith("review: U1.EN is not connected") for w in found)
+    spec["parts"]["R1"] = {"part": "resistor", "value": "10k"}
+    spec["nets"]["3V3"].append("R1.1")
+    spec["nets"]["EN"] = ["U1.EN", "R1.2"]
+    assert not any("U1.EN" in w for w in _review(kicad_lib, spec))

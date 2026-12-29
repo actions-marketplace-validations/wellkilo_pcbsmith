@@ -33,7 +33,8 @@
 ### Checks and routing
 - **Design review** in `check`/`build`/MCP: `review:` warnings for the circuit mistakes ERC cannot see
   -- USB-C CC pins without their own 5.1k to GND, supply nets feeding chips without a capacitor to GND,
-  I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply.
+  I2C lines without pull-ups, crystals without load capacitors, LEDs straight across a supply, reset /
+  enable / BOOT0 pins left unconnected.
 - Routing is checked for copper clearance right away (Freerouting occasionally leaves a track a few
   hundredths of a millimetre too close to a via); such a board is routed again instead of failing DRC.
 - An auto-sized board that Freerouting cannot finish (no complete route and no progress for minutes) is
