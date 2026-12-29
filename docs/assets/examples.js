@@ -17,13 +17,13 @@ window.PCBSMITH_EXAMPLES = [
    "layers": 2,
    "height": 36.0,
    "vias": 15,
-   "track": 330.4,
+   "track": 341.9,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 3,
-   "seconds": 73
+   "seconds": 74
   },
   "views": {
    "iso": {
@@ -34,7 +34,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/esp32c3-weather-top.webp",
     "w": 1365,
-    "h": 1045
+    "h": 1079
    },
    "3d": {
     "src": "assets/glb/esp32c3-weather.glb"
@@ -61,31 +61,31 @@ window.PCBSMITH_EXAMPLES = [
    "parts": 18,
    "width": 58.0,
    "layers": 4,
-   "height": 42.0,
-   "vias": 29,
-   "track": 368.3,
+   "height": 35.0,
+   "vias": 30,
+   "track": 352.3,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 9,
    "extended": 4,
-   "seconds": 68
+   "seconds": 98
   },
   "views": {
    "iso": {
     "src": "assets/img/esp32s3-4layer-iso.webp",
     "w": 1400,
-    "h": 1083
+    "h": 1042
    },
    "top": {
     "src": "assets/img/esp32s3-4layer-top.webp",
     "w": 1400,
-    "h": 1022
+    "h": 903
    },
    "bottom": {
     "src": "assets/img/esp32s3-4layer-bottom.webp",
     "w": 1400,
-    "h": 1083
+    "h": 944
    },
    "3d": {
     "src": "assets/glb/esp32s3-4layer.glb"
@@ -110,28 +110,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# STM32F103C8T6 board with USB-C (USB full-speed), 3.3 V LDO, 8 MHz crystal, SWD header,\n# reset button and an LED on PC13 -- a \"blue pill\" done properly.\nname: stm32f103-usb\ndescription: STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: stm32f103c8t6}\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U2: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U2.VIN}\n  C2: {part: capacitor, value: 1uF, near: U2.VOUT}\n  C3: {part: capacitor, value: 10uF, near: U2.VOUT}\n  C4: {part: capacitor, value: 100nF, near: U1.24}      # one 100 nF per VDD pin\n  C5: {part: capacitor, value: 100nF, near: U1.36}\n  C6: {part: capacitor, value: 100nF, near: U1.48}\n  C7: {part: capacitor, value: 4.7uF, near: U1.VDD}     # bulk\n  C8: {part: capacitor, value: 100nF, near: U1.VDDA}\n  C9: {part: capacitor, value: 1uF, near: U1.VDDA}\n  Y1: {part: crystal-8mhz, near: U1.OSC_IN}\n  C10: {part: capacitor, value: 18pF, near: Y1.X1}\n  C11: {part: capacitor, value: 18pF, near: Y1.X2}\n  R3: {part: resistor, value: 10k, near: U1.BOOT0}      # BOOT0 low = run from flash\n  C12: {part: capacitor, value: 100nF, near: U1.NRST}\n  SW1: {part: button-ts1187a}                           # RESET\n  R4: {part: resistor, value: 1.5k, near: U1.USB_DP}    # D+ pull-up announces a full-speed device\n  R5: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                         # PC13, active low\n  J2: {part: header, count: 4, edge: right}             # SWD: 3V3 SWDIO SWCLK GND\n\nnets:\n  VBUS:    [J1.VBUS, U2.VIN, U2.EN, C1.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2,\n            C10.2, C11.2, C12.2, U1.VSS, U1.VSSA, Y1.GND, R3.2, SW1.2, J2.4]\n  3V3:     [U2.VOUT, C2.1, C3.1, U1.VDD, U1.VBAT, U1.VDDA, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, R4.1, R5.1, J2.1]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, U1.USB_DP, R4.2]\n  USB_DN:  [J1.DN, U1.USB_DM]\n  OSC_IN:  [U1.OSC_IN, Y1.X1, C10.1]\n  OSC_OUT: [U1.OSC_OUT, Y1.X2, C11.1]\n  BOOT0:   [U1.BOOT0, R3.1]\n  NRST:    [U1.NRST, C12.1, SW1.1]\n  SWDIO:   [U1.SWDIO, J2.2]\n  SWCLK:   [U1.SWCLK, J2.3]\n  LED_A:   [R5.2, D1.A]\n  LED_K:   [D1.K, U1.PC13]\n",
   "stats": {
    "parts": 24,
-   "width": 38.0,
+   "width": 31.0,
    "layers": 2,
-   "height": 27.0,
-   "vias": 20,
-   "track": 413.6,
+   "height": 30.0,
+   "vias": 16,
+   "track": 414.2,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 115
+   "seconds": 154
   },
   "views": {
    "iso": {
     "src": "assets/img/stm32f103-usb-iso.webp",
     "w": 1400,
-    "h": 1083
+    "h": 1062
    },
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1020
+    "h": 1192
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -153,31 +153,31 @@ window.PCBSMITH_EXAMPLES = [
    "en": "RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.",
    "zh": "RP2040 + 16 MB QSPI Flash 最小系统板：USB-C、12 MHz 晶振、1.1 V 内核、SWD 和 GPIO 排针。"
   },
-  "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps\n  C14: {part: capacitor, value: 22pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\n# USB full-speed (12 Mbit/s): match the connector side tightly; between the 27R resistors and the\n# RP2040 pins a few mm of skew is harmless (and there is no room for serpentines there)\ndiff_pairs:\n  USB_C: {nets: [USB_DP_C, USB_DN_C], max_skew: 0.5}\n  USB:   {nets: [USB_DP, USB_DM], max_skew: 5}\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
+  "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  size: [50, 38]       # auto-sizing works too, but this dense 2-layer board needs a retry or two to route\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps\n  C14: {part: capacitor, value: 22pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\n# USB full-speed (12 Mbit/s): match the connector side tightly; between the 27R resistors and the\n# RP2040 pins a few mm of skew is harmless (and there is no room for serpentines there)\ndiff_pairs:\n  USB_C: {nets: [USB_DP_C, USB_DN_C], max_skew: 0.5}\n  USB:   {nets: [USB_DP, USB_DM], max_skew: 5}\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
   "stats": {
    "parts": 33,
-   "width": 51.0,
+   "width": 50.0,
    "layers": 2,
-   "height": 35.0,
-   "vias": 51,
-   "track": 917.1,
+   "height": 38.0,
+   "vias": 36,
+   "track": 785.3,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 934
+   "seconds": 414
   },
   "views": {
    "iso": {
     "src": "assets/img/rp2040-minimal-iso.webp",
     "w": 1400,
-    "h": 1042
+    "h": 1061
    },
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 981
+    "h": 1088
    },
    "3d": {
     "src": "assets/glb/rp2040-minimal.glb"
@@ -206,24 +206,24 @@ window.PCBSMITH_EXAMPLES = [
    "layers": 2,
    "height": 21.0,
    "vias": 5,
-   "track": 230.1,
+   "track": 302.8,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 75
+   "seconds": 92
   },
   "views": {
    "iso": {
     "src": "assets/img/ch340c-usb-uart-iso.webp",
     "w": 1400,
-    "h": 1032
+    "h": 1040
    },
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 1075
+    "h": 1025
    },
    "3d": {
     "src": "assets/glb/ch340c-usb-uart.glb"
@@ -269,7 +269,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/usb-c-led-top.webp",
     "w": 1400,
-    "h": 947
+    "h": 921
    },
    "3d": {
     "src": "assets/glb/usb-c-led.glb"
@@ -294,28 +294,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# The classic: an NE555 astable LED blinker (~1.4 Hz), powered from a 2-pin header (5-12 V).\nname: ne555-blinker\ndescription: NE555 astable multivibrator blinking an LED, 5-12 V input.\n\nboard:\n  corner_radius: 1\n\nparts:\n  J1: {part: header, count: 2, edge: left}         # power in: 1 = VCC, 2 = GND\n  U1: {part: ne555}\n  R1: {part: resistor, value: 10k}                 # RA\n  R2: {part: resistor, value: 47k}                 # RB -> f = 1.44 / ((10k + 94k) * 10uF) ~ 1.4 Hz\n  C1: {part: capacitor, value: 10uF}               # timing capacitor\n  C2: {part: capacitor, value: 10nF, near: U1.CONT}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  R3: {part: resistor, value: 1k}\n  D1: {part: led, color: red}\n\nnets:\n  VCC:  [J1.1, U1.VCC, U1.RST, R1.1, C3.1]\n  GND:  [J1.2, U1.GND, C1.2, C2.2, C3.2, D1.K]\n  DIS:  [U1.DISCH, R1.2, R2.1]\n  THR:  [U1.THRES, U1.TRIG, R2.2, C1.1]\n  CTL:  [U1.CONT, C2.1]\n  OUT:  [U1.OUT, R3.1]\n  LED:  [R3.2, D1.A]\n",
   "stats": {
    "parts": 9,
-   "width": 22.0,
+   "width": 18.0,
    "layers": 2,
    "height": 16.0,
-   "vias": 4,
-   "track": 81.6,
+   "vias": 3,
+   "track": 80.6,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 56
+   "seconds": 58
   },
   "views": {
    "iso": {
     "src": "assets/img/ne555-blinker-iso.webp",
     "w": 1400,
-    "h": 1027
+    "h": 1005
    },
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 1042
+    "h": 1123
    },
    "3d": {
     "src": "assets/glb/ne555-blinker.glb"
@@ -340,28 +340,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# USB-C single-cell LiPo charger: MCP73831 at 500 mA, charge LED, JST-PH battery connector and\n# a 2-pin output header.\nname: lipo-charger\ndescription: USB-C powered MCP73831 LiPo charger (500 mA) with charge LED and JST-PH battery connector.\n\nboard:\n  mounting_holes: m3\n\nparts:\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: mcp73831}\n  C1: {part: capacitor, value: 4.7uF, near: U1.VDD}\n  C2: {part: capacitor, value: 4.7uF, near: U1.VBAT}\n  R3: {part: resistor, value: 2k, near: U1.PROG}         # 1000 V / 2k = 500 mA\n  R4: {part: resistor, value: 1k}\n  D1: {part: led, color: red}                            # on while charging\n  J2: {part: jst-ph-2, edge: right}                      # battery: 1 = +, 2 = -\n  J3: {part: header, count: 2, edge: bottom}             # output: 1 = BAT+, 2 = GND\n\nnets:\n  VBUS:  [J1.VBUS, U1.VDD, C1.1, R4.1]\n  GND:   [J1.GND, J1.SHIELD, R1.2, R2.2, U1.VSS, C1.2, C2.2, R3.2, J2.2, J3.2]\n  VBAT:  [U1.VBAT, C2.1, J2.1, J3.1]\n  CC1:   [J1.CC1, R1.1]\n  CC2:   [J1.CC2, R2.1]\n  PROG:  [U1.PROG, R3.1]\n  STAT_LED: [R4.2, D1.A]\n  STAT:  [D1.K, U1.STAT]\n",
   "stats": {
    "parts": 11,
-   "width": 41.0,
+   "width": 26.0,
    "layers": 2,
    "height": 31.0,
-   "vias": 6,
-   "track": 160.3,
+   "vias": 5,
+   "track": 127.3,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 5,
    "extended": 3,
-   "seconds": 57
+   "seconds": 61
   },
   "views": {
    "iso": {
     "src": "assets/img/lipo-charger-iso.webp",
     "w": 1400,
-    "h": 1080
+    "h": 1113
    },
    "top": {
     "src": "assets/img/lipo-charger-top.webp",
-    "w": 1400,
-    "h": 1122
+    "w": 1345,
+    "h": 1320
    },
    "3d": {
     "src": "assets/glb/lipo-charger.glb"
@@ -386,28 +386,28 @@ window.PCBSMITH_EXAMPLES = [
   "spec": "# Dual DC motor driver: TB6612FNG with screw terminals for the motor supply and both motors,\n# and a 9-pin logic header (VCC GND STBY AIN1 AIN2 PWMA BIN1 BIN2 PWMB).\nname: motor-driver\ndescription: TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.\n\nboard:\n  mounting_holes: m3\n\nparts:\n  U1: {part: tb6612fng}\n  C1: {part: capacitor, value: 10uF, near: U1.VM1}       # motor supply bulk (25 V)\n  C2: {part: capacitor, value: 100nF, near: U1.VM2}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  J1: {part: terminal-2p-5mm, edge: left}                # motor supply: 1 = VM, 2 = GND\n  J2: {part: terminal-2p-5mm, edge: right}               # motor A\n  J3: {part: terminal-2p-5mm, edge: right}               # motor B\n  J4: {part: header, count: 9, edge: bottom}             # logic\n\npower_nets: [MOTA1, MOTA2, MOTB1, MOTB2]\n\nnets:\n  VM:    [J1.1, U1.VM1, U1.VM2, U1.VM3, C1.1, C2.1]\n  GND:   [J1.2, U1.GND, U1.PGND1, U1.PGND2, C1.2, C2.2, C3.2, J4.2]\n  VCC:   [J4.1, U1.VCC, C3.1]\n  STBY:  [J4.3, U1.STBY]\n  AIN1:  [J4.4, U1.AIN1]\n  AIN2:  [J4.5, U1.AIN2]\n  PWMA:  [J4.6, U1.PWMA]\n  BIN1:  [J4.7, U1.BIN1]\n  BIN2:  [J4.8, U1.BIN2]\n  PWMB:  [J4.9, U1.PWMB]\n  MOTA1: [U1.AO1, J2.1]\n  MOTA2: [U1.AO2, J2.2]\n  MOTB1: [U1.BO1, J3.1]\n  MOTB2: [U1.BO2, J3.2]\n",
   "stats": {
    "parts": 8,
-   "width": 68.0,
+   "width": 47.0,
    "layers": 2,
    "height": 51.0,
-   "vias": 9,
-   "track": 316.2,
+   "vias": 10,
+   "track": 290.7,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 73
+   "seconds": 67
   },
   "views": {
    "iso": {
     "src": "assets/img/motor-driver-iso.webp",
     "w": 1400,
-    "h": 1081
+    "h": 1109
    },
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1054
+    "h": 1306
    },
    "3d": {
     "src": "assets/glb/motor-driver.glb"
@@ -416,6 +416,98 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/motor-driver-sch.webp",
     "w": 1800,
     "h": 1256
+   }
+  }
+ },
+ {
+  "key": "macropad-32u4",
+  "title": {
+   "en": "3×3 macropad (QMK)",
+   "zh": "3×3 机械键盘小键盘（QMK）"
+  },
+  "summary": {
+   "en": "QMK-ready 3x3 mechanical macropad with a rotary encoder — ATmega32U4, USB-C, a diode per key.",
+   "zh": "可直接刷 QMK 的 3×3 机械键盘小键盘：ATmega32U4、USB-C、旋钮编码器，每个按键一个二极管。"
+  },
+  "spec": "# A 3x3 mechanical macropad with a rotary encoder: ATmega32U4 (the Arduino Leonardo / Pro Micro\n# chip that QMK supports out of the box) at 16 MHz, native USB over USB-C, one 1N4148W per key and\n# Cherry MX switches on a 19.05 mm grid. JLCPCB assembles the SMD parts; the switches and the encoder\n# are soldered by hand. Holding the button while plugging in (or pressing it) starts the factory\n# USB DFU bootloader, so QMK Toolbox can flash it.\n#\n# QMK: rows PD4 PD6 PD7, cols PB4 PB5 PB6, diode direction COL2ROW; encoder A/B = PF5/PF6,\n#      encoder push = PF4, LED = PC7.\nname: macropad-32u4\ndescription: QMK-ready 3x3 mechanical macropad with a rotary encoder — ATmega32U4, USB-C, a diode per key.\n\nboard:\n  size: [68, 92]\n  mounting_holes: m3\n  corner_radius: 3\n\nparts:\n  J1: {part: usb-c-16p, edge: top}\n  R1: {part: resistor, value: 5.1k, near: J1}            # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: atmega32u4-au}\n  R3: {part: resistor, value: 22, near: U1.D+}           # USB series resistors\n  R4: {part: resistor, value: 22, near: U1.D-}\n  C1: {part: capacitor, value: 1uF, near: U1.UCAP}\n  C2: {part: capacitor, value: 100nF, near: U1.14}       # one 100 nF per VCC / AVCC / UVCC pin\n  C3: {part: capacitor, value: 100nF, near: U1.34}\n  C4: {part: capacitor, value: 100nF, near: U1.24}\n  C5: {part: capacitor, value: 100nF, near: U1.44}\n  C6: {part: capacitor, value: 100nF, near: U1.UVCC}\n  C7: {part: capacitor, value: 10uF, near: U1.VCC}\n  Y1: {part: crystal-16mhz, near: U1.XTAL1}\n  C8: {part: capacitor, value: 12pF, near: Y1.X1}\n  C9: {part: capacitor, value: 12pF, near: Y1.X2}\n  R5: {part: resistor, value: 10k, near: U1.RESET}       # RESET pull-up\n  R6: {part: resistor, value: 10k, near: U1.HWB}         # HWB low: a reset enters the DFU bootloader\n  SW10: {part: button-ts1187a}                           # RESET\n  R7: {part: resistor, value: 1k}\n  D10: {part: led, color: white}\n  SW11: {part: encoder-ec11, at: [53, 17], dnp: true}    # knob above the right-hand column\n\n# the keys: SW1-SW9 on a 19.05 mm (1u) grid, a 1N4148W next to each (D1-D9), nets COL0-COL2,\n# ROW0-ROW2 and K1-K9 -- exactly what you would type by hand, in six lines\nmatrix:\n  rows: 3\n  cols: 3\n  at: [14.95, 42]                 # centre of the top-left key\n  row_pins: [U1.PD4, U1.PD6, U1.PD7]\n  col_pins: [U1.PB4, U1.PB5, U1.PB6]\n\ndiff_pairs:                    # USB full speed: match the connector side, the 3 mm stubs to the MCU are fine\n  USB: {nets: [USB_DP, USB_DM], max_skew: 1}\n\nnets:\n  VBUS:    [J1.VBUS, U1.VCC, U1.AVCC, U1.UVCC, U1.VBUS, C2.1, C3.1, C4.1, C5.1, C6.1, C7.1, R5.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, U1.UGND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2,\n            C8.2, C9.2, Y1.GND, R6.2, SW10.2, D10.K, SW11.C, SW11.S2]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, R3.1]\n  USB_DM:  [J1.DN, R4.1]\n  MCU_DP:  [R3.2, U1.D+]\n  MCU_DM:  [R4.2, U1.D-]\n  UCAP:    [U1.UCAP, C1.1]\n  XTAL1:   [U1.XTAL1, Y1.X1, C8.1]\n  XTAL2:   [U1.XTAL2, Y1.X2, C9.1]\n  RESET:   [U1.RESET, R5.2, SW10.1]\n  HWB:     [U1.HWB, R6.1]\n  LED:     [U1.PC7, R7.1]\n  LED_A:   [R7.2, D10.A]\n  ENC_A:   [U1.PF5, SW11.A]\n  ENC_B:   [U1.PF6, SW11.B]\n  ENC_SW:  [U1.PF4, SW11.S1]\n",
+  "stats": {
+   "parts": 40,
+   "width": 68.0,
+   "layers": 2,
+   "height": 92.0,
+   "vias": 24,
+   "track": 874.0,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 12,
+   "extended": 2,
+   "seconds": 123
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/macropad-32u4-iso.webp",
+    "w": 1364,
+    "h": 1245
+   },
+   "top": {
+    "src": "assets/img/macropad-32u4-top.webp",
+    "w": 1060,
+    "h": 1320
+   },
+   "3d": {
+    "src": "assets/glb/macropad-32u4.glb"
+   },
+   "sch": {
+    "src": "assets/img/macropad-32u4-sch.webp",
+    "w": 1800,
+    "h": 1236
+   }
+  }
+ },
+ {
+  "key": "ortho-4x12",
+  "title": {
+   "en": "48-key ortho keyboard",
+   "zh": "48 键直列键盘"
+  },
+  "summary": {
+   "en": "QMK-ready 48-key ortholinear (4x12) keyboard — ATmega32U4, USB-C, a diode per key.",
+   "zh": "可直接刷 QMK 的 48 键直列（4×12，Planck 布局）键盘：ATmega32U4、USB-C，每个按键一个二极管。"
+  },
+  "spec": "# A 48-key ortholinear keyboard (4 x 12, the Planck layout) for QMK: ATmega32U4 at 16 MHz with native\n# USB over USB-C, Cherry MX switches on a 19.05 mm grid with one 1N4148W per key. The whole key matrix\n# is the six-line `matrix:` block at the end; JLCPCB assembles the SMD parts, the switches are soldered\n# by hand. QMK: rows PF4 PF5 PF6 PF7, cols PB0-PB7 PD0-PD3, COL2ROW, LED on PC7.\nname: ortho-4x12\ndescription: QMK-ready 48-key ortholinear (4x12) keyboard — ATmega32U4, USB-C, a diode per key.\n\nboard:\n  size: [234, 105]\n  corner_radius: 3\n\nparts:\n  J1: {part: usb-c-16p, edge: top}\n  R1: {part: resistor, value: 5.1k, near: J1}            # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: atmega32u4-au}\n  R3: {part: resistor, value: 22, near: U1.D+}           # USB series resistors\n  R4: {part: resistor, value: 22, near: U1.D-}\n  C1: {part: capacitor, value: 1uF, near: U1.UCAP}\n  C2: {part: capacitor, value: 100nF, near: U1.14}       # one 100 nF per VCC / AVCC / UVCC pin\n  C3: {part: capacitor, value: 100nF, near: U1.34}\n  C4: {part: capacitor, value: 100nF, near: U1.24}\n  C5: {part: capacitor, value: 100nF, near: U1.44}\n  C6: {part: capacitor, value: 100nF, near: U1.UVCC}\n  C7: {part: capacitor, value: 10uF, near: U1.VCC}\n  Y1: {part: crystal-16mhz, near: U1.XTAL1}\n  C8: {part: capacitor, value: 12pF, near: Y1.X1}\n  C9: {part: capacitor, value: 12pF, near: Y1.X2}\n  R5: {part: resistor, value: 10k, near: U1.RESET}       # RESET pull-up\n  R6: {part: resistor, value: 10k, near: U1.HWB}         # HWB low: a reset enters the DFU bootloader\n  SW49: {part: button-ts1187a}                           # RESET\n  R7: {part: resistor, value: 1k}\n  D49: {part: led, color: white}\n\nmatrix:                       # SW1-SW48 + D1-D48, nets ROW0-ROW3, COL0-COL11, K1-K48\n  rows: 4\n  cols: 12\n  at: [12.225, 36]            # centre of the top-left key\n  row_pins: [U1.PF4, U1.PF5, U1.PF6, U1.PF7]\n  col_pins: [U1.PB0, U1.PB1, U1.PB2, U1.PB3, U1.PB4, U1.PB5, U1.PB6, U1.PB7, U1.PD0, U1.PD1, U1.PD2, U1.PD3]\n\ndiff_pairs:                   # USB full speed: match the connector side, the short stubs to the MCU are fine\n  USB: {nets: [USB_DP, USB_DM], max_skew: 1}\n\nnets:\n  VBUS:    [J1.VBUS, U1.VCC, U1.AVCC, U1.UVCC, U1.VBUS, C2.1, C3.1, C4.1, C5.1, C6.1, C7.1, R5.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, U1.UGND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2,\n            C8.2, C9.2, Y1.GND, R6.2, SW49.2, D49.K]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, R3.1]\n  USB_DM:  [J1.DN, R4.1]\n  MCU_DP:  [R3.2, U1.D+]\n  MCU_DM:  [R4.2, U1.D-]\n  UCAP:    [U1.UCAP, C1.1]\n  XTAL1:   [U1.XTAL1, Y1.X1, C8.1]\n  XTAL2:   [U1.XTAL2, Y1.X2, C9.1]\n  RESET:   [U1.RESET, R5.2, SW49.1]\n  HWB:     [U1.HWB, R6.1]\n  LED:     [U1.PC7, R7.1]\n  LED_A:   [R7.2, D49.A]\n",
+  "stats": {
+   "parts": 117,
+   "width": 234.0,
+   "layers": 2,
+   "height": 105.0,
+   "vias": 47,
+   "track": 3455.3,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 12,
+   "extended": 2,
+   "seconds": 159
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/ortho-4x12-iso.webp",
+    "w": 1272,
+    "h": 871
+   },
+   "top": {
+    "src": "assets/img/ortho-4x12-top.webp",
+    "w": 1312,
+    "h": 637
+   },
+   "3d": {
+    "src": "assets/glb/ortho-4x12.glb"
+   },
+   "sch": {
+    "src": "assets/img/ortho-4x12-sch.webp",
+    "w": 1800,
+    "h": 1277
    }
   }
  }

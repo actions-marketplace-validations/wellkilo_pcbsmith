@@ -39,7 +39,7 @@ REF_RE = re.compile(r"^[A-Za-z]+[0-9]+$")
 EDGES = ("left", "right", "top", "bottom")
 
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
-             "diff_pairs"}
+             "diff_pairs", "matrix"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
@@ -304,8 +304,8 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     data, path = load_spec_dict(source)
     kicad = kicad or KiCadLibrary()
     parts = parts or PartLibrary()
-    errors: list[str] = []
-    warnings: list[str] = []
+    from .keyboard import expand_matrix
+    data, errors, warnings = expand_matrix(data)       # `matrix:` -> switches, diodes, row/col nets
 
     for k in data:
         if k not in KNOWN_TOP:

@@ -163,7 +163,8 @@
 
   async function boot() {
     try {
-      manifest = await (await fetch("manifest.json")).json();
+      manifest = await (await fetch("manifest.json", { cache: "no-cache" })).json();
+      const v = manifest.build ? `?v=${manifest.build}` : "";       // a new build is fetched, not cached
       manifest.examples.forEach(e => {
         const o = document.createElement("option");
         o.value = e.key; o.textContent = e.title;
@@ -181,8 +182,8 @@
       py = await loadPyodide({ indexURL: base });
       await py.loadPackage(["pyyaml", "micropip"]);
       const [lib, whl] = await Promise.all([
-        fetch("kicadlib.json").then(r => r.json()),
-        fetch(manifest.wheel).then(r => r.arrayBuffer()),
+        fetch("kicadlib.json" + v).then(r => r.json()),
+        fetch(manifest.wheel + v).then(r => r.arrayBuffer()),
       ]);
       const FS = py.FS;
       const mk = p => { try { FS.mkdirTree(p); } catch (e) { /* exists */ } };

@@ -1,0 +1,193 @@
+# pcbsmith -- writing a spec
+
+pcbsmith spec reference (YAML or JSON)
+======================================
+
+name: my-board                    # file-safe name, used for output files
+description: what the board does  # optional
+
+board:
+  size: [40, 30]                  # mm (width, height). Omit to auto-size.
+  mounting_holes: m3              # optional: four M3 holes in the corners
+  corner_radius: 1                # optional rounded corners (mm)
+  ground_pour: true               # GND copper pour on the outer layers (default true)
+  margin: 0.8                     # keep-out from the board edge for parts (mm)
+  layers: 2                       # 2, 4 or 6 (JLCPCB stackups JLC04161H-7628 / JLC06161H-2116).
+                                  # 4: In1 solid GND plane, In2 signals + main supply pour (a second
+  # planes: [GND, 3V3]            #    solid plane when two nets are given here).
+                                  # 6: In1 + In4 GND planes, In2/In3 signals (+ GND / supply pours)
+
+rules:                            # optional; defaults are JLCPCB-safe
+  track: 0.25                     # signal track width (mm)
+  power_track: 0.5                # width for power/ground nets (mm)
+  clearance: 0.2                  # copper-to-copper (mm)
+  via: {diameter: 0.6, drill: 0.3}
+  hdi: false                      # true (4/6 layers): laser microvias 0.25/0.1 mm (outer <-> first inner
+                                  # layer) and buried vias -- JLCPCB HDI service, costs more
+  placement_gap: 0.6              # extra space between part courtyards (mm)
+  near_gap: 0.15                  # spacing between a `near:` part and its target (raise to 0.3-0.5 to
+                                  # leave more routing room around dense QFNs: faster routing)
+  # nets on fine-pitch pads (QFN/TSSOP, 0.4-0.5 mm) automatically get 0.15 mm tracks/clearance
+
+parts:                            # reference -> part. References: letters + number (R1, U2, J3)
+  # curated parts (see `pcbsmith parts list`), with JLCPCB/LCSC numbers built in:
+  R1: {part: resistor, value: 10k}            # 0603; value table picks a JLCPCB basic part
+  C1: {part: capacitor, value: 100nF}         # 0603 (10uF/22uF default to 0805)
+  D1: {part: led, color: red}                 # red, green, yellow, white
+  U1: {part: ams1117-3.3}
+  J1: {part: usb-c-16p, edge: left}           # edge connectors face outwards automatically
+  J2: {part: header, count: 4}                # 2.54 mm header (rows: 2 for dual-row)
+  # any KiCad library part (see `pcbsmith parts search <text>`):
+  U2: {symbol: "Sensor:BME280", lcsc: C92489}  # footprint comes from the symbol
+  U3: {symbol: "Timer:NE555D", footprint: "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"}
+  Q1: {footprint: "Package_TO_SOT_SMD:SOT-23", lcsc: C20917, value: AO3400A}  # pins = pad numbers
+  # ANY LCSC part by number -- footprint, pin names and 3D model are imported automatically
+  # (`pcbsmith parts import C2040` shows the pin names first):
+  U4: {lcsc: C2040}
+
+  # placement hints (all optional):
+  #   edge: left|right|top|bottom     put the part on that board edge
+  #   near: U1  or  near: U1.VIN      keep close to a part or one of its pins (decoupling caps!)
+  #   at: [x, y]  or  [x, y, rot]     fixed position in mm from the top-left corner (footprint
+  #                                   origin; the key centre for switch-mx / encoder-ec11)
+  #   rot: 90                         fixed rotation (degrees, counter-clockwise)
+  #   side: bottom                    mount on the back (decoupling caps under an IC, pull-ups, ...)
+  #   block: Power                    schematic group (default: each IC with its support parts)
+  # other keys: value, lcsc (override), dnp: true (not assembled), package ("0603"/"0805")
+
+nets:                             # net name -> list of REF.PIN
+  GND: [U1.GND, C1.2, J1.GND]     # PIN = pin name (from the part / KiCad symbol) or pad number
+  3V3: [U1.VOUT, C1.1, R1.1]
+  # names matching GND/VCC/VDD/VBUS/3V3/5V/VIN/VOUT/VBAT... get power track widths;
+  # list extra ones in `power_nets: [MOTOR_V]`
+
+matrix:                           # optional: a key-switch matrix (keyboards, macropads) in a few lines
+  rows: 3                         # -> SW1..SW9 (switch-mx) on a grid, a diode per key placed next to it
+  cols: 3                         #    (D1..D9, diode-1n4148w), nets COL0.., ROW0.. and K1..
+  at: [14.95, 42]                 # centre of the top-left key (mm from the board's top-left corner)
+  pitch: 19.05                    # key spacing (1u = 19.05 mm), or [x, y]
+  row_pins: [U1.PD4, U1.PD6, U1.PD7]   # one MCU pin per row and per column
+  col_pins: [U1.PB4, U1.PB5, U1.PB6]
+  # skip: [[2, 0]]  (grid positions [row, col] without a key)   diode_direction: col2row | row2col
+  # ref_start: 1  (first key number)   switch: switch-mx   diode: diode-1n4148w   diodes: true
+
+diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
+  USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
+  # on 4/6-layer boards both nets are routed side by side first (`coupled: false` to skip that);
+  # lengths are matched after routing (serpentines) and checked by KiCad DRC (skew rule).
+  # 4-layer boards: width/gap solved for the impedance over the In1 ground plane (gap: 0.15 default);
+  # 2-layer boards cannot control impedance (plane 1.5 mm away) -- tight coupling + length matching only.
+
+Pin names: `pcbsmith parts show <part>` lists them. Multi-unit symbols (e.g. dual op-amps)
+use unit suffixes: +A, -A, +B, -B. Names with a slash (IO20/RXD) also answer to each half.
+
+Workflow for agents
+-------------------
+1. pcbsmith parts search "<chip>"   -> pick curated part or KiCad symbol (+ `parts lcsc Cxxxx` to verify),
+   or pcbsmith parts import Cxxxx  -> any LCSC part, then `{lcsc: Cxxxx}` in the spec
+2. write the spec; pcbsmith check spec.yaml --json   -> fix every error it lists
+3. pcbsmith build spec.yaml --json  -> read report.json: drc.errors, drc.unconnected, erc, advice
+   (dense boards with QFN parts can take a few minutes to route; --effort fast skips the optimizer)
+4. look at build/<name>/<name>-top.png and -schematic.pdf; adjust hints/size; rebuild until "ok": true
+
+
+## Curated parts (`part: <key>`)
+
+Pin names as listed; any other KiCad symbol works with `symbol: Lib:Name` (`pcbsmith parts show Lib:Name` lists its pins), any LCSC part with `lcsc: Cxxxx`.
+
+- ams1117-3.3 (regulator): 3.3 V 1 A LDO regulator (input up to 15 V) | pins: GND, VI, VIN, VO, VOUT | notes: Put a 10 uF capacitor on VIN and a 22 uF capacitor on VOUT, close to the pins.
+- ams1117-5.0 (regulator): 5 V 1 A LDO regulator | pins: GND, VI, VIN, VO, VOUT | notes: Put a 10 uF capacitor on VIN and a 22 uF capacitor on VOUT, close to the pins.
+- ap2112k-3.3 (regulator): 3.3 V 600 mA low-dropout regulator with enable, SOT-23-5 | pins: EN, GND, NC, VIN, VOUT | notes: 1 uF ceramic on VIN and VOUT; tie EN to VIN to keep it always on.
+- atmega328p-au (ic): Microchip ATmega328P-AU 8-bit AVR MCU (Arduino Uno chip), TQFP-32 | pins: ADC6, ADC7, AREF, AVCC, GND, PB0, PB1, PB2, PB3, PB4, PB5, PB6, PB7, PC0, PC1, PC2, PC3, PC4, PC5, PC6, PD0, PD1, PD2, PD3, PD4, PD5, PD6, PD7, RESET, RESET/PC6, VCC, XTAL1, XTAL1/PB6, XTAL2, XTAL2/PB7 | notes: 100 nF on each VCC/AVCC pin; RESET pulled up with 10k; 16 MHz crystal on XTAL1/XTAL2 with two 22 pF caps (or use the internal 8 MHz oscillator).
+- atmega32u4-au (ic): Microchip ATmega32U4-AU AVR MCU with native USB (Arduino Leonardo, Pro Micro, QMK keyboards), TQFP-44 | pins: AREF, AVCC, D+, D-, GND, HWB, HWB/PE2, PB0, PB1, PB2, PB3, PB4, PB5, PB6, PB7, PC6, PC7, PD0, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PE2, PE6, PF0, PF1, PF4, PF5, PF6, PF7, RESET, UCAP, UGND, UVCC, VBUS, VCC, XTAL1, XTAL2 | notes: Runs from USB 5 V: VCC, AVCC, UVCC and VBUS to VBUS, 100 nF on each VCC/AVCC/UVCC pin plus 10 uF; UCAP 1 uF to GND; D+/D- through 22 ohm resistors to the USB connector; 16 MHz crystal on XTAL1/XTAL2 with two 12 pF caps; RESET 10k pull-up and a button to GND; HWB 10k to GND.
+- bjt-mmbt3904 (transistor): NPN transistor, 40 V 200 mA | pins: B, C, E
+- bme280 (sensor): Bosch BME280 temperature / humidity / pressure sensor (I2C/SPI) | pins: CSB, GND, SCK, SCL, SDA, SDI, SDO, VDD, VDDIO | notes: For I2C tie CSB to VDDIO; SDO selects the address (GND = 0x76, VDDIO = 0x77).
+- button-ts1187a (switch): Tactile push button, SMD 5.1x5.1 mm | pins: A, B
+- capacitor (capacitor): MLCC ceramic capacitor | needs value:, stocked values: 1nF, 1uF, 10nF, 10pF, 10uF, 12pF, 15pF, 18pF, 22pF, 22uF, 100nF, 2.2uF, 4.7uF | pins: 1, 2
+- ch32v003j4m6 (ic): WCH CH32V003J4M6 RISC-V MCU, 16 KB flash, 48 MHz, SOP-8 | pins: PA1, PA2, PC1, PC2, PC4, PD1, PD1/PD4/PD5, PD4, PD5, PD6, PD6/PA1, SWIO, VDD, VSS | notes: 100 nF on VDD; runs from 3.3 V or 5 V on its internal 24 MHz RC oscillator. Programming and debugging use the single-wire SWIO pin (PD1, pin 8) with a WCH-LinkE.
+- ch32v203c8t6 (ic): WCH CH32V203C8T6 RISC-V MCU, 64 KB flash, 144 MHz, USB, LQFP-48 (STM32F103 footprint-compatible) | pins: BOOT0, OSC_IN, OSC_OUT, PA0, PA1, PA10, PA11, PA12, PA15, PA2, PA3, PA4, PA5, PA6, PA7, PA8, PA9, PB0, PB1, PB10, PB11, PB12, PB13, PB14, PB15, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PC13, PC14, PC15, RST, SWCLK, SWDIO, VBAT, VDD, VDDA, VDD_VIO, VSS, VSSA | notes: 100 nF on every supply pin; BOOT0 to GND through 10k; 8 MHz crystal on OSC_IN/OSC_OUT.
+- ch340c (ic): USB to UART bridge, internal oscillator | pins: CTS, DCD, DSR, DTR, GND, NC, R232, RI, RTS, RXD, TXD, UD+, UD-, V3, VCC | notes: At 5 V supply decouple V3 with 100 nF to GND; at 3.3 V tie V3 to VCC. 100 nF on VCC.
+- ch340n (ic): WCH CH340N USB to UART bridge, SOP-8, no crystal | pins: GND, RTS, RXD, TXD, UD+, UD-, V3, VCC | notes: At 5 V decouple V3 with 100 nF to GND; at 3.3 V tie V3 to VCC. 100 nF on VCC.
+- crystal-12mhz (crystal): 12 MHz crystal, 3225, 20 pF load | pins: GND, X1, X2 | notes: Needs two load capacitors to GND (typically 15-22 pF).
+- crystal-16mhz (crystal): 16 MHz crystal, 3225, 9 pF load | pins: GND, X1, X2 | notes: Two 12 pF load capacitors to GND.
+- crystal-8mhz (crystal): 8 MHz crystal, 3225, 12 pF load | pins: GND, X1, X2 | notes: Two 18 pF load capacitors to GND.
+- diode-1n4148w (diode): Small-signal switching diode, 75 V 150 mA | pins: A, K
+- diode-b5819w (diode): Schottky diode, 40 V 1 A | pins: A, K
+- diode-ss14 (diode): Schottky diode, 40 V 1 A, SMA | pins: A, K
+- diode-ss34 (diode): Schottky diode, 40 V 3 A | pins: A, K
+- encoder-ec11 (encoder): Rotary encoder with push switch, Alps EC11E (18 detents), through-hole, 20 mm shaft | pins: A, B, C, MP, S1, S2 | notes: A and B to two MCU pins (internal pull-ups are fine), C to GND; the push switch S1/S2 is wired like a key. Through-hole: `dnp: true` to solder it yourself.
+- esp32-c3-wroom-02 (module): ESP32-C3 Wi-Fi/BLE module, 4 MB flash, PCB antenna | pins: 3V3, D+, D-, EN, GND, IO0, IO1, IO10, IO18, IO19, IO2, IO20, IO20/RXD, IO21, IO21/TXD, IO3, IO4, IO5, IO6, IO7, IO8, IO9, RXD, TXD, USB_DN, USB_DP | faces -y: put it on an edge | notes: EN needs a 10k pull-up to 3V3 and 1 uF to GND. Keep copper away from the antenna end and place the module on a board edge.
+- esp32-s3-wroom-1 (module): ESP32-S3 Wi-Fi/BLE module, 8 MB flash + 8 MB PSRAM, PCB antenna | pins: 3V3, EN, GND, IO0, IO1, IO10, IO11, IO12, IO13, IO14, IO15, IO16, IO17, IO18, IO2, IO21, IO3, IO35, IO36, IO37, IO38, IO39, IO4, IO40, IO41, IO42, IO45, IO46, IO47, IO48, IO5, IO6, IO7, IO8, IO9, RXD0, TXD0, USB_D+, USB_D-, USB_DN, USB_DP | faces -y: put it on an edge | notes: EN needs a 10k pull-up to 3V3 and 1 uF to GND; IO0 low at reset enters download mode. Native USB on USB_D-/USB_D+ (IO19/IO20). Put the antenna end on a board edge.
+- header (connector): 2.54 mm pin header (through-hole, hand-soldered; excluded from assembly) | needs count: 1-40 (rows: 1|2) | pins: 1, 2, 3, 4
+- jst-ph-2 (connector): JST PH 2-pin connector (2.0 mm, side entry) for LiPo batteries | pins: 1, 2 | notes: Battery polarity is not standardised between vendors -- check the pack before plugging it in.
+- led (led): Indicator LED | color: red|white|green|yellow | pins: A, K | notes: Pad 1 is the cathode (K). Use a series resistor (1k from 3.3 V gives ~1-2 mA).
+- lm358 (ic): Dual operational amplifier | pins: +A, +B, -A, -B, OUTA, OUTB, V+, V- | notes: Inputs are +A/-A/+B/-B, outputs OUTA/OUTB.
+- mcp73831 (ic): MCP73831 single-cell Li-ion/LiPo charger, up to 500 mA, SOT-23-5 | pins: PROG, STAT, VBAT, VDD, VSS | notes: Charge current = 1000 V / R_PROG (2k -> 500 mA, 10k -> 100 mA). 4.7 uF on VDD and on VBAT. STAT pulls low while charging: LED + 1k from VDD to STAT shows charge status.
+- me6211-3.3 (regulator): 3.3 V 500 mA LDO regulator with enable, SOT-23-5 | pins: CE, EN, GND, NC, VIN, VOUT, VSS | notes: Tie EN to VIN to keep it always on. 1 uF capacitors on VIN and VOUT.
+- mosfet-ao3400a (transistor): N-channel MOSFET, 30 V 5.7 A, logic level | pins: D, G, S
+- mosfet-ao3401a (transistor): P-channel MOSFET, -30 V -4 A | pins: D, G, S
+- mosfet-si2301 (transistor): P-channel MOSFET, -20 V -3.1 A | pins: D, G, S
+- ne555 (ic): NE555 timer, SOIC-8 | pins: CONT, DISCH, GND, OUT, RST, THRES, TRIG, VCC | notes: Astable: f = 1.44 / ((R1 + 2*R2) * C). Tie RST to VCC, 10 nF from CONT to GND, 100 nF decoupling on VCC.
+- resistor (resistor): Thick-film chip resistor, ±1%, 100 mW | needs value:, stocked values: 0, 10, 1M, 1k, 22, 27, 2k, 33, 47, 100, 10k, 20k, 220, 22k, 330, 470, 47k, 1.5k, 100k, 2.2k, 3.3k, 4.7k, 5.1k | pins: 1, 2
+- rp2040 (ic): Raspberry Pi RP2040 microcontroller (dual Cortex-M0+) | pins: ADC0, ADC1, ADC2, ADC3, ADC_AVDD, DVDD, GND, GPIO0, GPIO1, GPIO10, GPIO11, GPIO12, GPIO13, GPIO14, GPIO15, GPIO16, GPIO17, GPIO18, GPIO19, GPIO2, GPIO20, GPIO21, GPIO22, GPIO23, GPIO24, GPIO25, GPIO26, GPIO26/ADC0, GPIO27, GPIO27/ADC1, GPIO28, GPIO28/ADC2, GPIO29, GPIO29/ADC3, GPIO3, GPIO4, GPIO5, GPIO6, GPIO7, GPIO8, GPIO9, IOVDD, QSPI_SCLK, QSPI_SD0, QSPI_SD1, QSPI_SD2, QSPI_SD3, QSPI_SS, RUN, SWCLK, SWDIO, TESTEN, USB_DM, USB_DP, USB_VDD, VREG_VIN, VREG_VOUT, XIN, XOUT | notes: Needs external QSPI flash, a 12 MHz crystal, 1.1 V core supply (VREG_VOUT to DVDD) and 100 nF decoupling on every IOVDD pin.
+- stm32f103c8t6 (ic): STM32F103C8T6 Arm Cortex-M3 MCU, 64 KB flash, 72 MHz, USB full-speed, LQFP-48 | pins: BOOT0, NRST, OSC_IN, OSC_OUT, PA0, PA1, PA10, PA11, PA12, PA13, PA14, PA15, PA2, PA3, PA4, PA5, PA6, PA7, PA8, PA9, PB0, PB1, PB10, PB11, PB12, PB13, PB14, PB15, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PC13, PC14, PC15, PD0, PD1, SWCLK, SWDIO, USB_DM, USB_DP, VBAT, VDD, VDDA, VSS, VSSA | notes: 100 nF on every VDD pin plus 4.7 uF bulk, 100 nF + 1 uF on VDDA; BOOT0 to GND through 10k; 100 nF from NRST to GND; 8 MHz crystal on OSC_IN/OSC_OUT (PD0/PD1) with two load caps; USB needs a 1.5k pull-up from USB_DP (PA12) to 3.3 V. SWD is PA13 (SWDIO) / PA14 (SWCLK).
+- stm32g030f6p6 (ic): STM32G030F6P6 Arm Cortex-M0+ MCU, 32 KB flash, 64 MHz, TSSOP-20 | pins: NRST, PA0, PA1, PA10, PA10/PA12, PA11, PA12, PA13, PA14, PA14/PA15, PA15, PA2, PA3, PA4, PA5, PA6, PA7, PA8, PA8/PB0/PB1/PB2, PA9, PA9/PA11, PB0, PB1, PB2, PB3, PB3/PB4/PB5/PB6, PB4, PB5, PB6, PB7, PB7/PB8, PB8, PB9, PB9/PC14, PC14, PC15, SWCLK, SWDIO, VDD, VSS | notes: 100 nF + 4.7 uF on VDD; 100 nF from NRST to GND. Runs from its internal 16 MHz RC oscillator.
+- switch-mx (switch): Cherry MX-compatible mechanical key switch, 1u, PCB-mount (hand-soldered, not assembled) | pins: 1, 2 | notes: Put keys on a 19.05 mm grid with `at:` (the key centre); for a key matrix give every key a 1N4148W in series (switch pin 2 to the diode anode, cathode to the row).
+- tb6612fng (ic): Toshiba TB6612FNG dual DC motor driver, 1.2 A per channel, 2.5-13.5 V motor supply, SSOP-24 | pins: AIN1, AIN2, AO1, AO2, BIN1, BIN2, BO1, BO2, GND, PGND1, PGND2, PWMA, PWMB, STBY, VCC, VM1, VM2, VM3 | notes: Connect all VM pins to the motor supply with 10 uF + 100 nF; VCC is 2.7-5.5 V logic with 100 nF; STBY high enables the outputs; both PGND pins to GND. Motor A on AO1/AO2, motor B on BO1/BO2.
+- terminal-2p-5mm (connector): 2-pin screw terminal, 5.0 mm pitch (KF301-5.0-2P), through-hole | pins: 1, 2 | notes: Through-hole -- JLCPCB assembles it at extra cost; set `dnp: true` to solder it yourself.
+- tp4056 (ic): 1 A single-cell Li-ion charger, ESOP-8 | pins: BAT, CE, CHRG, EPAD, GND, PROG, STDBY, TEMP, VCC | notes: PROG resistor sets the charge current (1.2k = 1 A, 2k = 580 mA, 10k = 130 mA).
+- usb-c-16p (connector): USB-C receptacle, 16 pins (USB 2.0), HRO TYPE-C-31-M-12 | pins: A1, A12, A4, A5, A6, A7, A8, A9, B1, B12, B4, B5, B6, B7, B8, B9, CC1, CC2, D+, D-, DN, DP, GND, SBU1, SBU2, SH, SHIELD, VBUS | faces +y: put it on an edge | notes: For a USB 2.0 device / power sink, pull CC1 and CC2 to GND with separate 5.1k resistors, otherwise USB-C chargers will not supply 5 V.
+- usblc6-2sc6 (protection): USBLC6-2SC6 two-line ESD protection for USB data lines, SOT-23-6 | pins: GND, I/O1, I/O2, IO1, IO2, O1, O2, VBUS | notes: Pins 1/6 (IO1) and 3/4 (IO2) are flow-through lines; place it right next to the USB connector.
+- w25q128 (ic): 128 Mbit (16 MB) QSPI NOR flash, SOIC-8 208 mil | pins: CLK, CS, DI, DI/IO0, DO, DO/IO1, GND, HOLD, HOLD/RESET/IO3, IO0, IO1, IO2, IO3, RESET, VCC, WP, WP/IO2 | notes: 100 nF decoupling on VCC. Pull CS up with 10k.
+- ws2812b (led): WS2812B addressable RGB LED, 5050 | pins: DIN, DOUT, VDD, VSS | notes: 5 V supply with 100 nF per LED; chain DOUT -> DIN of the next LED; drive the first DIN through a 33-470 ohm resistor.
+- xc6206-3.3 (regulator): 3.3 V 200 mA LDO regulator, SOT-23 (input up to 6 V) | pins: GND, VI, VIN, VO, VOUT | notes: 1 uF ceramic capacitors on VIN and VOUT are enough.
+
+## Example (examples/esp32c3-weather.yaml)
+
+```yaml
+# ESP32-C3 Wi-Fi weather sensor: USB-C (native USB, no UART bridge), 3.3 V LDO,
+# BME280 temperature/humidity/pressure sensor on I2C, reset + boot buttons, status LED.
+name: esp32c3-weather
+description: ESP32-C3-WROOM-02 + BME280 Wi-Fi weather station, powered and programmed over USB-C.
+
+board:
+  mounting_holes: m3
+  corner_radius: 1.5
+
+parts:
+  U2: {part: esp32-c3-wroom-02, edge: top}       # antenna end on the board edge
+  J1: {part: usb-c-16p, edge: bottom}
+  R1: {part: resistor, value: 5.1k, near: J1}    # USB-C CC pull-downs (5 V sink)
+  R2: {part: resistor, value: 5.1k, near: J1}
+  U1: {part: ams1117-3.3}
+  C1: {part: capacitor, value: 10uF, near: U1.VIN}
+  C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+  C3: {part: capacitor, value: 100nF, near: U2.3V3}
+  C6: {part: capacitor, value: 10uF, near: U2.3V3}
+  R3: {part: resistor, value: 10k, near: U2.EN}  # EN pull-up + RC reset delay
+  C4: {part: capacitor, value: 1uF, near: U2.EN}
+  SW1: {part: button-ts1187a}                    # RESET
+  SW2: {part: button-ts1187a}                    # BOOT (IO9 low at reset = download mode)
+  U3: {part: bme280}
+  C5: {part: capacitor, value: 100nF, near: U3}
+  R4: {part: resistor, value: 4.7k}              # I2C pull-ups
+  R5: {part: resistor, value: 4.7k}
+  R6: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                  # status LED on IO8 (active low)
+
+nets:
+  VBUS:   [J1.VBUS, U1.VIN, C1.1]
+  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, C6.2, C4.2, C5.2,
+           U2.GND, U3.GND, U3.SDO, SW1.2, SW2.2]
+  CC1:    [J1.CC1, R1.1]
+  CC2:    [J1.CC2, R2.1]
+  3V3:    [U1.VOUT, C2.1, C3.1, C6.1, U2.3V3, R3.1, R4.1, R5.1, U3.VDD, U3.VDDIO, U3.CSB, C5.1, R6.1]
+  EN:     [U2.EN, R3.2, C4.1, SW1.1]
+  BOOT:   [U2.IO9, SW2.1]
+  USB_DP: [J1.DP, U2.USB_DP]
+  USB_DN: [J1.DN, U2.USB_DN]
+  SDA:    [U2.IO4, U3.SDA, R4.2]
+  SCL:    [U2.IO5, U3.SCL, R5.2]
+  LED_A:  [R6.2, D1.A]
+  LED_K:  [D1.K, U2.IO8]
+```

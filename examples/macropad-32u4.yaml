@@ -38,25 +38,14 @@ parts:
   D10: {part: led, color: white}
   SW11: {part: encoder-ec11, at: [53, 17], dnp: true}    # knob above the right-hand column
 
-  # the keys: centres on a 19.05 mm (1u) grid, a diode next to each
-  SW1: {part: switch-mx, at: [14.95, 42]}
-  SW2: {part: switch-mx, at: [34, 42]}
-  SW3: {part: switch-mx, at: [53.05, 42]}
-  SW4: {part: switch-mx, at: [14.95, 61.05]}
-  SW5: {part: switch-mx, at: [34, 61.05]}
-  SW6: {part: switch-mx, at: [53.05, 61.05]}
-  SW7: {part: switch-mx, at: [14.95, 80.1]}
-  SW8: {part: switch-mx, at: [34, 80.1]}
-  SW9: {part: switch-mx, at: [53.05, 80.1]}
-  D1: {part: diode-1n4148w, near: SW1.2}
-  D2: {part: diode-1n4148w, near: SW2.2}
-  D3: {part: diode-1n4148w, near: SW3.2}
-  D4: {part: diode-1n4148w, near: SW4.2}
-  D5: {part: diode-1n4148w, near: SW5.2}
-  D6: {part: diode-1n4148w, near: SW6.2}
-  D7: {part: diode-1n4148w, near: SW7.2}
-  D8: {part: diode-1n4148w, near: SW8.2}
-  D9: {part: diode-1n4148w, near: SW9.2}
+# the keys: SW1-SW9 on a 19.05 mm (1u) grid, a 1N4148W next to each (D1-D9), nets COL0-COL2,
+# ROW0-ROW2 and K1-K9 -- exactly what you would type by hand, in six lines
+matrix:
+  rows: 3
+  cols: 3
+  at: [14.95, 42]                 # centre of the top-left key
+  row_pins: [U1.PD4, U1.PD6, U1.PD7]
+  col_pins: [U1.PB4, U1.PB5, U1.PB6]
 
 diff_pairs:                    # USB full speed: match the connector side, the 3 mm stubs to the MCU are fine
   USB: {nets: [USB_DP, USB_DM], max_skew: 1}
@@ -81,18 +70,3 @@ nets:
   ENC_A:   [U1.PF5, SW11.A]
   ENC_B:   [U1.PF6, SW11.B]
   ENC_SW:  [U1.PF4, SW11.S1]
-  COL0:    [U1.PB4, SW1.1, SW4.1, SW7.1]
-  COL1:    [U1.PB5, SW2.1, SW5.1, SW8.1]
-  COL2:    [U1.PB6, SW3.1, SW6.1, SW9.1]
-  K1:      [SW1.2, D1.A]
-  K2:      [SW2.2, D2.A]
-  K3:      [SW3.2, D3.A]
-  K4:      [SW4.2, D4.A]
-  K5:      [SW5.2, D5.A]
-  K6:      [SW6.2, D6.A]
-  K7:      [SW7.2, D7.A]
-  K8:      [SW8.2, D8.A]
-  K9:      [SW9.2, D9.A]
-  ROW0:    [U1.PD4, D1.K, D2.K, D3.K]
-  ROW1:    [U1.PD6, D4.K, D5.K, D6.K]
-  ROW2:    [U1.PD7, D7.K, D8.K, D9.K]

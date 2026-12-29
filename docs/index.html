@@ -76,9 +76,9 @@
         </div>
       </div>
       <div class="wrap metrics reveal">
-        <div class="metric"><b>12 / 12</b><span data-i18n="m.routed">example boards fully routed, 0 DRC errors</span></div>
+        <div class="metric"><b>14 / 14</b><span data-i18n="m.routed">example boards fully routed, 0 DRC errors</span></div>
         <div class="metric"><b>~23k</b><span data-i18n="m.kicad">KiCad symbols, connect by pin name</span></div>
-        <div class="metric"><b>77</b><span data-i18n="m.lcsc">curated parts with verified LCSC numbers</span></div>
+        <div class="metric"><b>82</b><span data-i18n="m.lcsc">curated parts with verified LCSC numbers</span></div>
         <div class="metric"><b>8</b><span data-i18n="m.mcp">MCP tools + a Claude Code skill</span></div>
       </div>
     </section>
@@ -169,9 +169,9 @@
           <article class="feature reveal"><div class="ico">🧾</div><h3 data-i18n="f2.t">Parts you can actually buy</h3><p data-i18n="f2.d">A curated library whose LCSC numbers are verified against LCSC and JLCPCB, with basic/extended flags and design notes.</p></article>
           <article class="feature reveal"><div class="ico">📚</div><h3 data-i18n="f3.t">The whole KiCad library</h3><p data-i18n="f3.d">~23k symbols and footprints. Connect by pin name — U1.TXD, U2.VDDIO — even on multi-unit parts.</p></article>
           <article class="feature reveal"><div class="ico">🧭</div><h3 data-i18n="f4.t">Smart placement</h3><p data-i18n="f4.d">Connectors on the edge facing out, near: hints that put decoupling caps next to the right pin, compact auto-sizing.</p></article>
-          <article class="feature reveal"><div class="ico">〰️</div><h3 data-i18n="f5.t">Real autorouting</h3><p data-i18n="f5.d">Freerouting on 2 or 4 layers (solid GND plane), parts on both sides, length-matched USB differential pairs, antenna keep-outs and 0.4 mm QFNs.</p></article>
+          <article class="feature reveal"><div class="ico">〰️</div><h3 data-i18n="f5.t">Real autorouting</h3><p data-i18n="f5.d">Freerouting on 2, 4 or 6 layers (solid GND planes), parts on both sides, coupled and length-matched USB pairs, antenna keep-outs, 0.4 mm QFNs and key-switch grids.</p></article>
           <article class="feature reveal"><div class="ico">📐</div><h3 data-i18n="f6.t">Schematic included</h3><p data-i18n="f6.d">Real KiCad symbols, net labels and ERC — and the PCB is linked to it, so DRC checks schematic parity.</p></article>
-          <article class="feature reveal"><div class="ico">🏭</div><h3 data-i18n="f7.t">JLCPCB-ready</h3><p data-i18n="f7.d">Gerber zip, BOM and CPL in JLCPCB's format with rotation corrections, plus a live stock and fee check before you order.</p></article>
+          <article class="feature reveal"><div class="ico">🏭</div><h3 data-i18n="f7.t">JLCPCB-ready</h3><p data-i18n="f7.d">Gerber zip, BOM and CPL in JLCPCB's format with rotation corrections, plus a live stock check and the parts cost at today's prices before you order.</p></article>
           <article class="feature reveal"><div class="ico">🐳</div><h3 data-i18n="f8.t">Runs anywhere</h3><p data-i18n="f8.d">Your KiCad 9/10 or just Docker. Freerouting is downloaded and checksum-verified for you, telemetry off.</p></article>
         </div>
       </div>
@@ -262,7 +262,7 @@ pcbsmith stock board.yaml</code></div>
         <div class="faq reveal">
           <details><summary data-i18n="faq1.q">Do I need KiCad installed?</summary><p data-i18n="faq1.a">No. With Docker available, pcbsmith runs the official KiCad image. If KiCad 9 or 10 is installed, it uses that instead.</p></details>
           <details><summary data-i18n="faq2.q">Can I really order these boards?</summary><p data-i18n="faq2.a">Every example passes KiCad DRC with JLCPCB's design rules and schematic ERC, and comes with JLCPCB-format BOM and CPL files. Automated checks do not prove a circuit is right, so review the schematic PDF before ordering — especially for power designs.</p></details>
-          <details><summary data-i18n="faq3.q">What can't it do yet?</summary><p data-i18n="faq3.a">Up to 4 layers. Differential pairs are length-matched after routing rather than routed as coupled pairs, and impedances are estimates — fine for USB 2.0, CAN or RS-485, not for DDR, PCIe or RF matching networks.</p></details>
+          <details><summary data-i18n="faq3.q">What can't it do yet?</summary><p data-i18n="faq3.a">Up to 6 layers, no BGA fan-out yet, and routing in the browser playground is still missing (placement works there). Coupled pairs fall back to length matching where they cannot run side by side, and impedances are estimates — fine for USB 2.0, CAN or RS-485, not for DDR, PCIe or RF matching networks.</p></details>
           <details><summary data-i18n="faq4.q">Which agents work with it?</summary><p data-i18n="faq4.a">Anything that can run a shell command or speak MCP: Claude Code, Codex, Cursor, Claude Desktop and more. A ready-made Claude Code skill is included.</p></details>
           <details><summary data-i18n="faq5.q">Can I use any part?</summary><p data-i18n="faq5.a">Yes. Use any KiCad symbol or footprint and add an LCSC number for assembly; pcbsmith parts lcsc C2040 checks a part live, and pcbsmith stock checks your whole BOM.</p></details>
           <details><summary data-i18n="faq6.q">Is it free?</summary><p data-i18n="faq6.a">Yes, MIT licensed. KiCad and Freerouting run as separate programs, and the boards you make are yours.</p></details>

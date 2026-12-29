@@ -39,6 +39,7 @@ BOARDS = [
     ("lipo-charger", "LiPo charger", "锂电池充电板"),
     ("motor-driver", "Dual motor driver", "双路电机驱动"),
     ("macropad-32u4", "3×3 macropad (QMK)", "3×3 机械键盘小键盘（QMK）"),
+    ("ortho-4x12", "48-key ortho keyboard", "48 键直列键盘"),
 ]
 SUMMARY_ZH = {
     "esp32c3-weather": "ESP32-C3-WROOM-02 + BME280 Wi-Fi 气象站，USB-C 供电并直接通过原生 USB 烧录。",
@@ -51,6 +52,7 @@ SUMMARY_ZH = {
     "lipo-charger": "USB-C 供电的 MCP73831 单节锂电池充电板（500 mA），带充电指示灯和 JST-PH 电池座。",
     "motor-driver": "TB6612FNG 双路直流电机驱动（每路 1.2 A），接线端子接电机和电源，排针接控制信号。",
     "macropad-32u4": "可直接刷 QMK 的 3×3 机械键盘小键盘：ATmega32U4、USB-C、旋钮编码器，每个按键一个二极管。",
+    "ortho-4x12": "可直接刷 QMK 的 48 键直列（4×12，Planck 布局）键盘：ATmega32U4、USB-C，每个按键一个二极管。",
 }
 
 

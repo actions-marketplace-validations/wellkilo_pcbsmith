@@ -139,3 +139,40 @@ def test_clearance_check_catches_close_vias(kicad_lib):
     x1 = Track("LED", "F.Cu", 0.25, [(0.0, 0.0), (4.0, 4.0)])
     x2 = Track("GND", "F.Cu", 0.25, [(0.0, 4.0), (4.0, 0.0)])
     assert len(clearance_violations(d, [x1, x2], [])) == 1
+
+
+def test_matrix_expansion():
+    from pcbsmith.keyboard import expand_matrix
+    spec = {"parts": {"U1": {"part": "atmega32u4-au"}, "SW1": {"part": "button-ts1187a"}},
+            "nets": {"ROW0": ["J9.1"]},
+            "matrix": {"rows": 2, "cols": 3, "at": [10, 20], "pitch": [19, 18], "skip": [[1, 2]],
+                       "row_pins": ["U1.PD4", "U1.PD6"], "col_pins": ["U1.PB4", "U1.PB5", "U1.PB6"],
+                       "ref_start": 2, "diode_direction": "row2col"}}
+    out, errors, warnings = expand_matrix(spec)
+    assert not errors and not warnings and "matrix" not in out
+    keys = sorted(r for r in out["parts"] if r.startswith("SW") and r != "SW1")
+    assert keys == ["SW2", "SW3", "SW4", "SW5", "SW6"]                    # 2x3 minus the skipped key
+    assert out["parts"]["SW4"]["at"] == [48, 20] and out["parts"]["SW6"]["at"] == [29, 38]
+    assert out["parts"]["D5"] == {"part": "diode-1n4148w", "near": "SW5.2", "block": "Key matrix"}
+    assert out["nets"]["ROW0"] == ["J9.1", "U1.PD4", "D2.A", "D3.A", "D4.A"]   # merged, row2col: anode to row
+    assert out["nets"]["K2"] == ["SW2.2", "D2.K"]
+    assert out["nets"]["COL2"] == ["U1.PB6", "SW4.1"]
+    # clashes and bad input are reported, not silently overwritten
+    _, errors, _ = expand_matrix({"parts": {"SW1": {}}, "matrix": {"rows": 1, "cols": 2, "at": [5, 5]}})
+    assert any("SW1" in e and "ref_start" in e for e in errors)
+    _, errors, _ = expand_matrix({"matrix": {"rows": 0, "cols": 2, "at": [5, 5]}})
+    assert errors and "rows" in errors[0]
+    _, errors, _ = expand_matrix({"matrix": {"rows": 1, "cols": 2, "at": [5, 5], "col_pins": ["U1.PB4"]}})
+    assert any("col_pins" in e for e in errors)
+
+
+def test_matrix_spec_loads(kicad_lib):
+    spec = {"name": "pad", "board": {"size": [60, 45]},
+            "parts": {"J1": {"part": "header", "count": 5, "edge": "top"}},
+            "matrix": {"rows": 2, "cols": 2, "at": [20, 18], "row_pins": ["J1.1", "J1.2"],
+                       "col_pins": ["J1.3", "J1.4"]},
+            "nets": {"GND": ["J1.5"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    place(d)
+    assert {"SW1", "SW4", "D1", "D4"} <= set(d.components)
+    assert sorted(d.nets["ROW1"].pins) == [("D3", "1"), ("D4", "1"), ("J1", "2")]   # 1N4148W pad 1 = K

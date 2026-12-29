@@ -64,6 +64,16 @@ nets:                             # net name -> list of REF.PIN
   # names matching GND/VCC/VDD/VBUS/3V3/5V/VIN/VOUT/VBAT... get power track widths;
   # list extra ones in `power_nets: [MOTOR_V]`
 
+matrix:                           # optional: a key-switch matrix (keyboards, macropads) in a few lines
+  rows: 3                         # -> SW1..SW9 (switch-mx) on a grid, a diode per key placed next to it
+  cols: 3                         #    (D1..D9, diode-1n4148w), nets COL0.., ROW0.. and K1..
+  at: [14.95, 42]                 # centre of the top-left key (mm from the board's top-left corner)
+  pitch: 19.05                    # key spacing (1u = 19.05 mm), or [x, y]
+  row_pins: [U1.PD4, U1.PD6, U1.PD7]   # one MCU pin per row and per column
+  col_pins: [U1.PB4, U1.PB5, U1.PB6]
+  # skip: [[2, 0]]  (grid positions [row, col] without a key)   diode_direction: col2row | row2col
+  # ref_start: 1  (first key number)   switch: switch-mx   diode: diode-1n4148w   diodes: true
+
 diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
   # on 4/6-layer boards both nets are routed side by side first (`coupled: false` to skip that);
@@ -132,6 +142,17 @@ def spec_json_schema() -> dict:
             "nets": {"type": "object", "additionalProperties": {
                 "type": "array", "items": {"type": "string", "pattern": "^[A-Za-z]+[0-9]+\\..+$"}}},
             "power_nets": {"type": "array", "items": {"type": "string"}},
+            "matrix": {"type": "object", "description": "key-switch matrix: switches on a grid, a diode per key, "
+                       "row/column nets", "required": ["rows", "cols", "at"], "properties": {
+                "rows": {"type": "integer", "minimum": 1}, "cols": {"type": "integer", "minimum": 1},
+                "at": {"type": "array", "items": num, "minItems": 2, "maxItems": 2},
+                "pitch": {"type": ["number", "array"]},
+                "row_pins": {"type": "array", "items": {"type": "string"}},
+                "col_pins": {"type": "array", "items": {"type": "string"}},
+                "skip": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+                "diode_direction": {"type": "string", "enum": ["col2row", "row2col"]},
+                "ref_start": {"type": "integer", "minimum": 1}, "switch": {"type": "string"},
+                "diode": {"type": "string"}, "diodes": {"type": "boolean"}, "rot": num}},
             "diff_pairs": {"description": "list of [P, N] net names, or name -> {nets: [P, N], impedance, max_skew, gap}",
                            "type": ["array", "object"]},
         },

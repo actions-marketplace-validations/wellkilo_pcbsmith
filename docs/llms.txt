@@ -1,0 +1,16 @@
+# pcbsmith
+
+> Open-source text-to-PCB engine for AI agents: a short YAML spec becomes a placed, autorouted,
+> DRC-clean KiCad 10 board with schematic, Gerbers, BOM and CPL for JLCPCB.
+
+- Install: `pip install pcbsmith && pcbsmith setup` (needs KiCad 9/10, or Docker)
+- Write a spec, then `pcbsmith check board.yaml --json` (fast, fix every error) and
+  `pcbsmith build board.yaml --json` (placement, routing, DRC/ERC, fab files)
+- MCP server: `claude mcp add pcbsmith -- pcbsmith mcp`; Claude Code skill in skills/pcbsmith
+
+## Docs
+
+- [Spec reference, curated parts and an example](https://wellkilo.github.io/pcbsmith/llms-full.txt): everything needed to write a spec
+- [README](https://github.com/wellkilo/pcbsmith#readme): features, commands, how it works
+- [Examples](https://github.com/wellkilo/pcbsmith/tree/main/examples): 14 specs that build DRC-clean
+- [Playground](https://wellkilo.github.io/pcbsmith/playground/): pcbsmith in the browser (validation + placement)

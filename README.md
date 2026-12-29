@@ -48,12 +48,18 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   `side: bottom` puts parts on the back, `rules: {hdi: true}` allows laser microvias and buried vias,
   and USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
   stackup, routed side by side) — the skew is re-checked by KiCad's own DRC.
+* **Keyboards too**: `matrix: {rows: 4, cols: 12, ...}` lays out Cherry MX switches on a 19.05 mm
+  grid with a diode per key and the row/column nets; add rotary encoders and a QMK-ready ATmega32U4 —
+  the [macropad example](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)
+  is 72 lines of YAML.
 * **Try it in the browser**: the [playground](https://wellkilo.github.io/pcbsmith/playground/) runs
-  pcbsmith itself (Python in WebAssembly) — paste a spec, see every part placed with its ratsnest,
-  download the KiCad board.
+  pcbsmith itself (Python in WebAssembly) — describe a board in plain English and Claude writes the
+  spec (with your own API key), or paste one; see every part placed with its ratsnest, download the
+  KiCad board.
 * **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
-  readable silkscreen, JLCPCB-format BOM and pick-and-place files, live stock check before you order.
+  readable silkscreen, JLCPCB-format BOM and pick-and-place files, live stock check and parts cost
+  before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
   (DRC with schematic parity), Gerbers — that you can open, tweak and own.
 
@@ -104,31 +110,33 @@ On the [website](https://wellkilo.github.io/pcbsmith/#examples) you can read eac
 
 | | |
 |---|---|
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 on 4 layers** — solid GND plane, 90 Ω length-matched USB pair, 58×42 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**…and its back side** — module decoupling, EN pull-up and CC resistors on the bottom |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C to UART** — 29×21 mm, 13 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED blinker** — 22×16 mm, 9 parts |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/macropad-32u4-iso.png" width="400"><br>**QMK macropad** — 9 Cherry MX keys with a diode each, EC11 knob, ATmega32U4 + USB-C | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ortho-4x12-iso.png" width="400"><br>**48-key ortholinear keyboard** — 117 parts, 234×105 mm; the key matrix is a 6-line `matrix:` block |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 on 4 layers** — solid GND plane, coupled 90 Ω USB pair, 58×35 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**…and its back side** — module decoupling, EN pull-up and CC resistors on the bottom |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C to UART** — 29×21 mm, 13 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED blinker** — 18×16 mm, 9 parts |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 minimal board** — QFN-56 + QSPI flash + crystal, 33 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V supply** — 40×26 mm, mounting holes |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**Generated schematic** (ESP32-C3 weather station), ERC clean | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**Top view** — GND pour kept out from under the antenna, USB-C on the edge |
 
 ### Example builds
 
-All examples are rebuilt in CI. Times are end-to-end (KiCad via Docker) on one busy machine, including
-schematic, DRC, Gerbers and three high-quality renders. The RP2040 time includes a first routing attempt
-that did not complete — pcbsmith then grows the board a little and routes again.
+All examples are rebuilt in CI. Times are end-to-end (KiCad via Docker) on a busy shared machine,
+including schematic, DRC, Gerbers and three high-quality renders.
 
 | example | parts | board | vias | DRC / ERC | time | |
 |---|---|---|---|---|---|---|
-| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 22×16 mm | 4 | 0 / 0 errors | 56 s | classic 555 astable |
-| [`ch32v003-blinky`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch32v003-blinky.yaml) | 7 | 25×18 mm | 1 | 0 / 0 errors | 52 s | RISC-V MCU, SOP-8 |
+| [`ne555-blinker`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ne555-blinker.yaml) | 9 | 18×16 mm | 3 | 0 / 0 errors | 58 s | classic 555 astable |
+| [`ch32v003-blinky`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch32v003-blinky.yaml) | 7 | 25×16 mm | 3 | 0 / 0 errors | 52 s | RISC-V MCU, SOP-8 |
 | [`usb-c-led`](https://github.com/wellkilo/pcbsmith/blob/main/examples/usb-c-led.yaml) | 9 | 40×26 mm | 6 | 0 / 0 errors | 56 s | USB-C sink, LDO, mounting holes |
-| [`lipo-charger`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lipo-charger.yaml) | 11 | 41×31 mm | 6 | 0 / 0 errors | 57 s | MCP73831 + JST-PH |
-| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 29×21 mm | 5 | 0 / 0 errors | 75 s | USB pair length-matched |
-| [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 29×21 mm | 8 | 0 / 0 errors | 96 s | parts imported by LCSC number |
-| [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 56 s | 8 LEDs at fixed positions |
-| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 68×51 mm | 9 | 0 / 0 errors | 73 s | TB6612FNG, screw terminals |
-| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 73 s | module + antenna keep-out |
-| [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 38×27 mm | 20 | 0 / 0 errors | 1.9 min | LQFP-48, crystal, SWD |
-| [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×42 mm | 29 | 0 / 0 errors | 68 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
-| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 51×35 mm | 51 | 0 / 0 errors | 15.6 min | QFN-56, QSPI flash, two USB pairs |
+| [`lipo-charger`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lipo-charger.yaml) | 11 | 26×31 mm | 5 | 0 / 0 errors | 61 s | MCP73831 + JST-PH |
+| [`ch340c-usb-uart`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ch340c-usb-uart.yaml) | 13 | 29×21 mm | 5 | 0 / 0 errors | 92 s | USB pair length-matched |
+| [`lcsc-import-demo`](https://github.com/wellkilo/pcbsmith/blob/main/examples/lcsc-import-demo.yaml) | 8 | 29×19 mm | 6 | 0 / 0 errors | 67 s | parts imported by LCSC number |
+| [`ws2812-bar`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-bar.yaml) | 19 | 76×16 mm | 17 | 0 / 0 errors | 64 s | 8 LEDs at fixed positions |
+| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 10 | 0 / 0 errors | 67 s | TB6612FNG, screw terminals |
+| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 74 s | module + antenna keep-out |
+| [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 31×30 mm | 16 | 0 / 0 errors | 2.6 min | LQFP-48, crystal, SWD |
+| [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×35 mm | 30 | 0 / 0 errors | 98 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
+| [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.1 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
+| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 2.6 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
+| [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 36 | 0 / 0 errors | 6.9 min | QFN-56, QSPI flash, two USB pairs |
 
 ## Use it from your AI agent
 
@@ -151,6 +159,9 @@ Tools: `pcbsmith_spec_reference`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 
 **Any agent with a shell** — the CLI is the API: `pcbsmith schema`, `pcbsmith check spec.yaml --json`,
 `pcbsmith build spec.yaml --json`.
+
+**Docs for agents** — [`llms-full.txt`](https://wellkilo.github.io/pcbsmith/llms-full.txt) has the spec
+format, every curated part with its pin names and a complete example in one file.
 
 ## The spec
 
@@ -204,10 +215,10 @@ diff_pairs:
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, renders, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it) |
-| `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search |
+| `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search (`parts show Lib:Name` for any KiCad symbol) |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |
 | `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |
-| `pcbsmith stock SPEC` | live JLCPCB stock + basic/extended check of the whole BOM, with the extended-part fee estimate |
+| `pcbsmith stock SPEC -q 10` | live JLCPCB stock + basic/extended check of the whole BOM, the parts cost for 10 boards at today's prices and the extended-part fees |
 | `pcbsmith footprints QUERY` | search KiCad footprints |
 | `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | starter spec, format reference, environment check, setup, MCP server |
 
@@ -268,6 +279,10 @@ start; review power and safety-critical designs.
 - [x] coupled differential-pair routing (both nets side by side, not just length-matched)
 - [x] 6-layer stackups, blind/buried (HDI) vias
 - [x] web playground: paste a spec, get it placed in the browser
+- [x] "describe it": Claude writes the spec in the playground and fixes what pcbsmith reports
+- [x] every example board in interactive 3D on the website
+- [x] keyboards: key switches on a 19.05 mm grid, rotary encoders, a QMK macropad example
+- [x] parts cost at today's JLCPCB prices (`pcbsmith stock`)
 - [ ] routing in the playground (a WebAssembly router), not just placement
 - [ ] rules for more fabs (PCBWay, OSH Park, Aisler) next to JLCPCB
 - [ ] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)

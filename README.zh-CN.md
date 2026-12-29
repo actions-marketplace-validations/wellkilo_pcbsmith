@@ -41,10 +41,14 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 * **双层、四层或六层，双面贴装**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
   `side: bottom` 把元件放到背面，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
   等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走），等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
+* **键盘也能做**：`matrix: {rows: 4, cols: 12, ...}` 一行就能把 Cherry MX 轴按 19.05 mm 网格排好，
+  每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
+  [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 72 行 YAML。
 * **浏览器里直接试**：[在线试用页面](https://wellkilo.github.io/pcbsmith/playground/)直接运行 pcbsmith 本身
-  （Python 编译成 WebAssembly）：粘贴规格，就能看到所有元件摆好、带飞线的板子，还能下载 KiCad 板文件。
+  （Python 编译成 WebAssembly）：用一句话描述电路，Claude 帮你写规格（使用你自己的 API Key），或者直接粘贴规格，
+  就能看到所有元件摆好、带飞线的板子，还能下载 KiCad 板文件。
 * **默认可生产**：嘉立创工艺规则、接口自动朝向板边、遵守天线禁布区、自动修正过小的钻孔、
-  输出嘉立创格式的 BOM 和贴片坐标文件。
+  输出嘉立创格式的 BOM 和贴片坐标文件，下单前还能实时查库存、按当天价格估算元件费。
 * **标准产出**：一个普通的 KiCad 10 工程：原理图（附 ERC 结果和 PDF）、与之关联的 PCB（DRC 会检查原理图和
   PCB 是否一致）、Gerber，可以打开继续改，完全属于你。
 
@@ -55,8 +59,9 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 
 | | |
 |---|---|
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 四层板**：完整地平面，90 Ω 等长 USB 差分对，58×42 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**它的背面**：模组去耦电容、EN 上拉和 CC 电阻都贴在底面 |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：29×21 mm，13 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED 闪烁灯**：22×16 mm，9 个元件 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/macropad-32u4-iso.png" width="400"><br>**QMK 机械键盘小键盘**：9 个 Cherry MX 轴（每键一个二极管）、EC11 旋钮、ATmega32U4 + USB-C | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ortho-4x12-iso.png" width="400"><br>**48 键直列键盘**：117 个元件，234×105 mm，整个按键矩阵只是 6 行 `matrix:` |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 四层板**：完整地平面，90 Ω 耦合等长 USB 差分对，58×35 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**它的背面**：模组去耦电容、EN 上拉和 CC 电阻都贴在底面 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：29×21 mm，13 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED 闪烁灯**：18×16 mm，9 个元件 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V 电源板**：40×26 mm，带安装孔 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图**（ESP32-C3 气象站），ERC 通过 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**顶视图**：GND 铺铜避开天线下方，USB-C 贴边 |
 
@@ -96,6 +101,9 @@ claude mcp add pcbsmith -- pcbsmith mcp
 
 **任何能执行命令的 Agent**：命令行本身就是接口，`pcbsmith schema`、`pcbsmith check spec.yaml --json`、
 `pcbsmith build spec.yaml --json`。
+
+**给 Agent 看的文档**：[`llms-full.txt`](https://wellkilo.github.io/pcbsmith/llms-full.txt) 一个文件里包含规格格式、
+所有精选元件及其引脚名，以及一个完整示例。
 
 ## 规格示例
 
@@ -142,10 +150,10 @@ diff_pairs:
 |---|---|
 | `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、渲染图、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
-| `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索 |
+| `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索（`parts show 库:名称` 可查看任意 KiCad 符号的引脚） |
 | `pcbsmith parts lcsc C2040` | 实时查询立创/嘉立创：型号、封装、基础/扩展库、库存 |
 | `pcbsmith parts import C2040` | 按料号导入任意立创元件（封装、引脚名、3D 模型），之后写 `{lcsc: C2040}` 即可使用 |
-| `pcbsmith stock SPEC` | 下单前实时检查整份 BOM 的嘉立创库存和基础/扩展库，并估算扩展库换料费 |
+| `pcbsmith stock SPEC -q 10` | 下单前实时检查整份 BOM 的嘉立创库存和基础/扩展库，按当天价格估算 10 块板的元件费和扩展库换料费 |
 | `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | 生成模板、格式说明、环境检查、安装依赖、MCP 服务器 |
 
 ## 当前限制
@@ -165,6 +173,10 @@ diff_pairs:
 - [x] 差分对并行耦合布线（不仅等长，而且两根线贴在一起走）
 - [x] 六层板、盲埋孔（HDI）
 - [x] 网页版：粘贴规格，直接在浏览器里摆板
+- [x] 「一句话描述」：在网页里由 Claude 写规格，并根据 pcbsmith 的报错自动修改
+- [x] 官网上每个示例板都能拖动旋转 3D 模型
+- [x] 键盘：轴按 19.05 mm 网格放置、旋转编码器、QMK 小键盘示例
+- [x] 按嘉立创当天价格估算元件费（`pcbsmith stock`）
 - [ ] 网页版也能布线（WebAssembly 布线器），而不只是摆放
 - [ ] 除嘉立创外，支持更多板厂的工艺规则（PCBWay、OSH Park、Aisler）
 - [ ] BGA 扇出，并行总线（SDRAM、RGB 屏）的等长组
