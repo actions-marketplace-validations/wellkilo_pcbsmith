@@ -7,12 +7,17 @@
 面向 AI Agent 的开源 Text-to-PCB 引擎。Claude Code、Codex、Cursor 或任何 MCP 客户端写一份简短的
 YAML 规格，pcbsmith 负责布局、布线、KiCad DRC 和全部生产文件。
 
-[English](README.md) · [中文](README.zh-CN.md)
+[![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](pyproject.toml)
+[![官网](https://img.shields.io/badge/官网-wellkilo.github.io%2Fpcbsmith-3ddc97.svg)](https://wellkilo.github.io/pcbsmith/)
 
-<img src="docs/images/esp32c3-weather-iso.png" width="720" alt="pcbsmith 生成的 ESP32-C3 气象站">
+**[官网](https://wellkilo.github.io/pcbsmith/)** · [English](README.md) · [中文](README.zh-CN.md)
 
-*ESP32-C3 Wi-Fi 气象站（USB-C、LDO、BME280、按键、LED），19 个元件，由 45 行规格大约一分钟生成：
-自动布局、全部布通、0 个 DRC 错误，附带 Gerber + BOM + 坐标文件。*
+<img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/demo.gif" width="800" alt="pcbsmith 演示：YAML 规格变成自动布局、布线、DRC 通过的 ESP32-C3 电路板">
+
+*一次真实运行：ESP32-C3 气象站（USB-C、LDO、BME280、按键、LED）的 45 行规格，大约一分钟变成自动布局、
+自动布线、DRC 和 ERC 都通过的电路板，附带 Gerber、BOM 和坐标文件。*
 
 </div>
 
@@ -42,9 +47,9 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 
 | | |
 |---|---|
-| <img src="docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：29×21 mm，13 个元件 | <img src="docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED 闪烁灯**：22×16 mm，9 个元件 |
-| <img src="docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V 电源板**：40×26 mm，带安装孔 |
-| <img src="docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图**（ESP32-C3 气象站），ERC 通过 | <img src="docs/images/esp32c3-weather-top.png" width="400"><br>**顶视图**：GND 铺铜、天线禁布区、USB-C 贴边 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：29×21 mm，13 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ne555-blinker-iso.png" width="400"><br>**NE555 LED 闪烁灯**：22×16 mm，9 个元件 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/usb-c-led-iso.png" width="400"><br>**USB-C 3.3 V 电源板**：40×26 mm，带安装孔 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图**（ESP32-C3 气象站），ERC 通过 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**顶视图**：GND 铺铜、天线禁布区、USB-C 贴边 |
 
 ## 快速开始
 
@@ -56,6 +61,12 @@ pcbsmith build examples/usb-c-led.yaml
 
 环境要求：**KiCad 9/10** 或 **Docker**（pcbsmith 会使用官方 `kicad/kicad` 镜像，其他都不用装）。
 Freerouting 会自动下载，不需要 Java。
+
+只装了 Docker 也可以直接用打包好的镜像（内含 KiCad 10、Freerouting 和 pcbsmith）：
+
+```bash
+docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbsmith build my-board.yaml
+```
 
 把生成的 `*-gerbers.zip` 上传到嘉立创即可打板；需要贴片时再上传 `*-bom.csv` 和 `*-cpl.csv`。
 

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pcbsmith — describe a circuit, get a board you can order</title>
+  <meta name="description" content="pcbsmith is the open-source text-to-PCB engine for AI agents: a short YAML spec becomes a placed, autorouted, DRC-clean KiCad project with schematic, Gerbers, BOM and CPL for JLCPCB.">
+  <link rel="canonical" href="https://wellkilo.github.io/pcbsmith/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#070d0b">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="pcbsmith — text-to-PCB for AI agents">
+  <meta property="og:description" content="Describe a circuit. Get a routed, DRC-clean, JLCPCB-ready KiCad board with schematic, Gerbers, BOM and CPL.">
+  <meta property="og:image" content="https://wellkilo.github.io/pcbsmith/assets/og.png">
+  <meta property="og:url" content="https://wellkilo.github.io/pcbsmith/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="pcbsmith — text-to-PCB for AI agents">
+  <meta name="twitter:description" content="Describe a circuit. Get a routed, DRC-clean, JLCPCB-ready KiCad board.">
+  <meta name="twitter:image" content="https://wellkilo.github.io/pcbsmith/assets/og.png">
+  <link rel="preload" as="image" href="assets/img/esp32c3-weather-iso.webp">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="nav" id="top">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="pcbsmith home">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3" fill="#0f2a1f" stroke="#3ddc97" stroke-width="1.6"/><rect x="12" y="12" width="8" height="8" rx="1.5" fill="#f2b366"/><g stroke="#3ddc97" stroke-width="1.6" stroke-linecap="round"><path d="M11 7V3M16 7V3M21 7V3M11 25v4M16 25v4M21 25v4M7 11H3M7 16H3M7 21H3M25 11h4M25 16h4M25 21h4"/></g></svg>
+        <span>pcbsmith</span>
+      </a>
+      <nav class="links" aria-label="sections">
+        <a href="#examples" data-i18n="nav.examples">Examples</a>
+        <a href="#how" data-i18n="nav.how">How it works</a>
+        <a href="#agents" data-i18n="nav.agents">Agents</a>
+        <a href="#compare" data-i18n="nav.compare">Compare</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="lang" id="lang" type="button" aria-label="Switch language">中文</button>
+        <a class="btn btn-ghost btn-sm gh" href="https://github.com/wellkilo/pcbsmith" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span data-i18n="nav.star">Star</span><span class="stars" id="stars" hidden></span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy reveal">
+          <p class="eyebrow"><span class="dot"></span><span data-i18n="hero.eyebrow">Open source · MIT · KiCad 10 · for AI agents</span></p>
+          <h1 data-i18n-html="hero.title">Describe a circuit.<br><span class="grad">Get a board<br>you can order.</span></h1>
+          <p class="lead" data-i18n="hero.lead">pcbsmith is the open-source text-to-PCB engine for AI agents. Write a short YAML spec — or let Claude Code, Codex or any MCP client write it — and get a placed, autorouted, DRC-clean KiCad project with a schematic, Gerbers, BOM and pick-and-place files for JLCPCB.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="#quickstart"><span data-i18n="cta.start">Get started</span> <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="https://github.com/wellkilo/pcbsmith" target="_blank" rel="noopener"><span aria-hidden="true">★</span> <span data-i18n="cta.star">Star on GitHub</span></a>
+          </div>
+          <div class="install">
+            <code><span class="prompt">$</span> pip install git+https://github.com/wellkilo/pcbsmith</code>
+            <button class="copy" type="button" data-copy="pip install git+https://github.com/wellkilo/pcbsmith" data-i18n-title="copy" title="Copy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="hero-visual reveal">
+          <div class="glow" aria-hidden="true"></div>
+          <img src="assets/img/esp32c3-weather-iso.webp" width="1400" height="1078" alt="ESP32-C3 weather station board generated by pcbsmith" class="hero-img">
+          <div class="chip chip-a">✓ <span data-i18n="hero.drc">DRC 0 errors</span></div>
+          <div class="chip chip-b">✓ <span data-i18n="hero.erc">ERC 0 errors</span></div>
+          <div class="chip chip-c" data-i18n="hero.stat">19 parts · 53×39 mm · 66 s</div>
+        </div>
+      </div>
+      <div class="wrap metrics reveal">
+        <div class="metric"><b>5 / 5</b><span data-i18n="m.routed">example boards fully routed, 0 DRC errors</span></div>
+        <div class="metric"><b>~23k</b><span data-i18n="m.kicad">KiCad symbols, connect by pin name</span></div>
+        <div class="metric"><b>60</b><span data-i18n="m.lcsc">curated parts with verified LCSC numbers</span></div>
+        <div class="metric"><b>7</b><span data-i18n="m.mcp">MCP tools + a Claude Code skill</span></div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how" class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="how.kicker">How it works</p>
+          <h2 data-i18n="how.title">From a spec to fab files in one command</h2>
+          <p class="sub" data-i18n="how.sub">A headless, deterministic pipeline. When something goes wrong, the report says exactly what to change — so an agent can fix it and rebuild on its own.</p>
+        </div>
+        <div class="how-grid">
+          <ol class="steps reveal">
+            <li><span class="n">1</span><div><h3 data-i18n="s1.t">Spec</h3><p data-i18n="s1.d">A tiny YAML format agents write reliably: parts, nets and optional placement hints.</p></div></li>
+            <li><span class="n">2</span><div><h3 data-i18n="s2.t">Validate</h3><p data-i18n="s2.d">Every mistake reported at once — unknown parts, ambiguous pins, shorted nets — each with the fix spelled out.</p></div></li>
+            <li><span class="n">3</span><div><h3 data-i18n="s3.t">Place</h3><p data-i18n="s3.d">Connectors face the board edge, decoupling caps hug their pins, the board is sized to fit.</p></div></li>
+            <li><span class="n">4</span><div><h3 data-i18n="s4.t">Route</h3><p data-i18n="s4.d">Freerouting through our own Specctra DSN; fine-pitch nets narrowed automatically; bigger board and retry if needed.</p></div></li>
+            <li><span class="n">5</span><div><h3 data-i18n="s5.t">Check</h3><p data-i18n="s5.d">KiCad schematic + ERC, GND pour, DRC with JLCPCB rules and schematic-to-PCB parity.</p></div></li>
+            <li><span class="n">6</span><div><h3 data-i18n="s6.t">Ship</h3><p data-i18n="s6.d">Gerbers, drill, BOM, CPL, schematic PDF, 3D renders and a report with concrete next steps.</p></div></li>
+          </ol>
+          <div class="terminal reveal" id="terminal" aria-label="pcbsmith build output">
+            <div class="term-bar"><span></span><span></span><span></span><em>pcbsmith build</em></div>
+            <pre class="term-body"><code><span class="t-line"><span class="prompt">$</span> pcbsmith build examples/esp32c3-weather.yaml</span>
+<span class="t-line t-dim">  • placing parts</span>
+<span class="t-line t-dim">  • routing with Freerouting</span>
+<span class="t-line t-dim">  • drawing the schematic and running ERC</span>
+<span class="t-line t-dim">  • running KiCad DRC (and filling zones)</span>
+<span class="t-line t-dim">  • exporting Gerbers, drill, BOM and CPL</span>
+<span class="t-line t-dim">  • rendering previews</span>
+<span class="t-line t-ok">✅ esp32c3-weather: 53×39 mm, 19 parts, DRC 0 errors / 0 unconnected,
+   ERC 0 errors, 401.1 mm track, 14 vias</span>
+<span class="t-line">   <span class="t-key">kicad_pcb</span>      build/esp32c3-weather/esp32c3-weather.kicad_pcb</span>
+<span class="t-line">   <span class="t-key">schematic_pdf</span>  build/esp32c3-weather/esp32c3-weather-schematic.pdf</span>
+<span class="t-line">   <span class="t-key">gerbers_zip</span>    build/esp32c3-weather/esp32c3-weather-gerbers.zip</span>
+<span class="t-line">   <span class="t-key">bom</span>            build/esp32c3-weather/esp32c3-weather-bom.csv</span>
+<span class="t-line">   <span class="t-key">cpl</span>            build/esp32c3-weather/esp32c3-weather-cpl.csv</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXAMPLES -->
+    <section id="examples" class="section section-alt">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="ex.kicker">Examples</p>
+          <h2 data-i18n="ex.title">Real specs, real boards</h2>
+          <p class="sub" data-i18n="ex.sub">Every board below came straight out of pcbsmith build — no manual edits. Pick one, read its spec, flip between the 3D view, the top view and the generated schematic.</p>
+        </div>
+        <div class="tabs reveal" role="tablist" id="ex-tabs"></div>
+        <div class="explorer reveal">
+          <div class="code-card">
+            <div class="code-head"><span class="file" id="ex-file">examples/esp32c3-weather.yaml</span>
+              <button class="copy copy-sm" type="button" id="ex-copy" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button>
+            </div>
+            <pre class="code" id="ex-code" tabindex="0"><code></code></pre>
+          </div>
+          <div class="viewer">
+            <div class="seg" role="group" aria-label="view">
+              <button type="button" data-view="iso" class="on" data-i18n="v.iso">3D</button>
+              <button type="button" data-view="top" data-i18n="v.top">Top</button>
+              <button type="button" data-view="sch" data-i18n="v.sch">Schematic</button>
+            </div>
+            <div class="stage" id="ex-stage">
+              <img id="ex-img" alt="" loading="lazy">
+            </div>
+            <p class="ex-summary" id="ex-summary"></p>
+            <div class="stats" id="ex-stats"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="f.kicker">Why pcbsmith</p>
+          <h2 data-i18n="f.title">The boring parts of PCB design, done for you</h2>
+        </div>
+        <div class="features">
+          <article class="feature reveal"><div class="ico">🤖</div><h3 data-i18n="f1.t">Agent-first</h3><p data-i18n="f1.d">Plain errors with the fix spelled out, --json everywhere, and an MCP build tool that hands the rendered board back to the model as an image.</p></article>
+          <article class="feature reveal"><div class="ico">🧾</div><h3 data-i18n="f2.t">Parts you can actually buy</h3><p data-i18n="f2.d">A curated library whose LCSC numbers are verified against LCSC and JLCPCB, with basic/extended flags and design notes.</p></article>
+          <article class="feature reveal"><div class="ico">📚</div><h3 data-i18n="f3.t">The whole KiCad library</h3><p data-i18n="f3.d">~23k symbols and footprints. Connect by pin name — U1.TXD, U2.VDDIO — even on multi-unit parts.</p></article>
+          <article class="feature reveal"><div class="ico">🧭</div><h3 data-i18n="f4.t">Smart placement</h3><p data-i18n="f4.d">Connectors on the edge facing out, near: hints that put decoupling caps next to the right pin, compact auto-sizing.</p></article>
+          <article class="feature reveal"><div class="ico">〰️</div><h3 data-i18n="f5.t">Real autorouting</h3><p data-i18n="f5.d">Freerouting with antenna keep-outs, 0.4 mm QFN support, JLCPCB-safe minimums and automatic retries on a bigger board.</p></article>
+          <article class="feature reveal"><div class="ico">📐</div><h3 data-i18n="f6.t">Schematic included</h3><p data-i18n="f6.d">Real KiCad symbols, net labels and ERC — and the PCB is linked to it, so DRC checks schematic parity.</p></article>
+          <article class="feature reveal"><div class="ico">🏭</div><h3 data-i18n="f7.t">JLCPCB-ready</h3><p data-i18n="f7.d">Gerber zip, BOM and CPL in JLCPCB's format with rotation corrections, plus a live stock and fee check before you order.</p></article>
+          <article class="feature reveal"><div class="ico">🐳</div><h3 data-i18n="f8.t">Runs anywhere</h3><p data-i18n="f8.d">Your KiCad 9/10 or just Docker. Freerouting is downloaded and checksum-verified for you, telemetry off.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section id="agents" class="section section-alt">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="a.kicker">Agents</p>
+          <h2 data-i18n="a.title">Bring your own agent</h2>
+          <p class="sub" data-i18n="a.sub">pcbsmith does the geometry and the checks; your agent does the electrical thinking.</p>
+        </div>
+        <div class="agents">
+          <article class="agent reveal">
+            <h3>Claude Code skill</h3>
+            <p data-i18n="a1.d">Copy the skill, then just describe the board you want.</p>
+            <div class="snippet"><code>cp -r skills/pcbsmith ~/.claude/skills/</code><button class="copy copy-sm" type="button" data-copy="cp -r skills/pcbsmith ~/.claude/skills/" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div>
+            <p class="quote" data-i18n="a1.q">“Design a USB-C powered ESP32-C3 board with a BME280 sensor and two buttons.”</p>
+          </article>
+          <article class="agent reveal">
+            <h3>MCP server</h3>
+            <p data-i18n="a2.d">Works with Claude Code, Claude Desktop, Cursor, Codex and any MCP client.</p>
+            <div class="snippet"><code>claude mcp add pcbsmith -- pcbsmith mcp</code><button class="copy copy-sm" type="button" data-copy="claude mcp add pcbsmith -- pcbsmith mcp" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div>
+            <div class="tags"><span>spec_reference</span><span>search_parts</span><span>part_info</span><span>lcsc_lookup</span><span>check</span><span>build</span><span>stock</span></div>
+          </article>
+          <article class="agent reveal">
+            <h3 data-i18n="a3.t">Any shell</h3>
+            <p data-i18n="a3.d">The CLI is the API: machine-readable reports with concrete fixes.</p>
+            <div class="snippet multi"><code>pcbsmith check board.yaml --json
+pcbsmith build board.yaml --json
+pcbsmith stock board.yaml</code></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPARE -->
+    <section id="compare" class="section">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="c.kicker">Compare</p>
+          <h2 data-i18n="c.title">Where pcbsmith fits</h2>
+          <p class="sub" data-i18n="c.sub">pcbsmith happily coexists with these tools — its output is a plain KiCad project.</p>
+        </div>
+        <div class="table-wrap reveal">
+          <table>
+            <thead><tr><th></th><th data-i18n="c.h1">Input</th><th data-i18n="c.h2">Placement</th><th data-i18n="c.h3">Routing</th><th data-i18n="c.h4">Checked fab files</th><th data-i18n="c.h5">Headless</th></tr></thead>
+            <tbody>
+              <tr class="me"><td>pcbsmith</td><td data-i18n="c.r1a">YAML spec (agent-written)</td><td class="y">✓ <span data-i18n="c.auto">auto</span></td><td class="y">✓ <span data-i18n="c.auto">auto</span></td><td class="y">✓ <span data-i18n="c.r1e">schematic + Gerbers + BOM + CPL</span></td><td class="y">✓ CLI · MCP · Docker</td></tr>
+              <tr><td data-i18n="c.r2">KiCad MCP servers</td><td data-i18n="c.r2a">chat → GUI actions</td><td data-i18n="c.r2b">agent-driven</td><td data-i18n="c.partial">partial</td><td data-i18n="c.viakicad">via KiCad</td><td data-i18n="c.r2f">needs KiCad running</td></tr>
+              <tr><td>atopile · tscircuit · SKiDL</td><td data-i18n="c.r3a">code (own language)</td><td data-i18n="c.manual">manual</td><td data-i18n="c.r3c">manual / experimental</td><td data-i18n="c.viakicad">via KiCad</td><td data-i18n="c.partial">partial</td></tr>
+              <tr><td data-i18n="c.r4">text-to-schematic tools</td><td data-i18n="c.r4a">prompt</td><td>—</td><td>—</td><td data-i18n="c.r4e">schematic only</td><td class="y">✓</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUICK START -->
+    <section id="quickstart" class="section section-alt">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="q.kicker">Quick start</p>
+          <h2 data-i18n="q.title">Your first board in five minutes</h2>
+          <p class="sub" data-i18n="q.sub">Python 3.10+, plus KiCad 9/10 or Docker. Freerouting is downloaded automatically — no Java needed.</p>
+        </div>
+        <div class="qs">
+          <div class="qs-step reveal"><span class="n">1</span><div><h3 data-i18n="q1">Install</h3><div class="snippet"><code>pip install git+https://github.com/wellkilo/pcbsmith</code><button class="copy copy-sm" type="button" data-copy="pip install git+https://github.com/wellkilo/pcbsmith" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div></div></div>
+          <div class="qs-step reveal"><span class="n">2</span><div><h3 data-i18n="q2">Set up</h3><div class="snippet"><code>pcbsmith setup</code><button class="copy copy-sm" type="button" data-copy="pcbsmith setup" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div><p class="hint" data-i18n="q2.h">Downloads Freerouting and uses your KiCad — or pulls the official KiCad Docker image.</p></div></div>
+          <div class="qs-step reveal"><span class="n">3</span><div><h3 data-i18n="q3">Build</h3><div class="snippet"><code>pcbsmith init my-board &amp;&amp; pcbsmith build my-board.yaml</code><button class="copy copy-sm" type="button" data-copy="pcbsmith init my-board && pcbsmith build my-board.yaml" data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button></div><p class="hint" data-i18n="q3.h">Upload the Gerber zip to JLCPCB; add the BOM and CPL for assembly.</p></div></div>
+        </div>
+        <div class="docker reveal">
+          <span class="badge">Docker</span>
+          <code>docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbsmith build my-board.yaml</code>
+          <button class="copy copy-sm" type="button" data-copy='docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbsmith build my-board.yaml' data-i18n-title="copy" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1Zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H10V7h9v14Z"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="wrap narrow">
+        <div class="section-head reveal">
+          <p class="kicker" data-i18n="faq.kicker">FAQ</p>
+          <h2 data-i18n="faq.title">Questions people ask</h2>
+        </div>
+        <div class="faq reveal">
+          <details><summary data-i18n="faq1.q">Do I need KiCad installed?</summary><p data-i18n="faq1.a">No. With Docker available, pcbsmith runs the official KiCad image. If KiCad 9 or 10 is installed, it uses that instead.</p></details>
+          <details><summary data-i18n="faq2.q">Can I really order these boards?</summary><p data-i18n="faq2.a">Every example passes KiCad DRC with JLCPCB's 2-layer rules and schematic ERC, and comes with JLCPCB-format BOM and CPL files. Automated checks do not prove a circuit is right, so review the schematic PDF before ordering — especially for power designs.</p></details>
+          <details><summary data-i18n="faq3.q">What can't it do yet?</summary><p data-i18n="faq3.a">2-layer boards with parts on the top side; no length or impedance matching. That is fine for USB full-speed, I²C, SPI and UART, but not for DDR, PCIe or RF matching networks.</p></details>
+          <details><summary data-i18n="faq4.q">Which agents work with it?</summary><p data-i18n="faq4.a">Anything that can run a shell command or speak MCP: Claude Code, Codex, Cursor, Claude Desktop and more. A ready-made Claude Code skill is included.</p></details>
+          <details><summary data-i18n="faq5.q">Can I use any part?</summary><p data-i18n="faq5.a">Yes. Use any KiCad symbol or footprint and add an LCSC number for assembly; pcbsmith parts lcsc C2040 checks a part live, and pcbsmith stock checks your whole BOM.</p></details>
+          <details><summary data-i18n="faq6.q">Is it free?</summary><p data-i18n="faq6.a">Yes, MIT licensed. KiCad and Freerouting run as separate programs, and the boards you make are yours.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section final">
+      <div class="wrap final-inner reveal">
+        <h2 data-i18n="end.title">Build your first board today</h2>
+        <p data-i18n="end.sub">If pcbsmith saves you an evening of EDA work, a star helps other makers find it.</p>
+        <div class="cta center">
+          <a class="btn btn-primary" href="#quickstart" data-i18n="cta.start">Get started</a>
+          <a class="btn btn-ghost" href="https://github.com/wellkilo/pcbsmith" target="_blank" rel="noopener">★ <span data-i18n="cta.star">Star on GitHub</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap foot-inner">
+      <span>© 2026 pcbsmith contributors · <span data-i18n="foot.mit">MIT License</span></span>
+      <span data-i18n="foot.built">Built on KiCad and Freerouting</span>
+      <span class="foot-links"><a href="https://github.com/wellkilo/pcbsmith">GitHub</a><a href="https://github.com/wellkilo/pcbsmith/issues" data-i18n="foot.issues">Issues</a><a href="https://github.com/wellkilo/pcbsmith/blob/main/CHANGELOG.md" data-i18n="foot.changelog">Changelog</a></span>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden><img alt=""><button type="button" aria-label="Close">×</button></div>
+
+  <script src="assets/examples.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

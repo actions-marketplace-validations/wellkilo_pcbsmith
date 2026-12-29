@@ -25,3 +25,5 @@
   extended-part fee estimate; `scripts/verify_curated_parts.py` + a weekly CI job keep the curated
   library honest.
 - `--effort fast`, `rules.near_gap`, Dockerfile for a one-command setup.
+- Project website (GitHub Pages, English/中文) with an interactive example explorer, README demo GIF,
+  release automation: PyPI trusted publishing, GitHub releases and a GHCR Docker image.

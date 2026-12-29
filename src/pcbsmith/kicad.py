@@ -237,11 +237,12 @@ class KiCadCli:
         return sorted(p for p in outdir.iterdir() if p.is_file())
 
     def render(self, board: Path, out_png: Path, side: str = "top", width: int = 1600, height: int = 1200,
-               quality: str = "high", rotate: str | None = None, zoom: float | None = None) -> Path:
+               quality: str = "high", rotate: str | None = None, zoom: float | None = None,
+               background: str = "opaque") -> Path:
         board = Path(board).resolve()
         out_png = out_png.resolve()
         args = ["pcb", "render", "-o", str(out_png), "--side", side, "-w", str(width), "-h", str(height),
-                "--quality", quality, "--background", "opaque"]
+                "--quality", quality, "--background", background]
         if rotate:
             args += ["--rotate", rotate]
         if zoom:
