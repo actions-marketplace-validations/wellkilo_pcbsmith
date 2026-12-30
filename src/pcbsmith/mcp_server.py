@@ -114,6 +114,17 @@ TOOLS = [
                                                       "recorded by the build)"}},
             "required": ["target"]},
     },
+    {
+        "name": "pcbsmith_jig",
+        "description": "For a board built with `test_points:`: the spec of its pogo-pin test fixture (a spring "
+                       "probe under every test pad, alignment holes at its mounting holes, a header to the tester). "
+                       "Returns the YAML text -- save it, extend it (MCU, relays) and build it with pcbsmith_build.",
+        "inputSchema": {"type": "object", "properties": {
+            "build_dir": {"type": "string", "description": "the build folder of the board under test (build/<name>)"},
+            "probe": {"type": "string", "enum": ["p75", "p100"], "default": "p75",
+                      "description": "spring probes: p75 (1.02 mm) or p100 (1.36 mm)"}},
+            "required": ["build_dir"]},
+    },
 ]
 
 
@@ -264,6 +275,13 @@ def call_tool(name: str, args: dict) -> list[dict]:
         d = asdict(rep)
         d["parts"].pop("placement", None)
         return [_text(d)]
+    if name == "pcbsmith_jig":
+        from .jig import jig_spec
+        try:
+            text, notes = jig_spec(str(args["build_dir"]), str(args.get("probe", "p75")))
+        except (FileNotFoundError, ValueError) as e:
+            return [_text({"ok": False, "errors": [str(e)]})]
+        return [_text({"ok": True, "spec": text, "notes": notes})]
     if name == "pcbsmith_stock":
         from .fab import assembly_lines
         from .kicadlib import KiCadLibrary

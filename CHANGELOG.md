@@ -19,6 +19,10 @@
   (screw terminals, barrel jacks, headers) -- a header that only brings a regulated rail out is left alone. A JST-PH
   battery connector gets the LiPo pack polarity warning (packs come wired either way round).
 
+### Agents and web
+- MCP tool `pcbsmith_jig` (12 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
+  work in the browser too.
+
 ### Boards
 - **Decoupling capacitors placed first**: of the parts hinted `near:` an IC pin, capacitors between a rail and ground
   now take their spots before same-size series resistors and pull-ups. Across the 18 examples, power pins with their

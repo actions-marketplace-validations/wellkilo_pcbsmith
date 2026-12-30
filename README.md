@@ -294,7 +294,7 @@ claude mcp add pcbsmith -- pcbsmith mcp
 Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
 `pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
-edited in KiCad).
+edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture).
 
 **Any agent with a shell** — the CLI is the API: `pcbsmith schema`, `pcbsmith check spec.yaml --json`,
 `pcbsmith build spec.yaml --json`.

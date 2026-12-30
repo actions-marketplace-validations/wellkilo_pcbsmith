@@ -24,6 +24,47 @@
    },
    "description": "amps per net: tracks sized for it (IPC-2221, +10 C, 1 oz outer)"
   },
+  "test_points": {
+   "oneOf": [
+    {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    {
+     "type": "object",
+     "properties": {
+      "nets": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "side": {
+       "type": "string",
+       "enum": [
+        "top",
+        "bottom"
+       ]
+      },
+      "size": {
+       "type": "number",
+       "enum": [
+        1.0,
+        1.5,
+        2.0,
+        2.5
+       ]
+      }
+     },
+     "required": [
+      "nets"
+     ]
+    }
+   ],
+   "description": "a bare test pad per net, for probes and pogo-pin fixtures"
+  },
   "voltages": {
    "type": "object",
    "additionalProperties": {

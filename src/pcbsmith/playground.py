@@ -63,9 +63,15 @@ def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
                    "failed": q.failed[:12]}
         notes += [f"not routed in the browser: {f}" for f in q.failed[:12]]
     lines, skipped = assembly_lines(d)
-    from .checklist import build_sheet, polarity_marks
+    from .checklist import build_sheet, polarity_marks, render_review_md
+    review_md = ""
     try:                               # the production review, as the CLI writes it (minus DRC / files)
-        review = build_sheet(d, tracks, vias).to_dict()
+        sheet = build_sheet(d, tracks, vias)
+        review = sheet.to_dict()
+        from .version import __version__
+        review_md = ("> From the pcbsmith playground: a preview of the checklist. `pcbsmith build` writes it with the "
+                     "board's fingerprint, DRC/ERC results and `pcbsmith signoff`.\n\n"
+                     + render_review_md(sheet, __version__, outputs={"kicad_pro": f"{d.name}.kicad_pro"}))
     except Exception as e:  # noqa: BLE001 -- never lose the board because of the checklist
         review = {"error": f"{type(e).__name__}: {e}"}
     bom = [{"refs": ln.refs, "qty": len(ln.refs), "value": ln.value, "footprint": ln.footprint, "lcsc": ln.lcsc,
@@ -87,7 +93,7 @@ def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
     return json.dumps({
         "ok": True, "name": d.name, "errors": [], "warnings": d.warnings + notes, "stats": stats,
         "svg": board_svg(d, tracks=tracks or None, vias=vias, rats=rats, marks=polarity_marks(d)),
-        "review": review, "bom": bom,
+        "review": review, "review_md": review_md, "bom": bom,
         "kicad_pcb": dumps(BoardWriter(d, tracks=tracks, vias=vias).board_node()) + "\n", "kicad_pro": pro,
     })
 

@@ -34,6 +34,7 @@
     "d.safety": "Key 是怎么保证安全的",
     "tab.board": "板子", "tab.review": "审查清单", "tab.bom": "物料清单", "tab.notes": "提示",
     "pg.fit": "适应窗口", "pg.marks": "1 脚 / 极性", "pg.rats": "飞线",
+    "rv.dl": "下载审查清单（.md）",
     "rv.intro": "工程师在下单前要逐项检查的清单。命令行版会把它连同签核（pcbsmith signoff）写到板子旁边：",
     "rv.ok": "通过", "rv.check": "待检查", "rv.warn": "需注意",
     "rv.sec.scope": "适合用 pcbsmith 吗？", "rv.sec.schematic": "原理图", "rv.sec.layout": "布局布线",
@@ -54,6 +55,7 @@
     "pg.copied": "Link copied", "pg.loadfail": "Could not load: ", "lang.btn": "中文",
     "st.parts": "parts", "st.board": "board", "st.nets": "nets", "st.jlc": "JLCPCB basic/extended", "st.back": "on the back",
     "st.pair": "diff pair", "st.time": "time",
+    "rv.dl": "Download the checklist (.md)",
     "rv.intro": "What an engineer should check before this board is ordered. The CLI writes it next to the board, with a sign-off (pcbsmith signoff):",
     "rv.ok": "OK", "rv.check": "CHECK", "rv.warn": "WARN",
     "rv.sec.scope": "Is this a board for pcbsmith?", "rv.sec.schematic": "Schematic", "rv.sec.layout": "Layout",
@@ -228,7 +230,8 @@
     const secs = ["scope", "schematic", "layout", "parts", "order"];
     let html = `<div class="rv-scope ${esc(sc.fit)}"><b>${esc(t("rv.fit." + sc.fit))}:</b> ${esc(sc.summary)}` +
       (flags ? `<ul>${flags}</ul>` : "") + `</div>` +
-      `<p class="rv-intro">${esc(t("rv.intro"))} <code>${esc(lastResult.name)}-review.html</code></p>`;
+      `<p class="rv-intro">${esc(t("rv.intro"))} <code>${esc(lastResult.name)}-review.html</code> ` +
+      `<button type="button" class="btn btn-ghost btn-sm" id="dl-review">${esc(t("rv.dl"))}</button></p>`;
     for (const sec of secs) {
       const items = rv.items.filter(i => i.section === sec);
       if (!items.length) continue;
@@ -248,6 +251,9 @@
         `</ul></details>`;
     }
     box.innerHTML = html;
+    const dl = document.getElementById("dl-review");
+    if (dl) dl.addEventListener("click", () => download(lastResult.name + "-review.md", lastResult.review_md || "",
+                                                        "text/markdown"));
     return rv.counts.warn || 0;
   }
 

@@ -79,6 +79,10 @@ nets:                             # net name -> list of REF.PIN
 currents: {VM: 2.4, MOTA1: 1.2}   # optional: amps a net carries -> its tracks are sized for it (IPC-2221,
                                   # +10 °C, 1 oz outer copper: 1 A 0.3 mm, 3 A 1.4 mm) and kept on the outer layers;
                                   # they neck down only right at fine-pitch pads. The review checks widths and vias.
+test_points: [3V3, VBUS, GND, SDA] # optional: a bare test pad per net (TP1..., labelled with the net), for probes
+                                  # and pogo-pin test fixtures -- nothing to assemble; <name>-testpoints.csv has
+                                  # their coordinates. Or {nets: [...], side: bottom, size: 1.5} (pad Ø 1/1.5/2/2.5 mm;
+                                  # on the back for a bed of nails)
 voltages: {HV: 48}                # optional: volts on a net whose name does not say it (VIN_48V does). Above 30 V
                                   # its copper keeps the IPC-2221B clearance (31-150 V 0.6 mm, -300 V 1.25 mm,
                                   # -500 V 2.5 mm), checked by KiCad's DRC
@@ -169,6 +173,7 @@ Pin names as listed; any other KiCad symbol works with `symbol: Lib:Name` (`pcbs
 - switch-mx (switch): Cherry MX-compatible mechanical key switch, 1u, PCB-mount (hand-soldered, not assembled) | pins: 1, 2 | notes: Put keys on a 19.05 mm grid with `at:` (the key centre); for a key matrix give every key a 1N4148W in series (switch pin 2 to the diode anode, cathode to the row).
 - tb6612fng (ic): Toshiba TB6612FNG dual DC motor driver, 1.2 A per channel, 2.5-13.5 V motor supply, SSOP-24 | pins: AIN1, AIN2, AO1, AO2, BIN1, BIN2, BO1, BO2, GND, PGND1, PGND2, PWMA, PWMB, STBY, VCC, VM1, VM2, VM3 | notes: Connect all VM pins to the motor supply with 10 uF + 100 nF; VCC is 2.7-5.5 V logic with 100 nF; STBY high enables the outputs; both PGND pins to GND. Motor A on AO1/AO2, motor B on BO1/BO2.
 - terminal-2p-5mm (connector): 2-pin screw terminal, 5.0 mm pitch (KF301-5.0-2P), through-hole | pins: 1, 2 | notes: Through-hole -- JLCPCB assembles it at extra cost; set `dnp: true` to solder it yourself.
+- testpoint (testpoint): Test pad (bare copper, nothing to assemble) for probes and pogo-pin fixtures -- use `test_points:` | pins: 1
 - tp4056 (ic): 1 A single-cell Li-ion charger, ESOP-8 | pins: BAT, CE, CHRG, EPAD, GND, PROG, STDBY, TEMP, VCC | notes: PROG resistor sets the charge current (1.2k = 1 A, 2k = 580 mA, 10k = 130 mA).
 - usb-c-16p (connector): USB-C receptacle, 16 pins (USB 2.0), HRO TYPE-C-31-M-12 | pins: A1, A12, A4, A5, A6, A7, A8, A9, B1, B12, B4, B5, B6, B7, B8, B9, CC1, CC2, D+, D-, DN, DP, GND, SBU1, SBU2, SH, SHIELD, VBUS | faces +y: put it on an edge | notes: For a USB 2.0 device / power sink, pull CC1 and CC2 to GND with separate 5.1k resistors, otherwise USB-C chargers will not supply 5 V.
 - usblc6-2sc6 (protection): USBLC6-2SC6 two-line ESD protection for USB data lines, SOT-23-6 | pins: GND, I/O1, I/O2, IO1, IO2, O1, O2, VBUS | notes: Pins 1/6 (IO1) and 3/4 (IO2) are flow-through lines; place it right next to the USB connector.

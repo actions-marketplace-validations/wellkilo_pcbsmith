@@ -1,7 +1,7 @@
 {
- "version": "0.6.0",
- "wheel": "pcbsmith-0.6.0-py3-none-any.whl",
- "build": "45b27204cfa3",
+ "version": "0.7.0.dev0",
+ "wheel": "pcbsmith-0.7.0.dev0-py3-none-any.whl",
+ "build": "471b6da230bc",
  "pyodide": "0.27.2",
  "examples": [
   {
