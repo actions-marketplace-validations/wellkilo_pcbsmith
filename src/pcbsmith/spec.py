@@ -29,7 +29,7 @@ from .kicadlib import Footprint, KiCadLibrary
 from .parts import PartError, PartLibrary, ResolvedPart
 
 __all__ = ["Design", "Component", "Net", "Rules", "BoardSpec", "Hint", "DesignError", "load_design",
-           "load_spec_dict", "POWER_NET_RE"]
+           "load_spec_dict", "POWER_NET_RE", "check_tool_pin"]
 
 POWER_NET_RE = re.compile(
     r"^(\+?\d+V\d*|\+?\d+V\d+|V\d+V\d*|GND|AGND|DGND|PGND|GNDA|GNDD|VCC|VDD|VSS|VEE|VBUS|VIN|VOUT|VSYS|VBAT|BAT\+?|"
@@ -41,6 +41,7 @@ EDGES = ("left", "right", "top", "bottom")
 BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
+             "pcbsmith",
              "diff_pairs", "matrix", "ring", "length_groups"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
@@ -412,6 +413,26 @@ def _parse_length_groups(raw, nets: dict, pairs: list, errors: list[str]) -> lis
     return out
 
 
+def check_tool_pin(pin, running: str | None = None) -> str | None:
+    """`pcbsmith: "0.5"` (any 0.5.x) or `"0.5.1"` (exactly) in a spec: the version its board was reviewed
+    with. Placement and routing can change between versions, so another version is an error."""
+    from .version import __version__
+    running = running or __version__
+    want = repr(pin) if isinstance(pin, float) else str(pin).strip().lstrip("=v")
+    m = re.fullmatch(r"(\d+)\.(\d+)(?:\.(\d+))?", want)
+    if not m:
+        return (f"pcbsmith: {pin!r} -- pin the version as \"0.5\" (any 0.5.x) or \"0.5.1\" (exactly), in quotes")
+    want_parts = [int(g) for g in m.groups() if g is not None]
+    have = [int(x) for x in re.match(r"(\d+)\.(\d+)\.?(\d*)", running).groups() if x != ""]
+    if have[:len(want_parts)] == want_parts:
+        return None
+    spec = f"{want}.*" if len(want_parts) == 2 else want
+    return (f"this spec pins pcbsmith {want} (`pcbsmith:`) but {running} is running -- placement and routing can "
+            f"differ between versions, so the reviewed board would change. Use that version "
+            f"(`pip install \"pcbsmith=={spec}\"`, `uvx --from \"pcbsmith=={spec}\" pcbsmith`, or the "
+            f"ghcr.io/wellkilo/pcbsmith:{want} image), or update the pin and review the board again")
+
+
 def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
                 parts: PartLibrary | None = None) -> Design:
     data, path = load_spec_dict(source)
@@ -427,6 +448,11 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     for k in data:
         if k not in KNOWN_TOP:
             warnings.append(f"unknown top-level key {k!r} ignored")
+
+    if data.get("pcbsmith") is not None:
+        problem = check_tool_pin(data["pcbsmith"])
+        if problem:
+            errors.append(problem)
 
     name = str(data.get("name") or (path.stem if path else "board"))
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):

@@ -1,5 +1,7 @@
 name: pcbsmith build
-description: Build a PCB from a pcbsmith spec -- placement, autorouting, KiCad DRC + ERC, Gerbers, BOM and CPL.
+description: >-
+  Build a PCB from a pcbsmith spec in CI -- placement, autorouting, KiCad DRC + ERC, Gerbers, BOM, CPL, STEP and
+  the production review -- with a pinned toolchain, and keep every output as an artifact.
 author: wellkilo
 branding:
   icon: cpu
@@ -12,11 +14,81 @@ inputs:
     description: Extra arguments for `pcbsmith build`, e.g. "--layers 4" or "--effort fast".
     required: false
     default: ""
+  version:
+    description: >-
+      The pcbsmith image to run: a version ("0.4.0"), an image digest ("sha256:...", the whole toolchain bit for
+      bit: pcbsmith, KiCad, Freerouting) or "latest". Defaults to the release of this action, so
+      `uses: wellkilo/pcbsmith@v0.4.0` builds with 0.4.0.
+    required: false
+    default: "0.4.0"
+  output:
+    description: Output folder (default build/<name>).
+    required: false
+    default: ""
+  upload:
+    description: Upload the output folder as a workflow artifact named pcbsmith-<name> ("true"/"false").
+    required: false
+    default: "true"
+  require-signoff:
+    description: >-
+      "true": fail unless <name>-signoff.json in the output folder matches the board just built (see
+      `pcbsmith signoff`) -- a gate before you order from a CI build.
+    required: false
+    default: "false"
+outputs:
+  name:
+    description: The board's name.
+    value: ${{ steps.build.outputs.name }}
+  out-dir:
+    description: Folder with the outputs.
+    value: ${{ steps.build.outputs.out-dir }}
+  ok:
+    description: '"true" when routing is complete and DRC / ERC are clean.'
+    value: ${{ steps.build.outputs.ok }}
 runs:
-  # the all-in-one image: KiCad 10 + Freerouting + pcbsmith; outputs land in build/<name>/
-  using: docker
-  image: docker://ghcr.io/wellkilo/pcbsmith:latest
-  entrypoint: sh
-  args:
-    - -c
-    - pcbsmith build "${{ inputs.spec }}" ${{ inputs.args }}
+  using: composite
+  steps:
+    - id: build
+      shell: bash
+      env:
+        PCBSMITH_SPEC: ${{ inputs.spec }}
+        PCBSMITH_ARGS: ${{ inputs.args }}
+        PCBSMITH_VERSION: ${{ inputs.version }}
+        PCBSMITH_OUTPUT: ${{ inputs.output }}
+        PCBSMITH_SIGNOFF: ${{ inputs.require-signoff }}
+      run: |
+        set -uo pipefail
+        v="${PCBSMITH_VERSION#v}"
+        case "$v" in
+          sha256:*) image="ghcr.io/wellkilo/pcbsmith@$v" ;;
+          *) image="ghcr.io/wellkilo/pcbsmith:$v" ;;
+        esac
+        echo "::group::pcbsmith image $image"
+        docker pull "$image"
+        echo "::endgroup::"
+        pcb() { docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work --user "$(id -u):$(id -g)" "$image" "$@"; }
+        name="$(pcb check "$PCBSMITH_SPEC" --no-place --json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("name") or "")')"
+        if [ -z "$name" ]; then
+          pcb check "$PCBSMITH_SPEC" --no-place
+          exit 2
+        fi
+        out="${PCBSMITH_OUTPUT:-build/$name}"
+        status=0
+        # shellcheck disable=SC2086 -- args are meant to split
+        pcb build "$PCBSMITH_SPEC" -o "$out" $PCBSMITH_ARGS || status=$?
+        ok=false
+        if [ -f "$out/report.json" ]; then
+          ok="$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1]))["ok"]).lower())' "$out/report.json")"
+          grep -v '^!\[' "$out/report.md" >> "$GITHUB_STEP_SUMMARY" || true
+        fi
+        if [ "$PCBSMITH_SIGNOFF" = "true" ]; then
+          pcb signoff "$out" --verify || status=1
+        fi
+        { echo "name=$name"; echo "out-dir=$out"; echo "ok=$ok"; } >> "$GITHUB_OUTPUT"
+        exit "$status"
+    - if: always() && inputs.upload == 'true' && steps.build.outputs.out-dir != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: pcbsmith-${{ steps.build.outputs.name }}
+        path: ${{ steps.build.outputs.out-dir }}
+        if-no-files-found: ignore

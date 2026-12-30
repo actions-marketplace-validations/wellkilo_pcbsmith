@@ -219,7 +219,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     out.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
     report = BuildReport(name=design.name, ok=False, out_dir=str(out), warnings=list(design.warnings))
-    report.tool = {"pcbsmith": __version__, "kicad_libraries": str(lib.share)}
+    report.tool = {"pcbsmith": __version__, "kicad_libraries": str(lib.share), "spec_sha256": _spec_hash(spec)}
     scope = assess(design)
     report.scope = scope.to_dict()
     for f in scope.flags:
@@ -231,6 +231,9 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     cli = KiCadCli.detect(opt.kicad_mode)
     major = opt.kicad_major or cli.major()
     report.tool["kicad_cli"] = cli.describe()
+    digest = cli.image_digest()
+    if digest:
+        report.tool["kicad_image"] = digest
     board_path = out / f"{design.name}.kicad_pcb"
 
     tracks, vias, unrouted = [], [], None
@@ -262,6 +265,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
         fixed = ([t for f in fanouts for t in f.tracks], [v for f in fanouts for v in f.vias])
         with _stage(report, "route" if attempt == 0 else f"route (retry {attempt})"):
             fr = Freerouting.locate()
+            report.tool.setdefault("freerouting", fr.describe())
             best, bad, nudged = None, [], 0
             for clean_try in range(2):
                 log("routing with Freerouting" if clean_try == 0 else
@@ -486,6 +490,18 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     (out / "report.json").write_text(report.to_json() + "\n", encoding="utf-8")
     (out / "report.md").write_text(render_markdown(report), encoding="utf-8")
     return report
+
+
+def _spec_hash(spec) -> str:
+    """Hash of the spec's content (not its formatting or comments): which spec a build came from."""
+    import hashlib
+
+    from .spec import load_spec_dict
+    try:
+        data, _ = load_spec_dict(spec)
+        return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    except Exception:  # noqa: BLE001 -- the build reports spec problems itself
+        return ""
 
 
 def _write_review(design: Design, report: BuildReport, out: Path, board_path: Path, sch_path: Path | None,

@@ -8,6 +8,8 @@ pcbsmith spec reference (YAML or JSON)
 
 name: my-board                    # file-safe name, used for output files
 description: what the board does  # optional
+# pcbsmith: "0.5"                 # optional: the version this board was reviewed with ("0.5" = any 0.5.x,
+#                                 # "0.5.1" = exactly); another version refuses to build it (routing could differ)
 
 board:
   size: [40, 30]                  # mm (width, height). Omit to auto-size.
@@ -157,6 +159,9 @@ def spec_json_schema() -> dict:
         "properties": {
             "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
             "description": {"type": "string"},
+            "pcbsmith": {"type": ["string", "number"], "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+                         "description": "pcbsmith version this board was reviewed with: \"0.5\" (any 0.5.x) or "
+                                        "\"0.5.1\" (exactly)"},
             "board": {"type": "object", "properties": {
                 "size": {"type": "array", "items": num, "minItems": 2, "maxItems": 2},
                 "mounting_holes": {"type": ["string", "boolean"]},

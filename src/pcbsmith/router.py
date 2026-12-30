@@ -83,6 +83,14 @@ class Freerouting:
     def __init__(self, exe: str | os.PathLike):
         self.exe = Path(exe)
 
+    def describe(self) -> str:
+        """Version and a hash of the executable, for the build record."""
+        try:
+            h = hashlib.sha256(self.exe.read_bytes()).hexdigest()[:16]
+        except OSError:
+            h = "?"
+        return f"freerouting {FREEROUTING_VERSION} ({self.exe.name}, sha256 {h})"
+
     @classmethod
     def locate(cls, download: bool = True) -> Freerouting:
         env = os.environ.get("PCBSMITH_FREEROUTING")

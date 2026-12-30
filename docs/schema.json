@@ -15,6 +15,14 @@
   "description": {
    "type": "string"
   },
+  "pcbsmith": {
+   "type": [
+    "string",
+    "number"
+   ],
+   "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+   "description": "pcbsmith version this board was reviewed with: \"0.5\" (any 0.5.x) or \"0.5.1\" (exactly)"
+  },
   "board": {
    "type": "object",
    "properties": {

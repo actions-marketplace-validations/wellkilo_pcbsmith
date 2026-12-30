@@ -137,6 +137,17 @@ class KiCadCli:
     def describe(self) -> str:
         return f"kicad-cli {self.version()} ({self.mode}{': ' + self.image if self.image else ''})"
 
+    def image_digest(self) -> str | None:
+        """The Docker image's content digest (repo@sha256:...): pins KiCad exactly, unlike a tag."""
+        if self.mode != "docker" or not self.image:
+            return None
+        try:
+            out = subprocess.run([self.exe, "image", "inspect", "--format", "{{index .RepoDigests 0}}", self.image],
+                                 capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return (out.stdout.strip() or None) if out.returncode == 0 else None
+
     # ------------------------------------------------------------------ running
     def _cmd(self, args: list[str], workdir: Path, windows: bool | None = None) -> list[str]:
         if self.mode == "local":

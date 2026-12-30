@@ -31,6 +31,17 @@
   tactile and MX switches, EC11) now come with box STEP files, so they are in it too.
 - **Polarity map** (`<name>-polarity.svg`): pin 1, cathodes and + marked on the placement.
 
+### Locked builds
+- **Version pin in the spec**: `pcbsmith: "0.5"` (any 0.5.x) or `"0.5.1"` (exactly) -- the version the board was
+  reviewed with. Another version refuses to build it and says how to get the right one: placement and routing
+  can change between versions, and a reviewed board should not.
+- **GitHub Action** pinned for real: `uses: wellkilo/pcbsmith@v0.5.0` now runs the 0.5.0 image (it ran `latest`
+  before). `version:` takes a version, `latest` or an image digest (`sha256:...`, the whole toolchain bit for bit);
+  the outputs are kept as a workflow artifact (`pcbsmith-<name>`), the report goes to the job summary, and
+  `require-signoff: true` fails the job unless the board just built is the one that was signed off.
+- The build record (`report.json` → `tool`) names the toolchain: pcbsmith, kicad-cli and the KiCad image digest,
+  Freerouting's version and a hash of its executable, and a hash of the spec's content.
+
 ## 0.4.0 — 2026-12-29
 
 **Highlights**

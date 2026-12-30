@@ -142,3 +142,27 @@ def test_step_stand_ins():
         text = step_boxes(meshes, name)
         assert text.startswith("ISO-10303-21;") and text.rstrip().endswith("END-ISO-10303-21;")
         assert text.count("FACETED_BREP(") == len([m for m in meshes if m.verts])
+
+
+def test_action_pins_the_last_release():
+    """`uses: wellkilo/pcbsmith@vX.Y.Z` must run the X.Y.Z image, not `latest`: bump it with each release."""
+    import re
+    from pathlib import Path
+
+    import yaml
+    root = Path(__file__).resolve().parents[1]
+    action = yaml.safe_load((root / "action.yml").read_text(encoding="utf-8"))
+    released = re.search(r"^## (\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}", (root / "CHANGELOG.md").read_text(encoding="utf-8"),
+                         re.M).group(1)
+    assert action["inputs"]["version"]["default"] == released
+    assert "latest" not in str(action["runs"])
+
+
+def test_spec_version_pin(kicad_lib):
+    import pytest
+
+    from pcbsmith.spec import DesignError, check_tool_pin
+    assert check_tool_pin("0.5", "0.5.2") is None and check_tool_pin(0.5, "0.5.0.dev0") is None
+    assert "0.4" in check_tool_pin("0.4", "0.5.0") and check_tool_pin("0.5.1", "0.5.2")
+    with pytest.raises(DesignError, match="pins pcbsmith 0.1"):
+        load_design({**GOOD, "pcbsmith": "0.1"}, kicad=kicad_lib)
