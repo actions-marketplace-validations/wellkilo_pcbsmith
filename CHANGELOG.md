@@ -45,7 +45,8 @@
 - **`pcbsmith diff OLD NEW`**: what changed between two revisions of a board (build folders or `.kicad_pcb` files,
   so edits made in KiCad count too) -- parts added, removed or changed (value, footprint, LCSC number, fitted), parts
   moved, rotated or flipped (a board that grew is not every part moving), the connections that changed net by net
-  (a renamed net is one line), size, routing, and the DRC and review counts of both builds. The re-review of rev B
+  (a renamed net is one line; pins named from the spec the build recorded), size, routing, and the DRC and review
+  counts of both builds. The re-review of rev B
   starts there; the MCP tool `pcbsmith_diff` gives an agent the same list to tell the user.
 
 - **Stand-ins for parts that are short**: `pcbsmith stock` (and the MCP tool) lists in-stock parts that can take

@@ -117,13 +117,20 @@ def _common_shift(old: BoardFile, new: BoardFile) -> tuple[float, float]:
     return key if n > len(both) / 2 and key != (0.0, 0.0) else (0.0, 0.0)
 
 
-def _connections(old: BoardFile, new: BoardFile) -> list[str]:
+def _connections(old: BoardFile, new: BoardFile, names: dict[tuple[str, str], str] | None = None) -> list[str]:
+    names = names or {}
+
     def by_net(bf: BoardFile) -> dict[str, set[str]]:
         out: dict[str, set[str]] = {}
         for p in bf.parts.values():
             for pad, net in p.pads.items():
                 out.setdefault(net, set()).add(f"{p.ref}.{pad}")
         return out
+
+    def say(pin: str) -> str:
+        ref, _, pad = pin.partition(".")
+        name = names.get((ref, pad))
+        return f"{pin} ({name})" if name else pin
 
     a, b = by_net(old), by_net(new)
     lines = []
@@ -139,7 +146,8 @@ def _connections(old: BoardFile, new: BoardFile) -> list[str]:
         pa, pb = a.get(name, set()), b.get(name, set())
         if pa == pb:
             continue
-        joined, left = sorted(pb - pa, key=_pin_key), sorted(pa - pb, key=_pin_key)
+        joined = [say(p) for p in sorted(pb - pa, key=_pin_key)]
+        left = [say(p) for p in sorted(pa - pb, key=_pin_key)]
         what = " ".join(([f"+{', +'.join(joined)}"] if joined else []) + ([f"-{', -'.join(left)}"] if left else []))
         tag = " (new net)" if not pa else " (gone)" if not pb else ""
         lines.append(f"{name}{tag}: {what}")
@@ -155,6 +163,26 @@ def _pin_key(pin: str) -> tuple:
 
 def _ref_key(ref: str) -> tuple:
     return _pin_key(ref + ".0")
+
+
+def _pin_names(path: Path) -> dict[tuple[str, str], str]:
+    """(ref, pad) -> pin name, from the spec the build recorded (empty when it cannot be loaded)."""
+    spec = (_report(path).get("tool") or {}).get("spec")
+    if not spec or not Path(spec).is_file():
+        return {}
+    try:
+        from .spec import load_design
+        d = load_design(spec)
+    except Exception:  # noqa: BLE001 -- names are a nicety; the comparison works without them
+        return {}
+    out = {}
+    for c in d.components.values():
+        for name, pads in c.part.pins.items():
+            if name.isdigit():
+                continue
+            for pad in pads:
+                out.setdefault((c.ref, pad), name)
+    return out
 
 
 def _report(path: Path) -> dict:
@@ -190,7 +218,9 @@ def diff_boards(old: str | Path, new: str | Path) -> BoardDiff:
             d.changed.append(f"{ref}: {', '.join(ch)}")
         if mv := _moves(pa, pb, shift):
             d.moved.append(f"{ref}: {', '.join(mv)}")
-    d.nets = _connections(a, b)
+    names = _pin_names(po)
+    names.update(_pin_names(pn))                      # the new revision's names win
+    d.nets = _connections(a, b, names)
 
     la, lb = a.track_length(), b.track_length()
     if abs(la - lb) > 0.5 or len(a.vias) != len(b.vias) or len(a.tracks) != len(b.tracks):

@@ -157,6 +157,19 @@ def test_board_diff(kicad_lib, tmp_path):
     assert diff.changed[0].startswith("R1: value 1k → 2.2k")
     assert any(m.startswith("J1: ") and "rotated" in m for m in diff.moved)
     assert "3V3: +C3.1" in diff.nets and "GND: +C3.2" in diff.nets
+    # with the spec the build recorded, pins get their names
+    import yaml
+    (b_dir / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    (b_dir / "report.json").write_text(json.dumps({"tool": {"spec": str(b_dir / "spec.yaml")},
+                                                   "outputs": {"kicad_pcb": "refab.kicad_pcb"}}), encoding="utf-8")
+    assert diff_boards(a_dir, b_dir).nets == diff.nets        # capacitor pins have no names to add
+    spec["nets"]["VIN"].remove("U1.VIN")                     # rev C: the regulator loses its input
+    d3 = load_design(spec, kicad=kicad_lib)
+    for c in d3.components.values():
+        c.x, c.y, c.rot, c.placed = d2.components[c.ref].x, d2.components[c.ref].y, d2.components[c.ref].rot, True
+    BoardWriter(d3).write(b_dir / "refab.kicad_pcb")
+    vin = next(n for n in diff_boards(a_dir, b_dir).nets if n.startswith("VIN"))
+    assert "(VIN)" in vin and vin.startswith("VIN: -U1."), vin
     md = diff.render()
     assert "## Parts added" in md and "## Connections" in md
     assert main(["diff", str(a_dir), str(b_dir), "--json"]) == 0
