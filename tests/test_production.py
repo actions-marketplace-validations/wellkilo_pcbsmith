@@ -214,3 +214,17 @@ def test_ldo_heat_and_crystal_load(kicad_lib):
     xt["parts"]["C8"]["value"] = xt["parts"]["C9"]["value"] = "33pF"
     items = {i.id: i for i in build_sheet(_placed(kicad_lib, xt)).items}
     assert any(x.startswith("load: ~20 pF for a 20 pF crystal ✓") for x in items["layout.crystal.Y1"].details)
+
+
+def test_led_currents(kicad_lib):
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, GOOD)).items}
+    assert items["sch.leds"].details == ["D1 KT-0805G (green, ~2.1 V): (3.3 V - 2.1 V) / 1k (R5) ≈ 1.2 mA  ✓"]
+    hot = copy.deepcopy(GOOD)
+    hot["parts"]["R5"]["value"] = "47"
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, hot)).items}
+    assert items["sch.leds"].status == "warn" and "25.5 mA" in items["sch.leds"].details[0]
+    sink = copy.deepcopy(GOOD)                         # the LED's cathode on a chip pin that pulls it low
+    sink["nets"]["GND"].remove("D1.K")
+    sink["nets"]["LEDK"] = ["D1.K", "U2.SDO"]
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, sink)).items}
+    assert "≈ 1.2 mA" in items["sch.leds"].details[0]

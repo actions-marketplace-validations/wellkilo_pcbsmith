@@ -25,6 +25,10 @@
   capacitance, with the value that would match. The 12 MHz crystal's note said 15-22 pF for a 20 pF crystal: it now
   says 33 pF (new basic value, C1663), and the RP2040 example uses them.
 
+- **LED currents** in the review: (drive voltage - the color's forward voltage) / the series resistor, whether a
+  rail, a GPIO (at its chip's supply voltage) or a status output that sinks it drives the LED -- above ~20 mA or
+  below the forward voltage is flagged, under 0.5 mA called dim.
+
 ### Agents and web
 - MCP tool `pcbsmith_jig` (12 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.

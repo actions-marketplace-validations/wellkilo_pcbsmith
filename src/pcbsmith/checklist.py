@@ -726,6 +726,83 @@ _PKG_W = ((r"SOT-23", 0.4), (r"SOT-89", 0.6), (r"SOT-223", 1.0), (r"TO-252|DPAK"
           (r"TO-220", 1.5), (r"SOIC|SOP", 0.6), (r"DFN|QFN|SON", 0.6))
 
 
+def _rail_volts(x: _Ctx, n: str) -> float | None:
+    """A rail's voltage: declared, in its name (3V3, VIN_12V), 5 V for VBUS, 4.2 V for a Li-ion battery."""
+    net = x.nets[n]
+    v = net.voltage if net.voltage is not None else net_voltage(n)
+    if v is None and "VBUS" in n.upper():
+        return 5.0
+    if v is None and "BAT" in n.upper():
+        return 4.2
+    return v
+
+
+_VF = {"R": ("red", 2.0), "Y": ("yellow", 2.0), "O": ("orange", 2.0), "G": ("green", 2.1), "W": ("white", 3.0),
+       "B": ("blue", 3.0)}
+
+
+def _led_currents(x: _Ctx) -> tuple[list[str], str]:
+    """Each indicator LED's current: (drive voltage - forward voltage) / its series resistor."""
+    lines, status = [], "check"
+
+    def drive_volts(n: str, sink: bool = False) -> tuple[float | None, str]:
+        net = x.nets[n]
+        v = net.voltage if net.voltage is not None else net_voltage(n)
+        if v is not None or x.ground(n):
+            return (0.0 if x.ground(n) else v), n
+        if "VBUS" in n.upper():
+            return 5.0, n
+        for r, p in net.pins:                      # a GPIO / status output: sources its supply, sinks to 0 V
+            c = x.comps[r]
+            if x.kind(r) not in _SIMPLE | {"connector"} and not is_power_pin(c, p):
+                if sink:
+                    return 0.0, f"a pin of {r}"
+                for q in x.pads_of.get(r, []):
+                    m = x.net(r, q)
+                    if m and x.supply(m) and is_power_pin(c, q) and (vv := _rail_volts(x, m)):
+                        return vv, f"a {vv:g} V pin of {r}"
+                return 3.3, f"a pin of {r} (3.3 V assumed)"
+        return None, n
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) != "led" or not c.part.pins.get("A") or not c.part.pins.get("K"):
+            continue
+        a, k = x.net(c.ref, c.part.pins["A"][0]), x.net(c.ref, c.part.pins["K"][0])
+        if not a or not k:
+            continue
+        m = re.search(r"([RYOGWB])$", c.part.value.strip(), re.I)
+        color, vf = _VF.get(m.group(1).upper(), ("", 2.0)) if m else ("", 2.0)
+        res = None
+        for side, other in ((a, k), (k, a)):
+            for r, p in x.nets[side].pins:
+                if x.kind(r) == "resistor" and r != c.ref:
+                    far = [o for o in x.other_nets(r, p) if o]
+                    if far and _ohms(x.comps[r].part.value):
+                        res = (x.comps[r], far[0], side == a, other)
+                        break
+            if res:
+                break
+        if res is None:
+            continue
+        rc, far, anode_side, other = res
+        hi, lo = (far, other) if anode_side else (other, far)
+        vh, src = drive_volts(hi)
+        vl, _ = drive_volts(lo, sink=True)
+        if vh is None or vl is None:
+            continue
+        amps = (vh - vl - vf) / _ohms(rc.part.value)
+        label = f"{c.ref} {c.part.value}" + (f" ({color}, ~{vf:g} V)" if color else f" (~{vf:g} V assumed)")
+        if amps <= 0:
+            lines.append(f"{label}: {vh:g} V from {src} is below its forward voltage -- it will not light  ⚠")
+            status = "warn"
+            continue
+        ma = amps * 1000
+        mark = "  ⚠ above the ~20 mA a small LED takes" if ma > 20 else ("  · dim" if ma < 0.5 else "  ✓")
+        if ma > 20:
+            status = "warn"
+        lines.append(f"{label}: ({vh - vl:g} V - {vf:g} V) / {rc.part.value} ({rc.ref}) ≈ {ma:.1f} mA{mark}")
+    return lines, status
+
+
 def _ldo_heat(x: _Ctx) -> tuple[list[str], str]:
     """Heat in each linear regulator: (Vin - Vout) x the current declared on its output."""
     from .scope import switching_regulators
@@ -1016,6 +1093,11 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
         items.append(Item("sch.decoupling", "schematic", "Decoupling capacitors",
                           "Every power pin has its capacitor on the same net, close to the pin (100 nF within ~3 mm, "
                           "bulk capacitors near the regulator / module).", worst, dec))
+    led_lines, led_status = _led_currents(x)
+    if led_lines:
+        items.append(Item("sch.leds", "schematic", "LED currents",
+                          "Each LED gets a current it is rated for and that is bright enough (1-5 mA for an indicator; "
+                          "a GPIO also has to supply it).", led_status, led_lines))
     heat, heat_status = _ldo_heat(x)
     if heat:
         items.append(Item("sch.ldo_heat", "schematic", "Linear regulator heat",
