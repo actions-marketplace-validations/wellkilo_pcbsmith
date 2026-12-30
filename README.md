@@ -213,6 +213,9 @@ reviewed design. Each build helps the person who signs it off:
   the review checks each path's width and vias. Nets above
   30 V — named like `VIN_48V`, or `voltages: {HV: 48}` — keep the IPC-2221B clearance around their copper (0.6 mm
   up to 150 V), enforced by KiCad's DRC.
+* **Test pads for the fixture**: `test_points: {nets: [3V3, VBUS, GND, SDA], side: bottom}` puts a bare pad on each
+  net (nothing to assemble, the silkscreen names the net) and writes `<name>-testpoints.csv` — positions for a
+  pogo-pin / bed-of-nails test fixture; the review checks the 2.54 mm pogo spacing, the bring-up plan probes there.
 * **First boards**: order 5 and have 2 assembled, then bring them up with `<name>-bringup.md` — what to
   inspect, rail-to-GND resistance before power, a current-limited first power-up, the rail voltages and
   where to probe them, how to program it. `<name>-polarity.svg` marks every pin 1, cathode and +, and

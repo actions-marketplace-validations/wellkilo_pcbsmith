@@ -26,6 +26,11 @@ class SilkLabel:
     hidden: bool = False
 
 
+def label_text(c) -> str:
+    """What a part's silkscreen label says: its reference -- a test pad says which net it probes."""
+    return c.part.value if c.part.kind == "testpoint" and c.part.value else c.ref
+
+
 def text_size(c: Component) -> float:
     b = c.footprint.courtyard
     return 0.8 if min(b[2] - b[0], b[3] - b[1]) < 3.2 else 1.0
@@ -86,7 +91,8 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
         size = text_size(c)
         court = _court(c)
         cx, cy = (court[0] + court[2]) / 2, (court[1] + court[3]) / 2
-        tw = text_width(c.ref, size)
+        txt = label_text(c)
+        tw = text_width(txt, size)
         th = size + 0.2
         candidates = [
             (cx, court[1] - th / 2 - 0.1),                 # above
@@ -97,7 +103,7 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
         ]
         choice = None
         for (tx, ty) in candidates:
-            box = _text_box(tx, ty, c.ref, size)
+            box = _text_box(tx, ty, txt, size)
             if not (box[0] >= board[0] and box[1] >= board[1] and box[2] <= board[2] and box[3] <= board[3]):
                 continue
             if not _on_board(design, box, rnd, 0.3):

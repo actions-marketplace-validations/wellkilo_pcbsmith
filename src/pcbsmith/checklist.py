@@ -30,7 +30,7 @@ __all__ = ["Item", "Sheet", "SECTIONS", "build_sheet", "board_fingerprint", "pol
 
 SECTIONS = (("scope", "Is this a board for pcbsmith?"), ("schematic", "Schematic"), ("layout", "Layout"),
             ("parts", "Parts and assembly"), ("order", "First order"))
-_SIMPLE = {"resistor", "capacitor", "inductor", "ferrite", "fuse", "led", "mechanical"}
+_SIMPLE = {"resistor", "capacitor", "inductor", "ferrite", "fuse", "led", "mechanical", "testpoint"}
 _I2C = re.compile(r"^(?:.*_)?(?:I2C\d*_)?(SDA|SCL)\d*$", re.IGNORECASE)
 _CC = re.compile(r"^(?:.*_)?CC[12]$", re.IGNORECASE)
 _BOOT = [  # chip family (part text) -> pins that select the boot mode
@@ -738,10 +738,16 @@ def _bringup(x: _Ctx, sheet_items: list[Item]) -> list[tuple[str, list[str]]]:
     steps.append(("Look before powering", look))
 
     rails = [n for n in x.nets if x.supply(n)]
+    pads = {}                                   # net -> its test pad (`test_points:`), the place to probe
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) == "testpoint":
+            pads.setdefault(x.net(c.ref, "1"), c.ref)
+    gnd_tp = next((r for n, r in pads.items() if n and x.ground(n)), None)
     meas = []
     for n in sorted(rails):
         caps = x.caps_to_ground(n)
-        where = f"across {caps[0][0].ref}" if caps else "between the rail and GND"
+        where = (f"between {pads[n]} and {gnd_tp or 'GND'}" if n in pads else
+                 f"across {caps[0][0].ref}" if caps else "between the rail and GND")
         meas.append(f"{n} to GND: no short (more than ~1 kΩ, rising while capacitors charge) -- probe {where}")
     if meas:
         steps.append(("Measure before powering (multimeter, ohms)", meas))
@@ -772,7 +778,7 @@ def _bringup(x: _Ctx, sheet_items: list[Item]) -> list[tuple[str, list[str]]]:
             v = net_voltage(n) or (float(m.group(1)) if m else None)
             caps = x.caps_to_ground(n)
             expect = f"{v:g} V ±5 %" if v else "(its set voltage)"
-            where = caps[0][0].ref if caps else x.label(c, p)
+            where = pads.get(n) or (caps[0][0].ref if caps else x.label(c, p))
             reg.append(f"{n} = {expect} at {where} ({c.ref} output)")
     if reg:
         steps.append(("Measure the rails", list(dict.fromkeys(reg))))
@@ -924,6 +930,28 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
         items.append(Item("layout.mechanical", "layout", "Mechanical fit",
                           "Outline, mounting holes, connector openings and tall parts fit the enclosure"
                           + (f" -- open `{step}` in your CAD tool" if step else "") + ".", "check", _mechanical(x)))
+    tps = sorted((c for c in design.components.values() if c.part.kind == "testpoint" and c.placed),
+                 key=lambda c: int(c.ref[2:]) if c.ref[2:].isdigit() else 0)
+    if tps:
+        H = design.board.height or 0.0
+        lines, close = [], []
+        for c in tps:
+            pad = next((p.w for p in c.footprint.pads if p.is_copper), 0.0)
+            lines.append(f"{c.ref} {c.value}: ({c.x:.2f}, {H - c.y:.2f}) mm from the bottom-left corner, "
+                         f"{'back' if c.bottom else 'front'}, pad Ø{pad:g} mm")
+        for i, a in enumerate(tps):
+            for b in tps[i + 1:]:
+                d = math.hypot(a.x - b.x, a.y - b.y)
+                if a.bottom == b.bottom and d < 2.54:
+                    close.append(f"{a.ref}-{b.ref} {d:.1f} mm")
+        if close:
+            lines.append("closer than 2.54 mm (standard 100-mil pogo pins): " + ", ".join(close) + "  ⚠")
+        out_csv = rep.get("outputs", {}).get("testpoints") or f"{design.name}-testpoints.csv"
+        items.append(Item("layout.testpoints", "layout", "Test pads",
+                          f"Each pad is on the net it is named for, free to reach (not under a part, a connector or a "
+                          f"cable), and at least 2.54 mm from the next one for standard pogo pins; a fixture takes its "
+                          f"coordinates from `{out_csv}` (the placement file's frame).",
+                          "warn" if close else "check", lines))
     items += _parts_items(x, report)
     first = (f"Order 5 boards and have 2 of them assembled ({design.fab.name}: PCBA quantity 2), bring them up with "
              f"{design.name}-bringup.md, and only then order more." if design.fab.assembly else

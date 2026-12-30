@@ -280,11 +280,23 @@ class BoardWriter:
                 laid_out = False
                 if name == "Reference":
                     child[2] = QStr(c.ref)
-                    self._tidy_reference(c, child)
-                    lab = self.silk.get(c.ref)
-                    laid_out = lab is not None and not lab.hidden   # angle already absolute (horizontal)
+                    if c.part.kind == "testpoint":                 # its net name is printed instead
+                        if find(child, "hide") is None:
+                            child.insert(3, ["hide", "yes"])
+                    else:
+                        self._tidy_reference(c, child)
+                        lab = self.silk.get(c.ref)
+                        laid_out = lab is not None and not lab.hidden   # angle already absolute (horizontal)
                 elif name == "Value":
                     child[2] = QStr(c.value)
+                    if c.part.kind == "testpoint":   # the net it probes, on the silkscreen where silk.py found room
+                        lay = find(child, "layer")
+                        if lay is not None:
+                            lay[1] = QStr("F.SilkS")
+                        child[:] = [e for e in child if not (isinstance(e, list) and e and e[0] == "hide")]
+                        self._tidy_reference(c, child)
+                        lab = self.silk.get(c.ref)
+                        laid_out = lab is not None and not lab.hidden
                 elif name == "LCSC":
                     have_lcsc = True
                     child[2] = QStr(c.part.lcsc or "")

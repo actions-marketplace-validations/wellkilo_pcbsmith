@@ -11,7 +11,8 @@ from pathlib import Path
 from .spec import Component, Design
 
 __all__ = ["write_bom", "write_cpl", "zip_dir", "jlc_rotation", "jlc_angle", "AssemblyLine", "assembly_lines",
-           "bom_lines", "board_lines", "write_board_bom", "write_board_cpl"]
+           "bom_lines", "board_lines", "write_board_bom", "write_board_cpl", "write_testpoints",
+           "write_board_testpoints"]
 
 # Rotation corrections between KiCad library orientation and JLCPCB's part library, from the
 # community database used by JLCKicadTools / kicad-jlcpcb-tools. Always confirm in JLCPCB's
@@ -65,7 +66,7 @@ def assembly_lines(design: Design) -> tuple[list[AssemblyLine], list[tuple[str, 
     groups: dict[tuple[str, str, str], AssemblyLine] = {}
     skipped: list[tuple[str, str]] = []
     for c in sorted(design.components.values(), key=lambda c: _natural(c.ref)):
-        if c.part.kind == "mechanical":
+        if c.part.kind in ("mechanical", "testpoint"):         # nothing to buy or fit
             continue
         if c.part.dnp:
             skipped.append((c.ref, "marked dnp (hand-soldered / not assembled)"))
@@ -85,7 +86,7 @@ def bom_lines(design: Design) -> list[tuple[list[str], Component]]:
     for fabs that source parts themselves, so parts without an LCSC number are listed too."""
     groups: dict[tuple, tuple[list[str], Component]] = {}
     for c in sorted(design.components.values(), key=lambda c: _natural(c.ref)):
-        if c.part.kind == "mechanical" or c.part.dnp:
+        if c.part.kind in ("mechanical", "testpoint") or c.part.dnp:
             continue
         key = (c.value, c.footprint.name, c.part.lcsc or "")
         groups.setdefault(key, ([], c))[0].append(c.ref)
@@ -191,6 +192,43 @@ def write_board_cpl(parts, fab: str, origin: tuple[float, float], path: Path) ->
             rot = jlc_angle(p.footprint_name, p.rot, p.bottom) if fab == "jlcpcb" else \
                 (((180 - p.rot) if p.bottom else p.rot) % 360)
             w.writerow([p.ref, f"{p.x - ox:.4f}mm", f"{oy - p.y:.4f}mm", "Bottom" if p.bottom else "Top", f"{rot:g}"])
+    return path
+
+
+def _tp_rows(items, origin: tuple[float, float]) -> list[list[str]]:
+    ox, oy = origin
+    return [[ref, net, f"{x - ox:.4f}", f"{oy - y:.4f}", "Bottom" if bottom else "Top", f"{dia:g}"]
+            for ref, net, x, y, bottom, dia in sorted(items, key=lambda t: _natural(t[0]))]
+
+
+def write_testpoints(design: Design, path: Path) -> Path | None:
+    """Test pads (`test_points:`) for a probe or pogo-pin fixture: net and position in mm from the
+    drill/place origin (bottom-left corner, +y up -- the placement file's frame), side, pad diameter."""
+    items = []
+    for c in design.components.values():
+        if c.part.kind != "testpoint" or not c.placed:
+            continue
+        pad = next((p for p in c.footprint.pads if p.is_copper), None)
+        items.append((c.ref, design.net_of(c.ref, "1") or c.value, c.x, c.y, c.bottom, pad.w if pad else 0.0))
+    return _write_tp(items, (0.0, design.board.height), path)
+
+
+def write_board_testpoints(parts, origin: tuple[float, float], path: Path) -> Path | None:
+    """The same from the footprints of a KiCad board (`pcbsmith fab`)."""
+    items = [(p.ref, next(iter(p.pads.values()), p.value), p.x, p.y, p.bottom,
+              float(m.group(1)) if (m := re.search(r"D(\d+(?:\.\d+)?)mm", p.footprint_name)) else 0.0)
+             for p in parts if p.footprint_name.startswith("TestPoint")]
+    return _write_tp(items, origin, path)
+
+
+def _write_tp(items, origin, path: Path) -> Path | None:
+    if not items:
+        path.unlink(missing_ok=True)
+        return None
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Ref", "Net", "X (mm)", "Y (mm)", "Side", "Pad (mm)"])
+        w.writerows(_tp_rows(items, origin))
     return path
 
 

@@ -116,3 +116,56 @@ def expand_ring(data: dict) -> tuple[dict, list[str], list[str]]:
     out = {k: v for k, v in data.items() if k != "ring"}
     out["parts"], out["nets"] = parts, nets
     return out, errors, warnings
+
+
+TP_SIZES = (1.0, 1.5, 2.0, 2.5)
+
+
+def expand_test_points(data: dict) -> tuple[dict, list[str], list[str]]:
+    """`test_points: [3V3, VBUS, SDA]` (or `{nets: [...], side: bottom, size: 1.5}`) -> a bare test pad
+    TP1.. on each net: for probes during bring-up and pogo pins in a production test fixture. Pads on
+    the back (`side: bottom`) suit a bed of nails and cost no assembly."""
+    raw = data.get("test_points")
+    if raw is None:
+        return data, [], []
+    errors: list[str] = []
+    warnings: list[str] = []
+    opts: dict = {}
+    if isinstance(raw, dict):
+        opts, nets_ = raw, raw.get("nets")
+    else:
+        nets_ = raw
+    if isinstance(nets_, str):
+        nets_ = [nets_]
+    if not isinstance(nets_, list) or not nets_:
+        return data, ["test_points: give the nets to probe, e.g. [3V3, VBUS, SDA] or {nets: [...], side: bottom}"], []
+    side = str(opts.get("side", "top"))
+    if side not in ("top", "bottom"):
+        errors.append(f"test_points.side: {side!r} -- top or bottom")
+        side = "top"
+    try:
+        size = float(opts.get("size", 1.5))
+    except (TypeError, ValueError):
+        size = -1.0
+    if size not in TP_SIZES:
+        errors.append(f"test_points.size: {opts.get('size')!r} -- pad diameter, one of {', '.join(f'{s:g}' for s in TP_SIZES)} mm")
+        size = 1.5
+    data = dict(data)
+    parts = dict(data.get("parts") or {})
+    nets = {k: list(v) if isinstance(v, list) else v for k, v in (data.get("nets") or {}).items()}
+    n = 1
+    for name in nets_:
+        name = str(name)
+        if name not in nets or not isinstance(nets[name], list):
+            errors.append(f"test_points: {name!r} is not a net of this design")
+            continue
+        while f"TP{n}" in parts:
+            n += 1
+        ref = f"TP{n}"
+        parts[ref] = {"part": "testpoint", "value": name,
+                      "footprint": f"TestPoint:TestPoint_Pad_D{size:.1f}mm", **({"side": "bottom"} if side == "bottom" else {})}
+        nets[name].append(f"{ref}.1")
+        n += 1
+    data["parts"], data["nets"] = parts, nets
+    return data, errors, warnings
+

@@ -82,6 +82,10 @@ nets:                             # net name -> list of REF.PIN
 currents: {VM: 2.4, MOTA1: 1.2}   # optional: amps a net carries -> its tracks are sized for it (IPC-2221,
                                   # +10 °C, 1 oz outer copper: 1 A 0.3 mm, 3 A 1.4 mm) and kept on the outer layers;
                                   # they neck down only right at fine-pitch pads. The review checks widths and vias.
+test_points: [3V3, VBUS, GND, SDA] # optional: a bare test pad per net (TP1..., labelled with the net), for probes
+                                  # and pogo-pin test fixtures -- nothing to assemble; <name>-testpoints.csv has
+                                  # their coordinates. Or {nets: [...], side: bottom, size: 1.5} (pad Ø 1/1.5/2/2.5 mm;
+                                  # on the back for a bed of nails)
 voltages: {HV: 48}                # optional: volts on a net whose name does not say it (VIN_48V does). Above 30 V
                                   # its copper keeps the IPC-2221B clearance (31-150 V 0.6 mm, -300 V 1.25 mm,
                                   # -500 V 2.5 mm), checked by KiCad's DRC
@@ -169,6 +173,13 @@ def spec_json_schema() -> dict:
             "currents": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0,
                                                                     "maximum": 20},
                          "description": "amps per net: tracks sized for it (IPC-2221, +10 C, 1 oz outer)"},
+            "test_points": {"oneOf": [
+                {"type": "array", "items": {"type": "string"}},
+                {"type": "object", "properties": {
+                    "nets": {"type": "array", "items": {"type": "string"}},
+                    "side": {"type": "string", "enum": ["top", "bottom"]},
+                    "size": {"type": "number", "enum": [1.0, 1.5, 2.0, 2.5]}}, "required": ["nets"]}],
+                "description": "a bare test pad per net, for probes and pogo-pin fixtures"},
             "voltages": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0,
                                                                     "maximum": 1000},
                          "description": "volts per net: above 30 V its copper keeps the IPC-2221B clearance"},

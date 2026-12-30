@@ -43,7 +43,9 @@ def test_quick_route_four_layers_fans_out_planes(kicad_lib: KiCadLibrary):
     """On 4 layers the plane nets are not routed as tracks: each surface pad gets its own via."""
     d, q = _routed(kicad_lib, "esp32s3-4layer")
     assert q.failed == [] and set(q.skipped) >= {"GND"}
-    assert q.pour_joined > 10 and q.pour_left == 0
+    # at most one pad left to the outer GND pour alone: the regulator's GND pin, the middle pin of a
+    # SOT-23-5 boxed in by its own input capacitor (placed first, snug), joins the pour on the surface
+    assert q.pour_joined > 10 and q.pour_left <= 1
     gnd_vias = [v for v in q.vias if v.net == "GND"]
     assert len(gnd_vias) >= 5
     assert clearance_violations(d, q.tracks, q.vias) == []

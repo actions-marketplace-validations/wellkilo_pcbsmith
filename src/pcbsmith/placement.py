@@ -835,6 +835,15 @@ MAX_ROUTE_DEMAND = 0.14     # auto-sizing stops shrinking at this wiring density
                             # routes about half the time at 0.15 and reliably at 0.13
 
 
+def _decoupling(design: Design, c: Component) -> bool:
+    """A capacitor between a supply rail and ground: it belongs next to its pin before anything else."""
+    if c.part.kind != "capacitor" and not c.ref.upper().startswith("C"):
+        return False
+    nets = {design.net_of(c.ref, p) for p in c.footprint.pad_numbers()}
+    nets.discard(None)
+    return any(design.nets[n].is_ground for n in nets) and any(design.nets[n].supply for n in nets)
+
+
 def place(design: Design, refine_passes: int = 3) -> PlacementResult:
     """Place every component of ``design`` in place (sets x/y/rot). Returns board size."""
     reserve_pair_escapes(design)
@@ -994,9 +1003,10 @@ def _place_once(design: Design, width: float, height: float, refine_passes: int)
             area = (b[2] - b[0]) * (b[3] - b[1])
             target_placed = bool(c.hint.near) and comps.get(c.hint.near.split(".")[0], c).placed
             if target_placed:
-                # parts hinted `near:` a placed target go first -- smallest first, so decoupling caps
+                # parts hinted `near:` a placed target go first -- decoupling caps before anything else
+                # (series resistors and pull-ups of the same size), then smallest first, so the caps
                 # claim the spots next to the IC pins before bigger companions (flash, crystal) do
-                return (1, 1, -area, conn, 0)
+                return (1, 1, 1 if _decoupling(design, c) else 0, -area, conn)
             ready = 1 if not c.hint.near else 0
             return (ready, 0, conn, len(c.footprint.pads), area)
         remaining.sort(key=score, reverse=True)

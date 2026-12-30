@@ -368,6 +368,15 @@ mounting-hole-m3:
   footprint: MountingHole:MountingHole_3.2mm_M3
   dnp: true
 
+testpoint:
+  kind: testpoint
+  prefix: TP
+  description: Test pad (bare copper, nothing to assemble) for probes and pogo-pin fixtures -- use `test_points:`
+  symbol: Connector:TestPoint
+  footprint: TestPoint:TestPoint_Pad_D1.5mm
+  value: TP
+  pins: {"1": "1"}
+
 ne555:
   kind: ic
   prefix: U

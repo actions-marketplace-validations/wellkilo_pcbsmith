@@ -155,7 +155,7 @@ def switching_regulators(design: Design) -> list[str]:
 
 
 def _profile(design: Design) -> str:
-    comps = [c for c in design.components.values() if c.part.kind != "mechanical"]
+    comps = [c for c in design.components.values() if c.part.kind not in ("mechanical", "testpoint")]
     kinds = [_kind(c) for c in comps]
     mcu_like = [c for c in comps if re.search(r"(mcu|microcontroller|esp32|rp2040|stm32|ch32|atmega|attiny|"
                                               r"nrf5|samd|cortex|risc-v|avr)", _text(c), re.IGNORECASE)]

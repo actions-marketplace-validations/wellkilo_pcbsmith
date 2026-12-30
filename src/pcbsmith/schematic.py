@@ -556,7 +556,7 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
         b = _rot_box(info.bbox[u], rot)
         sym_props = {str(pp[1]): str(pp[2]) for pp in find_all(info.node, "property")}
         inst = ["symbol", ["lib_id", QStr(info.lib_id)], ["at", ox, oy, rot], ["unit", u],
-                ["exclude_from_sim", "no"], ["in_bom", "no" if c.part.kind == "mechanical" else "yes"],
+                ["exclude_from_sim", "no"], ["in_bom", "no" if c.part.kind in ("mechanical", "testpoint") else "yes"],
                 ["on_board", "yes"], ["dnp", "no"],   # pcbsmith `dnp` = not assembled by JLCPCB, still fitted
                 ["uuid", QStr(symbol_uuid(design, c.ref, u))]]
         fields = _props(c, ox, oy, oy - b[3], oy - b[1], sym_props, info.node)

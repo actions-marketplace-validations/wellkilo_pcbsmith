@@ -13,7 +13,7 @@ from pathlib import Path
 from .board import BoardWriter, write_project, write_rules
 from .diffpair import kicad_offsets, match_groups, match_pairs
 from .dsn import read_ses, track_length, write_dsn
-from .fab import assembly_lines, write_bom, write_cpl, zip_dir
+from .fab import assembly_lines, write_bom, write_cpl, write_testpoints, zip_dir
 from .fanout import fan_out
 from .kicad import DrcReport, KiCadCli
 from .kicadlib import KiCadLibrary
@@ -431,6 +431,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             zip_dir(gdir, out / f"{design.name}-gerbers.zip")
             write_bom(design, out / f"{design.name}-bom.csv")
             outputs.update({"gerbers_zip": f"{design.name}-gerbers.zip", "bom": f"{design.name}-bom.csv"})
+            if write_testpoints(design, out / f"{design.name}-testpoints.csv"):    # for a test fixture
+                outputs["testpoints"] = f"{design.name}-testpoints.csv"
             if design.fab.assembly:                   # a placement file only where the fab assembles
                 write_cpl(design, out / f"{design.name}-cpl.csv")
                 outputs["cpl"] = f"{design.name}-cpl.csv"
@@ -471,7 +473,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
 
     lines, skipped = assembly_lines(design)
     report.parts = {
-        "count": len([c for c in design.components.values() if c.part.kind != "mechanical"]),
+        "count": len([c for c in design.components.values() if c.part.kind not in ("mechanical", "testpoint")]),
         "assembled_lines": len(lines),
         "jlc_basic": sum(1 for ln in lines if ln.jlc == "basic"),
         "jlc_extended": sum(1 for ln in lines if ln.jlc == "extended"),

@@ -499,14 +499,16 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
             if design.net_of(ref, num) != name or len(entries) != 1 or time.time() - t0 > budget:
                 continue                              # through-hole pads reach the planes already
             li, shape = entries[0]
-            spots = _via_spots(grid, shape, nid, via_r)
-            if not spots:
-                out.pour_left += 1
-                continue
             neck = _near_cells(grid, entries, 0.8)
             src = _pad_cells(grid, entries, nid, grid.halo["Neck"])
-            path = _astar(grid, src, {(li, k) for k in spots}, nid, grid.halo.get(klass, grid.halo["Default"]),
-                          grid.copper, 1e9, 1.0, neck, grid.halo["Neck"])
+            path = None
+            for reach in (1.6, 3.0):                  # a crowded pad: look a little further out for room
+                spots = _via_spots(grid, shape, nid, via_r, reach)
+                if spots:
+                    path = _astar(grid, src, {(li, k) for k in spots}, nid, grid.halo.get(klass, grid.halo["Default"]),
+                                  grid.copper, 1e9, 1.0, neck, grid.halo["Neck"])
+                if path is not None:
+                    break
             if path is None:
                 out.pour_left += 1
                 continue

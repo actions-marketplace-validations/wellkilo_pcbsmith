@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .checklist import Item
-from .fab import board_lines, write_board_bom, write_board_cpl, zip_dir
+from .fab import board_lines, write_board_bom, write_board_cpl, write_board_testpoints, zip_dir
 from .kicad import KiCadCli
 from .kicadboard import BoardFile, read_board
 from .kicadlib import KiCadLibrary
@@ -213,10 +213,12 @@ def fab_board(target: str | Path, spec: str | Path | None = None, options: FabOp
         parts = list(bf.parts.values())
         write_board_bom(parts, fab_key, out / f"{name}-bom.csv")
         outputs.update({"gerbers_zip": f"{name}-gerbers.zip", "bom": f"{name}-bom.csv"})
+        origin = bf.aux_origin or ((bf.outline[0], bf.outline[3]) if bf.outline else (0.0, 0.0))
         if fab.assembly:
-            origin = bf.aux_origin or ((bf.outline[0], bf.outline[3]) if bf.outline else (0.0, 0.0))
             write_board_cpl(parts, fab_key, origin, out / f"{name}-cpl.csv")
             outputs["cpl"] = f"{name}-cpl.csv"
+        if write_board_testpoints(parts, origin, out / f"{name}-testpoints.csv"):
+            outputs["testpoints"] = f"{name}-testpoints.csv"
         try:
             cli.assembly_pdf(board_path, out / f"{name}-assembly.pdf")
             outputs["assembly_pdf"] = f"{name}-assembly.pdf"
@@ -258,7 +260,7 @@ def fab_board(target: str | Path, spec: str | Path | None = None, options: FabOp
     lines, skipped = board_lines(bf.parts.values(), fab_key)
     jlc = {c.ref: c.part.jlc for c in design.components.values()} if design else {}
     report.parts = {
-        "count": len([p for p in bf.parts.values() if not p.footprint_name.startswith("MountingHole")]),
+        "count": len([p for p in bf.parts.values() if not p.footprint_name.startswith(("MountingHole", "TestPoint"))]),
         "assembled_lines": len(lines),
         "jlc_basic": sum(1 for refs, _p in lines if jlc.get(refs[0]) == "basic"),
         "jlc_extended": sum(1 for refs, _p in lines if jlc.get(refs[0]) == "extended"),

@@ -75,7 +75,7 @@ def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         pro = write_project(d, Path(tmp) / f"{d.name}.kicad_pro").read_text()
     stats = {
-        "parts": len([c for c in d.components.values() if c.part.kind != "mechanical"]),
+        "parts": len([c for c in d.components.values() if c.part.kind not in ("mechanical", "testpoint")]),
         "nets": len(d.nets), "width": d.board.width, "height": d.board.height, "layers": d.board.layers,
         "hpwl": res.hpwl, "basic": sum(1 for ln in lines if ln.jlc == "basic"),
         "extended": sum(1 for ln in lines if ln.jlc == "extended"),
