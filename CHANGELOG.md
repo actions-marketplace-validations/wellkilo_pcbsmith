@@ -101,7 +101,7 @@
   an agent can fix those before the slow build.
 - The website shows ten of the example boards in their printed case ("Case": the real board in the base, the lid
   lifted above it), and its fab downloads are the current builds.
-- MCP tools `pcbsmith_jig`, `pcbsmith_diff` and `pcbsmith_case` (14 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
+- MCP tools `pcbsmith_jig`, `pcbsmith_diff`, `pcbsmith_case` and `pcbsmith_preflight` (15 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.
 
 ### Boards

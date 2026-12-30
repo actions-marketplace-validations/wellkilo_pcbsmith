@@ -320,7 +320,7 @@ Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
 `pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
 edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture), `pcbsmith_diff` (what changed
-between two revisions), `pcbsmith_case` (a 3D-printable enclosure).
+between two revisions), `pcbsmith_case` (a 3D-printable enclosure), `pcbsmith_preflight` (the last look before ordering).
 
 **Any agent with a shell** — the CLI is the API: `pcbsmith schema`, `pcbsmith check spec.yaml --json`,
 `pcbsmith build spec.yaml --json`.

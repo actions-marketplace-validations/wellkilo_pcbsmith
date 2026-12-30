@@ -130,6 +130,17 @@ TOOLS = [
             "required": ["build_dir"]},
     },
     {
+        "name": "pcbsmith_preflight",
+        "description": "The last look before the user orders a built board: go / check / stop for sign-off (and the "
+                       "board unchanged since), DRC/ERC, fab files, parts in stock with packages matching the "
+                       "footprints (live JLCPCB), the version pinned, two-sided assembly. Report every stop and "
+                       "check to the user; never sign off for them.",
+        "inputSchema": {"type": "object", "properties": {
+            "build_dir": {"type": "string", "description": "the build folder (build/<name>)"},
+            "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},
+            "required": ["build_dir"]},
+    },
+    {
         "name": "pcbsmith_case",
         "description": "A 3D-printable enclosure for a built board: measures every part from its KiCad 3D model "
                        "and writes <name>-case.scad (OpenSCAD) -- openings for connectors at the edge, standoffs at "
@@ -306,6 +317,12 @@ def call_tool(name: str, args: dict) -> list[dict]:
         d = asdict(rep)
         d["parts"].pop("placement", None)
         return [_text(d)]
+    if name == "pcbsmith_preflight":
+        from .preflight import preflight
+        try:
+            return [_text(preflight(str(args["build_dir"]), quantity=int(args.get("quantity", 5))).to_dict())]
+        except FileNotFoundError as e:
+            return [_text({"ok": False, "errors": [str(e)]})]
     if name == "pcbsmith_case":
         from .case import write_case
         try:
