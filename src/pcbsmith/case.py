@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import struct
@@ -502,12 +503,20 @@ else if (part == "assembly") {
     return head + body
 
 
+OPENSCAD_IMAGE = "openscad/openscad:2021.01"
+
+
 def _openscad() -> list[str] | None:
+    """OpenSCAD on the PATH, else its Docker image (run as the user, like kicad-cli, with no network)."""
     exe = shutil.which("openscad")
     if exe:
         return [exe]
-    if shutil.which("docker"):
-        return ["docker", "run", "--rm", "-v", "{dir}:/w", "-w", "/w", "openscad/openscad:latest", "openscad"]
+    from .kicad import _docker_info
+    docker, rootless = _docker_info()
+    if docker:
+        user = "0:0" if rootless or not hasattr(os, "getuid") else f"{os.getuid()}:{os.getgid()}"
+        return [docker, "run", "--rm", "--network", "none", "--user", user, "-e", "HOME=/tmp",
+                "-v", "{dir}:/w", "-w", "/w", OPENSCAD_IMAGE, "openscad"]
     return None
 
 
