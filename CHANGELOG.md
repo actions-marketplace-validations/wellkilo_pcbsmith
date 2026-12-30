@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 — unreleased
+
+### Production
+- **`pcbsmith fab BUILD_DIR`**: after the review, boards are often fixed in KiCad (a part nudged, a track widened,
+  a value changed). Building the spec again would place and route from scratch and lose that, so `fab` takes the
+  KiCad board and schematic as they are and does the rest: ERC, DRC (zones refilled in memory, the file is not
+  touched), Gerbers and drill, the BOM and placement file from the footprints on the board (values, LCSC numbers,
+  positions; the same JLCPCB rotation rules -- byte-identical to the build's for an unedited board), assembly
+  drawings, renders, the STEP model and the review. The checklist gets an item with what was changed in KiCad --
+  parts moved, turned, flipped, added or deleted, values and LCSC numbers, connections, the outline, the routing --
+  and warns when a value changed but the LCSC number still orders the old part. Unchanged boards keep their
+  fingerprint and sign-off. Also an MCP tool (`pcbsmith_fab`). `pcbsmith build` records the spec's path so `fab`
+  finds it again; KiCad 9 and 10 boards are read.
+
 ## 0.5.0 — 2026-12-29
 
 **Highlights**

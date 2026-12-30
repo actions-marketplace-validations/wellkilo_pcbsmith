@@ -11,7 +11,8 @@ does the geometry and checks.
 
 When the pcbsmith MCP tools are available (installed with the Claude Code plugin), use them —
 `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
-`pcbsmith_check`, `pcbsmith_build` (it returns the report and a render to look at), `pcbsmith_stock`.
+`pcbsmith_check`, `pcbsmith_build` (it returns the report and a render to look at), `pcbsmith_stock`,
+`pcbsmith_fab` (after the user edited the board in KiCad: fab files, checks and the review from their board).
 Otherwise run the same steps with the `pcbsmith` command line below (`pip install pcbsmith`; builds
 need KiCad 9/10 or Docker — `pcbsmith setup`).
 
@@ -82,6 +83,11 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    prototype batch first (5 boards, 2 assembled). **Never tick the checklist or run `pcbsmith signoff`
    yourself** — sign-off is the user's (or their engineer's) decision. For boards headed to production
    suggest pinning the version in the spec (`pcbsmith: "0.5"`) so a later pcbsmith cannot re-route it.
+9. **Edited in KiCad?** When the user (or their engineer) changed the board in KiCad after the review, do
+   **not** rebuild from the spec — that would place and route again and undo their work. Run
+   `pcbsmith fab build/<name>` (MCP: `pcbsmith_fab`): DRC/ERC, Gerbers, BOM/CPL and the review from the
+   board as it is, with a list of what was changed in KiCad. Suggest carrying lasting changes (values,
+   parts) back into the spec.
 
 ## Spec example
 

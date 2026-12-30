@@ -135,6 +135,59 @@ def cmd_build(a) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_fab(a) -> int:
+    from .refab import FabOptions, fab_board
+    from .spec import DesignError
+    opts = FabOptions(fab=a.fab, render=not a.no_render, render_quality=a.quality, step=not a.no_step,
+                      review=not a.no_review, kicad_mode=a.kicad)
+    log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
+    try:
+        report = fab_board(a.target, spec=a.spec, options=opts, log=log)
+    except DesignError as e:
+        if a.json:
+            _print_json({"ok": False, "stage": "spec", "errors": e.errors, "warnings": e.warnings})
+        else:
+            _err("Spec has problems:")
+            for x in e.errors:
+                _err(f"  ✗ {x}")
+        return 2
+    except (FileNotFoundError, RuntimeError) as e:
+        if a.json:
+            _print_json({"ok": False, "stage": "fab", "errors": [str(e)]})
+        else:
+            _err(f"fab failed: {e}")
+        return 3
+    if a.json:
+        from dataclasses import asdict
+        d = asdict(report)
+        d["parts"].pop("placement", None)
+        _print_json(d)
+        return 0 if report.ok else 1
+    out = Path(report.out_dir)
+    b = report.board
+    print(("✅ " if report.ok else "⚠️  ") + f"{report.name} (as edited in KiCad): {b['width_mm']:g}×{b['height_mm']:g} mm, "
+          f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / {report.drc['unconnected']} unconnected" +
+          (f", ERC {report.erc.get('errors')} errors" if report.erc else "") +
+          f", {report.routing['track_length_mm']} mm track, {report.routing['vias']} vias")
+    for k, v in report.outputs.items():
+        print(f"   {k:14s} {out / v}")
+    for x in report.drc.get("errors_detail", []) + report.drc.get("unconnected_detail", []):
+        print(f"   ✗ {x}")
+    for x in report.advice:
+        print(f"   → {x}")
+    for x in report.warnings:
+        if not x.startswith("design note:"):
+            print(f"   ! {x}")
+    if report.review:
+        rv = report.review
+        so = rv.get("signed_off")
+        print(f"   review         {rv['items']} items, {rv.get('warn', 0)} need attention -- " +
+              (f"signed off by {so['by']} ({so['at']})" if so else
+               f"not signed off: open {out / report.outputs.get('review_html', '')}"))
+    print(f"   report         {out / 'report.md'}")
+    return 0 if report.ok else 1
+
+
 def cmd_signoff(a) -> int:
     from .signoff import sign, verify
     try:
@@ -608,6 +661,20 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--json", action="store_true", help="machine-readable report on stdout")
     b.add_argument("-v", "--verbose", action="store_true")
     b.set_defaults(func=cmd_build)
+
+    fb = sub.add_parser("fab", help="fab files, DRC/ERC and the review from a KiCad board as edited (after the review, "
+                                     "in KiCad) -- nothing is placed or routed again")
+    fb.add_argument("target", help="the build folder (build/<name>), a .kicad_pcb or a .kicad_pro")
+    fb.add_argument("--spec", help="the spec the board came from (default: the one recorded by `pcbsmith build`); "
+                                   "needed for the review checklist")
+    fb.add_argument("--fab", choices=["jlcpcb", "pcbway", "oshpark", "aisler"], help="board house for the BOM/CPL format")
+    fb.add_argument("--no-render", action="store_true")
+    fb.add_argument("--no-step", action="store_true")
+    fb.add_argument("--no-review", action="store_true")
+    fb.add_argument("--quality", choices=["basic", "high"], default="high", help="render quality")
+    fb.add_argument("--kicad", choices=["local", "docker"], help="force kicad-cli mode")
+    fb.add_argument("--json", action="store_true")
+    fb.set_defaults(func=cmd_fab)
 
     so = sub.add_parser("signoff", help="accept a reviewed board: every checklist item ticked and the board unchanged "
                                         "(writes <name>-signoff.json); --verify checks an existing sign-off")

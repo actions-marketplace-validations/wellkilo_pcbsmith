@@ -10,7 +10,8 @@ from pathlib import Path
 
 from .spec import Component, Design
 
-__all__ = ["write_bom", "write_cpl", "zip_dir", "jlc_rotation", "AssemblyLine", "assembly_lines", "bom_lines"]
+__all__ = ["write_bom", "write_cpl", "zip_dir", "jlc_rotation", "jlc_angle", "AssemblyLine", "assembly_lines",
+           "bom_lines", "board_lines", "write_board_bom", "write_board_cpl"]
 
 # Rotation corrections between KiCad library orientation and JLCPCB's part library, from the
 # community database used by JLCKicadTools / kicad-jlcpcb-tools. Always confirm in JLCPCB's
@@ -29,16 +30,20 @@ JLC_ROTATION_CORRECTIONS: list[tuple[str, float]] = [
 ]
 
 
-def jlc_rotation(c: Component) -> float:
-    name = c.footprint.name
+def jlc_angle(footprint_name: str, rot: float, bottom: bool) -> float:
+    """The rotation JLCPCB's placement expects for a footprint at KiCad angle ``rot``."""
     corr = 0.0
     for pat, off in JLC_ROTATION_CORRECTIONS:
-        if re.search(pat, name):
+        if re.search(pat, footprint_name):
             corr = off
             break
     # bottom-side parts: KiCad's orientation is mirrored about the y axis (same rule as kicad-jlcpcb-tools)
-    rot = (180 - c.rot) if c.bottom else c.rot
-    return (rot + corr) % 360
+    r = (180 - rot) if bottom else rot
+    return (r + corr) % 360
+
+
+def jlc_rotation(c: Component) -> float:
+    return jlc_angle(c.footprint.name, c.rot, c.bottom)
 
 
 @dataclass
@@ -131,6 +136,61 @@ def write_cpl(design: Design, path: Path) -> Path:
             # JLCPCB gets its library's rotation offsets, other fabs KiCad's own angle
             rot = jlc_rotation(c) if fab == "jlcpcb" else (((180 - c.rot) if c.bottom else c.rot) % 360)
             w.writerow([c.ref, f"{c.x:.4f}mm", f"{H - c.y:.4f}mm", "Bottom" if c.bottom else "Top", f"{rot:g}"])
+    return path
+
+
+def board_lines(parts, fab: str = "jlcpcb") -> tuple[list[tuple[list[str], object]], list[tuple[str, str]]]:
+    """BOM lines from the footprints of a KiCad board (kicadboard.BoardPart): grouped by value, footprint
+    and LCSC number; JLCPCB lines need an LCSC number. Returns (lines, [(ref, why left out)])."""
+    groups: dict[tuple, tuple[list[str], object]] = {}
+    skipped = []
+    for p in sorted(parts, key=lambda p: _natural(p.ref)):
+        if p.exclude_bom or p.ref.startswith("#") or p.footprint_name.startswith("MountingHole"):
+            continue
+        if p.dnp:
+            skipped.append((p.ref, "marked dnp (not fitted)"))
+            continue
+        if fab == "jlcpcb" and not p.lcsc:
+            skipped.append((p.ref, "no LCSC part number"))
+            continue
+        key = (p.value, p.footprint_name, p.lcsc)
+        groups.setdefault(key, ([], p))[0].append(p.ref)
+    return list(groups.values()), skipped
+
+
+def write_board_bom(parts, fab: str, path: Path) -> Path:
+    """The BOM of an edited KiCad board, in the fab's format (see write_bom)."""
+    lines, _ = board_lines(parts, fab)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if fab == "jlcpcb":
+            w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
+            for refs, p in lines:
+                w.writerow([p.value, ",".join(refs), p.footprint_name, p.lcsc])
+        else:
+            w.writerow(["Item #", "Designator", "Qty", "Manufacturer", "Mfg Part #", "Description / Value",
+                        "Package/Footprint", "Type", "LCSC Part #"])
+            for i, (refs, p) in enumerate(lines, 1):
+                w.writerow([i, ",".join(refs), len(refs), "", "", p.value, p.footprint_name,
+                            "THT" if p.through_hole else "SMD", p.lcsc])
+    return path
+
+
+def write_board_cpl(parts, fab: str, origin: tuple[float, float], path: Path) -> Path:
+    """The placement file of an edited KiCad board: positions from the drill/place ``origin`` (+y up),
+    JLCPCB's rotation corrections or KiCad's angle -- the same rules as write_cpl."""
+    lines, _ = board_lines(parts, fab)
+    refs = {r for rs, _p in lines for r in rs}
+    ox, oy = origin
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+        for p in sorted(parts, key=lambda p: _natural(p.ref)):
+            if p.ref not in refs or p.exclude_pos:
+                continue
+            rot = jlc_angle(p.footprint_name, p.rot, p.bottom) if fab == "jlcpcb" else \
+                (((180 - p.rot) if p.bottom else p.rot) % 360)
+            w.writerow([p.ref, f"{p.x - ox:.4f}mm", f"{oy - p.y:.4f}mm", "Bottom" if p.bottom else "Top", f"{rot:g}"])
     return path
 
 

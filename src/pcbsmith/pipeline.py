@@ -220,6 +220,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     out = out.resolve()
     report = BuildReport(name=design.name, ok=False, out_dir=str(out), warnings=list(design.warnings))
     report.tool = {"pcbsmith": __version__, "kicad_libraries": str(lib.share), "spec_sha256": _spec_hash(spec)}
+    if design.source:                     # `pcbsmith fab` finds the spec again from here
+        report.tool["spec"] = str(Path(design.source).resolve())
     scope = assess(design)
     report.scope = scope.to_dict()
     for f in scope.flags:
@@ -505,7 +507,7 @@ def _spec_hash(spec) -> str:
 
 
 def _write_review(design: Design, report: BuildReport, out: Path, board_path: Path, sch_path: Path | None,
-                  tracks: list, vias: list, scope) -> None:
+                  tracks: list, vias: list, scope, extra: list | None = None) -> None:
     """<name>-review.md / -review.html (the checklist), -polarity.svg, -bringup.md. Ticks of an earlier
     review survive when the board did not change (same fingerprint)."""
     from .checklist import (
@@ -525,7 +527,7 @@ def _write_review(design: Design, report: BuildReport, out: Path, board_path: Pa
     report.outputs["polarity_svg"] = f"{name}-polarity.svg"
     fp = board_fingerprint([board_path] + ([sch_path] if sch_path else []))
     rep = asdict(report)
-    sheet = build_sheet(design, tracks, vias, report=rep, scope=scope)
+    sheet = build_sheet(design, tracks, vias, report=rep, scope=scope, extra=extra)
     sheet.fingerprint = fp
     md_path = out / f"{name}-review.md"
     ticks: dict[str, bool] = {}

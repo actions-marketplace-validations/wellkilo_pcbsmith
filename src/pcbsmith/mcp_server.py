@@ -102,6 +102,18 @@ TOOLS = [
             "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},
             "required": ["spec"]},
     },
+    {
+        "name": "pcbsmith_fab",
+        "description": "After the user edited the board in KiCad: make the fab files (Gerbers, BOM, CPL, STEP, "
+                       "renders), run DRC/ERC and rewrite the review checklist from the KiCad board as it is now -- "
+                       "nothing is placed or routed again (pcbsmith_build would undo their edits). Lists what was "
+                       "changed in KiCad; a changed board needs a new review and sign-off by the user.",
+        "inputSchema": {"type": "object", "properties": {
+            "target": {"type": "string", "description": "the build folder (build/<name>) or a .kicad_pcb"},
+            "spec": {"type": "string", "description": "path of the spec the board came from (default: the one "
+                                                      "recorded by the build)"}},
+            "required": ["target"]},
+    },
 ]
 
 
@@ -240,6 +252,18 @@ def call_tool(name: str, args: dict) -> list[dict]:
                     content.append({"type": "image", "data": base64.b64encode(p.read_bytes()).decode(),
                                     "mimeType": "image/png"})
         return content
+    if name == "pcbsmith_fab":
+        from .refab import FabOptions, fab_board
+        from .spec import DesignError
+        try:
+            rep = fab_board(str(args["target"]), spec=args.get("spec"), options=FabOptions(render_quality="basic"))
+        except DesignError as e:
+            return [_text({"ok": False, "stage": "spec", "errors": e.errors, "warnings": e.warnings})]
+        except FileNotFoundError as e:
+            return [_text({"ok": False, "stage": "fab", "errors": [str(e)]})]
+        d = asdict(rep)
+        d["parts"].pop("placement", None)
+        return [_text(d)]
     if name == "pcbsmith_stock":
         from .fab import assembly_lines
         from .kicadlib import KiCadLibrary

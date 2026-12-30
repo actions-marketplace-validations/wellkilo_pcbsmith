@@ -186,6 +186,16 @@ reviewed design. Each build helps the person who signs it off:
 
   The sign-off belongs to one board: a fingerprint of its KiCad board and schematic. Rebuilding an unchanged
   spec keeps it; moving a part, a track or a value starts a fresh checklist.
+* **Fixed it in KiCad?** Reviews often end with a few edits in KiCad — a part nudged, a track widened. Rebuilding
+  from the spec would place and route from scratch and lose them, so instead:
+
+  ```bash
+  pcbsmith fab build/my-board     # DRC/ERC, Gerbers, BOM/CPL, STEP and the review from the board as edited
+  ```
+
+  Nothing is placed or routed again and the board file is not touched. The new checklist starts with what was
+  changed in KiCad (moved parts, new values, added parts, rerouted copper) — including the classic slip of a
+  new value whose LCSC number still orders the old part.
 * **Locked builds**: pin the version the board was reviewed with — in the spec (`pcbsmith: "0.5"`, another
   version refuses to build it), with pip (`pcbsmith==0.5.0`) or the whole toolchain by image digest — so an
   upgrade can never re-route a signed-off board. Keep the spec in git and let CI build it:
@@ -270,7 +280,8 @@ claude mcp add pcbsmith -- pcbsmith mcp
 
 Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
-`pcbsmith_stock` (live JLCPCB availability of the BOM).
+`pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
+edited in KiCad).
 
 **Any agent with a shell** — the CLI is the API: `pcbsmith schema`, `pcbsmith check spec.yaml --json`,
 `pcbsmith build spec.yaml --json`.
@@ -350,6 +361,7 @@ catches what ERC cannot:
 | command | what it does |
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, STEP, renders, the review checklist and bring-up plan, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
+| `pcbsmith fab BUILD_DIR` | after editing the board in KiCad: DRC/ERC, Gerbers, BOM, CPL, STEP, renders and the review from the board as it is — nothing placed or routed again; lists what changed in KiCad |
 | `pcbsmith signoff BUILD_DIR --by NAME` | accept a reviewed board: every checklist item ticked and the board unchanged → `<name>-signoff.json` (`--verify` checks it, e.g. in CI) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it; `--watch` redraws it on every save, with a self-reloading preview page) |
 | `pcbsmith import board.kicad_sch` | turn a schematic you drew in KiCad into a spec (parts, footprints, LCSC numbers, nets, `near:` hints for decoupling caps) — then let pcbsmith place and route it |
@@ -435,7 +447,7 @@ reviewed and signed off before it is ordered (see [From draft to production](#fr
 - [x] rules for more fabs: PCBWay, OSH Park and AISLER next to JLCPCB (`board.fab`)
 - [x] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
 - [x] production review: per-board checklist, scope check, `pcbsmith signoff`, bring-up plan, STEP, locked builds
-- [ ] fab files, checks and the review from a KiCad board you edited after the review (no re-placing or re-routing)
+- [x] fab files, checks and the review from a KiCad board you edited after the review (`pcbsmith fab`)
 - [ ] net currents in the spec (`currents: {VMOT: 3}`) sizing the copper, and high-voltage clearance classes
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).

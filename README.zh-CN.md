@@ -147,6 +147,15 @@ pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画
 
   签核只对应一块确定的板子：KiCad 板子和原理图的指纹。规格没变时重新构建，签核依然有效；挪了一个元件、
   一根走线或改了一个阻值，清单就会重新开始。
+* **在 KiCad 里改过了？** 审查之后常常要在 KiCad 里动几处——挪一下元件、加宽一根走线。从规格重新构建会从头
+  布局布线、把这些修改冲掉，所以改用：
+
+  ```bash
+  pcbsmith fab build/my-board     # 直接从改过的板子做 DRC/ERC、Gerber、BOM/CPL、STEP 和审查清单
+  ```
+
+  不会重新布局布线，也不会改动板子文件。新的清单第一项就是"在 KiCad 里改了什么"（挪动的元件、改过的值、
+  新加的元件、重新走的线），连"改了阻值却忘了换立创编号、贴片还是会贴旧值"这种常见失误也会指出来。
 * **锁定版本、可复现构建**：把审查时用的版本锁住——写在规格里（`pcbsmith: "0.5"`，换了版本会拒绝构建）、
   用 pip 锁定（`pcbsmith==0.5.0`），或者按镜像 digest 锁定整套工具链——这样工具升级永远不会把签核过的板子
   重新布一遍线。把规格放进 Git，让 CI 来构建：
@@ -251,6 +260,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 | 命令 | 作用 |
 |---|---|
 | `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、STEP、渲染图、审查清单和上电调试步骤、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
+| `pcbsmith fab BUILD_DIR` | 在 KiCad 里改过板子之后：直接从当前的板子做 DRC/ERC、Gerber、BOM、CPL、STEP、渲染图和审查清单，不重新布局布线，并列出在 KiCad 里改了什么 |
 | `pcbsmith signoff BUILD_DIR --by NAME` | 签核审查过的板子：清单全部勾选且板子没有变化 → `<name>-signoff.json`（`--verify` 用来检查，比如在 CI 里） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
 | `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索（`parts show 库:名称` 可查看任意 KiCad 符号的引脚） |
@@ -287,7 +297,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 支持更多工厂：嘉立创之外还有 PCBWay、OSH Park、AISLER（`board.fab`）
 - [x] BGA 扇出，以及并行总线（SDRAM、RGB 屏）的等长组
 - [x] 量产审查：每块板子的审查清单、范围检查、`pcbsmith signoff` 签核、上电调试步骤、STEP、锁定版本的构建
-- [ ] 审查后在 KiCad 里改过的板子：直接从它生成生产文件、检查和审查清单（不重新布局布线）
+- [x] 审查后在 KiCad 里改过的板子：直接从它生成生产文件、检查和审查清单（`pcbsmith fab`）
 - [ ] 在规格里写网络电流（`currents: {VMOT: 3}`）自动加宽铜皮，以及高压网络的电气间隙规则
 
 ## 开源协议

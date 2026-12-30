@@ -793,9 +793,10 @@ def _bringup(x: _Ctx, sheet_items: list[Item]) -> list[tuple[str, list[str]]]:
 # ----------------------------------------------------------------------------- the sheet
 
 def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = None,
-                scope: Scope | None = None) -> Sheet:
+                scope: Scope | None = None, extra: list[Item] | None = None) -> Sheet:
     """The review checklist for a placed (and, from the CLI, routed) design. ``report`` (the build
-    report as a dict) adds the DRC/ERC results and the output file names."""
+    report as a dict) adds the DRC/ERC results and the output file names; ``extra`` items go first in
+    their sections (`pcbsmith fab`: what changed in KiCad)."""
     x = _Ctx(design, tracks, vias)
     scope = scope or assess(design)
     items: list[Item] = []
@@ -880,6 +881,9 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
     items.append(Item("order.files", "order", "Order exactly these files",
                       "Upload the Gerber zip, BOM and CPL of this build: a rebuild can move parts and tracks, and the "
                       "review would no longer match.", "check"))
+    for it in reversed(extra or []):            # first in its section
+        at = next((i for i, o in enumerate(items) if o.section == it.section), len(items))
+        items.insert(at, it)
     sheet = Sheet(design.name, scope, items)
     sheet.bringup = _bringup(x, items)
     return sheet
