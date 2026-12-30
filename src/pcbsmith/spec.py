@@ -506,11 +506,40 @@ def check_tool_pin(pin, running: str | None = None) -> str | None:
             f"ghcr.io/wellkilo/pcbsmith:{want} image), or update the pin and review the board again")
 
 
+def _shape_check(data: dict) -> dict:
+    """The sections everything else builds on must have the right shape before `matrix:`, `ring:` and
+    `test_points:` add to them: parts and nets mappings (a net given as one string of pins becomes a list),
+    lists where lists go."""
+    errors = []
+    for key, what in (("parts", "parts: a mapping of reference -> part, e.g. R1: {part: resistor, value: 1k}"),
+                      ("nets", "nets: a mapping of net name -> list of pins, e.g. GND: [U1.GND, C1.2]"),
+                      ("board", "board: a mapping, e.g. {size: [40, 30]}"),
+                      ("rules", "rules: a mapping, e.g. {track: 0.25}")):
+        if data.get(key) is not None and not isinstance(data[key], dict):
+            errors.append(what)
+    for key in ("power_nets",):
+        if data.get(key) is not None and not isinstance(data[key], (list, str)):
+            errors.append(f"{key}: a list of net names, e.g. [VBAT, VIN_12V]")
+    for name, members in (data.get("nets") if isinstance(data.get("nets"), dict) else {}).items():
+        if not isinstance(members, (list, tuple, str)):
+            errors.append(f"nets.{name}: expected a list like [U1.VCC, C1.1]")
+    if errors:
+        raise DesignError(errors)
+    if isinstance(data.get("power_nets"), str):
+        data = {**data, "power_nets": [data["power_nets"]]}
+    nets = data.get("nets")
+    if nets and any(isinstance(v, str) for v in nets.values()):
+        data = {**data, "nets": {k: ([m for m in re.split(r"[\s,]+", v) if m] if isinstance(v, str) else v)
+                                 for k, v in nets.items()}}
+    return data
+
+
 def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
                 parts: PartLibrary | None = None) -> Design:
     data, path = load_spec_dict(source)
     kicad = kicad or KiCadLibrary()
     parts = parts or PartLibrary()
+    data = _shape_check(data)
     from .keyboard import expand_matrix
     from .patterns import expand_ring, expand_test_points
     data, errors, warnings = expand_matrix(data)       # `matrix:` -> switches, diodes, row/col nets
@@ -643,7 +672,11 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     board.corner_radius = _num(b.get("corner_radius", 0), "board.corner_radius", errors) or 0.0
     board.ground_pour = bool(b.get("ground_pour", True))
     board.pin_labels = bool(b.get("pin_labels", True))
-    for i, cut in enumerate(b.get("cutouts") or []):
+    cutouts = b.get("cutouts") or []
+    if not isinstance(cutouts, list):
+        errors.append("board.cutouts: a list, e.g. [{circle: [20, 15, 4]}]")
+        cutouts = []
+    for i, cut in enumerate(cutouts):
         try:
             if isinstance(cut, dict) and "circle" in cut:
                 cx, cy, r = (float(v) for v in cut["circle"])

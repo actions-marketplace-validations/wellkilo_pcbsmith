@@ -47,11 +47,11 @@ def expand_ring(data: dict) -> tuple[dict, list[str], list[str]]:
         return data, ["ring.count: how many parts, 2 to 120"], warnings
     if not radius or radius <= 0:
         return data, ["ring.radius: radius of the circle in mm"], warnings
-    board = data.get("board") or {}
+    board = data.get("board") if isinstance(data.get("board"), dict) else {}
     center = r.get("center")
     if center is None:
         size = board.get("size") or ([board["diameter"]] * 2 if board.get("diameter") else None)
-        if not (isinstance(size, (list, tuple)) and len(size) == 2):
+        if not (isinstance(size, (list, tuple)) and len(size) == 2 and all(_num(v) for v in size)):
             return data, ["ring.center: [x, y] in mm (or give board.size / diameter, then it is the middle)"], warnings
         center = [float(size[0]) / 2, float(size[1]) / 2]
     try:
@@ -62,7 +62,9 @@ def expand_ring(data: dict) -> tuple[dict, list[str], list[str]]:
     clockwise = bool(r.get("clockwise", True))
     turn = bool(r.get("rotate", True))
     prefix = str(r.get("ref", "D"))
-    first_ref = int(r.get("ref_start", 1))
+    first_ref, cap_n = r.get("ref_start", 1), r.get("cap_ref_start", 1)
+    if not (isinstance(first_ref, int) and isinstance(cap_n, int) and first_ref >= 1 and cap_n >= 1):
+        return data, ["ring.ref_start / ring.cap_ref_start: the first number, e.g. 1 for D1 / C1"], warnings
     parts = dict(data.get("parts") or {})
     nets = {str(k): list(v) if isinstance(v, (list, tuple)) else v for k, v in (data.get("nets") or {}).items()}
     power = r.get("power") or {}
@@ -78,7 +80,6 @@ def expand_ring(data: dict) -> tuple[dict, list[str], list[str]]:
     if dec is not None and (not isinstance(dec, dict) or not dec.get("pin") or ground is None):
         errors.append("ring.decouple: {value: 100nF, pin: VDD} and a ground net in ring.power")
         dec = None
-    cap_n = int(r.get("cap_ref_start", 1))
     block = r.get("block")
     refs = []
     for i in range(count):

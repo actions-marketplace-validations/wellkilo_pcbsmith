@@ -13,7 +13,7 @@ from pathlib import Path
 from .board import BoardWriter, write_project, write_rules
 from .diffpair import kicad_offsets, match_groups, match_pairs
 from .dsn import read_ses, track_length, write_dsn
-from .fab import assembly_lines, write_bom, write_cpl, write_testpoints, zip_dir
+from .fab import TWO_SIDED_NOTE, assembly_lines, bottom_assembly, write_bom, write_cpl, write_testpoints, zip_dir
 from .fanout import fan_out
 from .kicad import DrcReport, KiCadCli
 from .kicadlib import KiCadLibrary
@@ -497,6 +497,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     elif opt.fab and design.fab.assembly and design.board.fab != "jlcpcb":
         report.advice.append(f"Before ordering assembly, check part rotations in {design.fab.name}'s placement preview "
                              f"(the CPL carries KiCad's angles).")
+    if opt.fab and design.board.fab == "jlcpcb" and (under := bottom_assembly(design)):
+        report.advice.append(f"{ref_ranges(under)} {TWO_SIDED_NOTE}.")
     if opt.review:
         with _stage(report, "review"):
             log("writing the production review checklist")

@@ -94,3 +94,18 @@ def test_ordering_steps_in_the_report():
     assert "## Ordering from OSH Park" in md and "oshpark.com" in md and "x-gerbers.zip" in md
     rep.board["fab"] = "jlcpcb"
     assert "jlcpcb.com" in render_markdown(rep)
+
+
+def test_bottom_assembly(kicad_lib):
+    """SMD parts to place on both sides mean JLCPCB's Standard PCBA; test pads and THT parts do not count."""
+    import copy
+
+    from pcbsmith.fab import bottom_assembly
+    spec = copy.deepcopy(SPEC)
+    assert bottom_assembly(load_design(spec, kicad=kicad_lib)) == []
+    spec["parts"]["R1"]["side"] = "bottom"
+    spec["test_points"] = {"nets": [next(iter(spec["nets"]))], "side": "bottom"}
+    assert bottom_assembly(load_design(spec, kicad=kicad_lib)) == ["R1"]
+    spec["parts"] = {r: {**p, "side": "bottom"} for r, p in spec["parts"].items() if r != "J1"}
+    spec["nets"] = {n: [m for m in pins if not m.startswith("J1.")] for n, pins in spec["nets"].items()}
+    assert bottom_assembly(load_design(spec, kicad=kicad_lib)) == []          # all on one side: Economic

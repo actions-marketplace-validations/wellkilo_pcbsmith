@@ -46,6 +46,16 @@
   and points out the basic equivalent of an extended resistor or capacitor (no loading fee). Suggestions to confirm,
   never swapped silently.
 
+- **Two-sided assembly costs more**: when parts would be placed on both sides, the report says so -- JLCPCB does that
+  only with Standard PCBA (a stencil and setup per side, several times the Economic one-side price) -- and how to
+  avoid it (move them on top, or `dnp` to fit them by hand). Test pads and through-hole parts do not count.
+
+### Robustness
+- A spec of the wrong shape anywhere -- `parts:` or `nets:` that are not mappings, a net that is a number, a header
+  `count: near`, a ring with a broken `ref_start`, `cutouts` that is not a list -- is an error that says what to
+  write, never a Python traceback (found by mutating every example a few thousand times). A net may also be written
+  as one string of pins (`GND: "U1.GND C1.2"`) when `matrix:`, `ring:` or `test_points:` add to it.
+
 ### Examples
 - `esp32c3-weather` (the flagship) now does what the review asks for: a USBLC6-2SC6 protects the USB data lines right
   next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still

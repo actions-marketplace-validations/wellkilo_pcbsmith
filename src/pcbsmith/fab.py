@@ -81,6 +81,21 @@ def assembly_lines(design: Design) -> tuple[list[AssemblyLine], list[tuple[str, 
     return list(groups.values()), skipped
 
 
+def bottom_assembly(design: Design) -> list[str]:
+    """Parts the fab would place on the bottom when there are parts to place on top as well -- a second
+    assembly side, which JLCPCB only does with its Standard PCBA service (one stencil and setup per side)."""
+    lines, _ = assembly_lines(design)
+    refs = [r for ln in lines for r in ln.refs]
+    smd = [design.components[r] for r in refs if not design.components[r].both_sides]
+    bottom = sorted((c.ref for c in smd if c.bottom), key=_natural)
+    return bottom if bottom and any(not c.bottom for c in smd) else []
+
+
+TWO_SIDED_NOTE = ("on the bottom while other parts are on top: JLCPCB places both sides only with Standard PCBA (a "
+                  "stencil and setup per side, several times the Economic one-side price) -- put them on top if "
+                  "they fit, or mark them `dnp` to fit by hand")
+
+
 def bom_lines(design: Design) -> list[tuple[list[str], Component]]:
     """Every part to fit (not mechanical, not dnp), grouped by value, footprint and part number --
     for fabs that source parts themselves, so parts without an LCSC number are listed too."""

@@ -532,7 +532,7 @@ def cmd_stock(a) -> int:
                 if code:
                     lines.append((code, [r.strip() for r in row.get("Designator", "").split(",")], row.get("Comment", "")))
     else:
-        from .fab import assembly_lines
+        from .fab import TWO_SIDED_NOTE, assembly_lines, bottom_assembly
         from .kicadlib import KiCadLibrary
         from .spec import DesignError, load_design
         try:
@@ -543,6 +543,8 @@ def cmd_stock(a) -> int:
             return 2
         lines = [(ln.lcsc, ln.refs, ln.value) for ln in assembly_lines(d)[0]]
     res = check_stock(lines, quantity=a.quantity)
+    if not a.source.endswith(".csv") and (under := bottom_assembly(d)):
+        res["two_sided"] = f"{', '.join(under)} {TWO_SIDED_NOTE}"
     if a.json:
         _print_json(res)
     else:
@@ -559,6 +561,8 @@ def cmd_stock(a) -> int:
             print(f"✗ {p}")
         for p in res.get("suggestions", []):
             print(f"  ! {p}")
+        if res.get("two_sided"):
+            print(f"  ! {res['two_sided']}")
         if any(r.get("alternatives") for r in res["lines"]):
             print("  stand-ins are suggestions: check the datasheet, then set `lcsc:` on the part in the spec")
     return 0 if res["ok"] else 1

@@ -64,6 +64,33 @@ def test_spec_errors_are_collected(kicad_lib):
     assert "reference must be letters" in msg and "is not REF.PIN" in msg
 
 
+@pytest.mark.parametrize("patch, expect", [
+    ({"parts": "R1"}, "parts: a mapping"),
+    ({"nets": ["GND"]}, "nets: a mapping"),
+    ({"nets": {"GND": 5}}, "nets.GND: expected a list"),
+    ({"board": "0603"}, "board: a mapping"),
+    ({"power_nets": 3.3}, "power_nets: a list"),
+    ({"parts": {"J1": {"part": "header", "count": "near"}}}, "whole numbers"),
+    ({"ring": {"part": "ws2812b", "count": 8, "radius": 10, "ref_start": "x"}}, "ring.ref_start"),
+    ({"ring": {"part": "ws2812b", "count": 8, "radius": 10}, "board": {"size": [None, 30]}}, "ring.center"),
+])
+def test_malformed_specs_give_errors(kicad_lib, patch, expect):
+    """Wrong shapes anywhere in a spec are errors that say what to write -- never a traceback (found by
+    mutating the examples)."""
+    spec = {**tiny_spec(), **patch}
+    with pytest.raises(DesignError) as ei:
+        load_design(spec, kicad=kicad_lib)
+    assert any(expect in e for e in ei.value.errors), ei.value.errors
+
+
+def test_net_as_one_string(kicad_lib):
+    spec = tiny_spec()
+    spec["nets"] = {k: " ".join(v) for k, v in spec["nets"].items()}
+    spec["test_points"] = ["VIN"]
+    d = load_design(spec, kicad=kicad_lib)
+    assert ("TP1", "1") in d.nets["VIN"].pins and len(d.nets["LED"].pins) == 2
+
+
 def test_pad_in_two_nets(kicad_lib):
     spec = tiny_spec()
     spec["nets"]["OOPS"] = ["R1.1", "D1.A"]

@@ -317,6 +317,9 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 量产审查：每块板子的审查清单、范围检查、`pcbsmith signoff` 签核、上电调试步骤、STEP、锁定版本的构建
 - [x] 审查后在 KiCad 里改过的板子：直接从它生成生产文件、检查和审查清单（`pcbsmith fab`）
 - [x] 在规格里写网络电流（`currents: {VMOT: 3}`）自动加宽铜皮，以及高压网络的电气间隙（IPC-2221B）
+- [x] 测试点和顶针测试治具（`test_points:`、`pcbsmith jig`）
+- [x] 审查清单检查接口保护、LED 电流、LDO 发热、晶振负载电容、I2C 地址和固件烧录方式
+- [x] 比较两个版本改了什么（`pcbsmith diff`），缺货元件给出有库存的替代料
 
 ## 开源协议
 

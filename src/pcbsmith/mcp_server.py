@@ -309,7 +309,7 @@ def call_tool(name: str, args: dict) -> list[dict]:
             return [_text({"ok": False, "errors": [str(e)]})]
         return [_text({"ok": True, "spec": text, "notes": notes})]
     if name == "pcbsmith_stock":
-        from .fab import assembly_lines
+        from .fab import TWO_SIDED_NOTE, assembly_lines, bottom_assembly
         from .kicadlib import KiCadLibrary
         from .lcsc import check_stock
         from .spec import DesignError, load_design
@@ -318,7 +318,10 @@ def call_tool(name: str, args: dict) -> list[dict]:
         except DesignError as e:
             return [_text({"ok": False, "errors": e.errors})]
         lines = [(ln.lcsc, ln.refs, ln.value) for ln in assembly_lines(d)[0]]
-        return [_text(check_stock(lines, quantity=int(args.get("quantity", 5))))]
+        res = check_stock(lines, quantity=int(args.get("quantity", 5)))
+        if under := bottom_assembly(d):
+            res["two_sided"] = f"{', '.join(under)} {TWO_SIDED_NOTE}"
+        return [_text(res)]
     raise KeyError(f"unknown tool {name}")
 
 

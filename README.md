@@ -480,6 +480,9 @@ reviewed and signed off before it is ordered (see [From draft to production](#fr
 - [x] production review: per-board checklist, scope check, `pcbsmith signoff`, bring-up plan, STEP, locked builds
 - [x] fab files, checks and the review from a KiCad board you edited after the review (`pcbsmith fab`)
 - [x] net currents in the spec (`currents: {VMOT: 3}`) sizing the copper, and high-voltage clearances (IPC-2221B)
+- [x] test pads and a pogo-pin test fixture (`test_points:`, `pcbsmith jig`)
+- [x] the review checks protection, LED currents, LDO heat, crystal load caps, I2C addresses and programming access
+- [x] what changed between two revisions (`pcbsmith diff`), stand-ins for parts that are out of stock
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

@@ -199,8 +199,10 @@ class PartLibrary:
             if count is None:
                 raise PartError(f"{ref}: {key} needs `count:` (number of pins)")
             lo, hi = e.get("count_range", [1, 40])
-            rows = int(entry.get("rows", 1))
-            count = int(count)
+            try:
+                rows, count = int(entry.get("rows", 1)), int(count)
+            except (TypeError, ValueError):
+                raise PartError(f"{ref}: `count:` (pins) and `rows:` (1 or 2) are whole numbers") from None
             if rows not in (1, 2):
                 raise PartError(f"{ref}: rows must be 1 or 2")
             per_row = count // rows if rows == 2 else count
