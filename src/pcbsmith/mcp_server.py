@@ -77,8 +77,12 @@ TOOLS = [
     {
         "name": "pcbsmith_build",
         "description": "Place, autoroute, DRC-check and export a board (KiCad schematic + PCB, Gerbers, JLCPCB "
-                       "BOM/CPL, 3D renders). Takes 15-60 s for simple boards, minutes for dense QFN boards. "
-                       "Returns the build report; set include_image to see the rendered board.",
+                       "BOM/CPL, STEP, 3D renders) plus a production review checklist. Takes 15-60 s for simple "
+                       "boards, minutes for dense QFN boards. Returns the build report; set include_image to see the "
+                       "rendered board. report.scope says whether the board needs an engineer's layout (mains, "
+                       "switching power, high-speed, precision analog, RF); report.review lists what a person must "
+                       "check before ordering -- tell the user about both and point them to <name>-review.html. "
+                       "Never tick that checklist or run `pcbsmith signoff` for the user: sign-off is theirs.",
         "inputSchema": {"type": "object", "properties": {
             "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"},
             "out_dir": {"type": "string", "description": "output directory (default: build/<name>)"},
@@ -259,7 +263,9 @@ def _handle(msg: dict) -> dict | None:
                   "capabilities": {"tools": {"listChanged": False}},
                   "serverInfo": {"name": "pcbsmith", "version": __version__},
                   "instructions": "Design PCBs from a YAML spec. Call pcbsmith_spec_reference first, "
-                                  "pcbsmith_check while editing, pcbsmith_build to produce the board."}
+                                  "pcbsmith_check while editing, pcbsmith_build to produce the board. The board is a "
+                                  "draft until an engineer reviews it: relay report.scope and report.review (the "
+                                  "<name>-review.html checklist) to the user, and leave the sign-off to them."}
     elif method == "tools/list":
         result = {"tools": TOOLS}
     elif method == "tools/call":

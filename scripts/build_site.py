@@ -281,6 +281,9 @@ def llms_txt() -> None:
 - Write a spec, then `pcbsmith check board.yaml --json` (fast, fix every error) and
   `pcbsmith build board.yaml --json` (placement, routing, DRC/ERC, fab files)
 - MCP server: `claude mcp add pcbsmith -- pcbsmith mcp`; Claude Code skill in skills/pcbsmith
+- The board is a draft until a person signs it off: tell the user what `scope` and `review` in the
+  report say and point them to build/<name>/<name>-review.html (the checklist for this board); the
+  sign-off (`pcbsmith signoff`) is theirs. For production, pin the version in the spec: `pcbsmith: "0.5"`.
 
 ## Docs
 

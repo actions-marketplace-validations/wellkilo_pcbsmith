@@ -34,6 +34,8 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
    └──────────────────── report.json（错误 + 可以直接照做的修改建议）◄────────────────────┘
 ```
 
+* **为审查而生**：每块板子都带一份量身生成的审查清单（电源树、上下拉电阻、去耦距离、载流能力、极性、封装、贴片角度）、
+  一个判断是否需要工程师介入的范围检查、上电调试步骤和 `pcbsmith signoff` 签核，见[从初稿到量产](#从初稿到量产)。
 * **为 Agent 设计**：每条错误都写明该怎么改；设计检查会指出 ERC 发现不了的问题（USB-C CC 电阻、去耦电容、
   I2C 上拉、晶振负载电容、没有任何来源的电源网络）；所有命令支持 `--json`；MCP 服务器的构建工具会把渲染图直接返回给模型看。
 * **真实元件**：精选库里的每个料号都在立创商城和嘉立创接口上核对过（含基础库/扩展库标记），
@@ -102,10 +104,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@main          # KiCad 10 + Freerouting + pcbsmith（Docker 镜像）
-        with: {spec: hardware/board.yaml}     # 也可以加 args: "--layers 4" 等参数
-      - uses: actions/upload-artifact@v4
-        with: {name: board, path: build/}
+      - uses: wellkilo/pcbsmith@v0.5.0        # KiCad 10 + Freerouting + pcbsmith 0.5.0（Docker 镜像）
+        with: {spec: hardware/board.yaml}     # 也可以加 args: "--layers 4" 等参数；输出自动保存为 artifact
 ```
 
 只装了 Docker 也可以直接用打包好的镜像（内含 KiCad 10、Freerouting 和 pcbsmith）：
@@ -124,6 +124,43 @@ docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbs
 4. 付款前看一眼贴片预览：元件角度已经按嘉立创的库做了校正，但下单前检查一遍是好习惯（构建报告也会提醒）。
 
 </details>
+
+## 从初稿到量产
+
+pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画图和连线已经完成，但还不是经过审查的设计。
+每次构建都会帮负责签核的人把关：
+
+* **这块板子适合用 pcbsmith 吗？** pcbsmith 面向低风险、标准化的板子：测试治具、转接板、传感器板、MCU 最小系统
+  载体板（ESP32、RP2040、STM32、CH32）、灯板、键盘。每次构建都会检查（报告里的 `scope`），遇到需要工程师亲自
+  画版图的情况会明确指出：市电或 60 V 以上的电压（30–60 V 要注意电气间隙）、2 A 以上的开关电源和其他功率级、
+  高速接口（DDR、PCIe、MIPI、HDMI、USB 3、以太网）、精密模拟前端、自己画射频电路。
+* **为这块板子量身生成的审查清单**：`build/<name>/<name>-review.html`（以及 `.md`）列出要在 KiCad 里逐项检查的
+  内容，并附上 pcbsmith 找到和测出来的数据：电源树（电源 → 稳压器 → 电源轨，以及每条轨上的负载和电容）、每个
+  上拉/下拉电阻及阻值、复位/使能/启动电路、每个电源引脚到最近去耦电容的距离、电源走线和过孔的载流能力、晶振和
+  天线区域、所有有极性的元件、安装孔和接插件位置、不是来自 pcbsmith 已验证元件库的芯片引脚分配、从立创导入的
+  封装，以及要在嘉立创 SMT 预览里核对角度的元件。逐项勾选后：
+
+  ```bash
+  pcbsmith signoff build/my-board --by "张工"         # 全部勾选且板子没变 → my-board-signoff.json
+  pcbsmith signoff build/my-board --verify           # 比如在 CI 里、下单前检查
+  ```
+
+  签核只对应一块确定的板子：KiCad 板子和原理图的指纹。规格没变时重新构建，签核依然有效；挪了一个元件、
+  一根走线或改了一个阻值，清单就会重新开始。
+* **锁定版本、可复现构建**：把审查时用的版本锁住——写在规格里（`pcbsmith: "0.5"`，换了版本会拒绝构建）、
+  用 pip 锁定（`pcbsmith==0.5.0`），或者按镜像 digest 锁定整套工具链——这样工具升级永远不会把签核过的板子
+  重新布一遍线。把规格放进 Git，让 CI 来构建：
+
+  ```yaml
+  - uses: wellkilo/pcbsmith@v0.5.0          # 0.5.0 的镜像；`version: sha256:…` 可以逐比特锁定
+    with: {spec: hardware/board.yaml, require-signoff: true}
+  ```
+
+  所有输出（Gerber、BOM、CPL、STEP、渲染图、审查清单）都会保存为 workflow artifact，`report.json` 记录了
+  工具链：pcbsmith 版本、KiCad 镜像 digest、Freerouting 的哈希和规格的哈希。
+* **小批量试产（EVT）**：先打 5 片、贴 2 片，再按 `<name>-bringup.md` 上电调试：先目检，上电前量各电源轨对地
+  电阻，用限流电源第一次上电，量各路电压和测量点，怎么烧录程序。`<name>-polarity.svg` 标出了每个 1 脚、
+  阴极和正极，`<name>.step` 可以直接交给做外壳的同事。
 
 ## 在 AI Agent 里使用
 
@@ -213,7 +250,8 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 
 | 命令 | 作用 |
 |---|---|
-| `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、渲染图、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
+| `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、STEP、渲染图、审查清单和上电调试步骤、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
+| `pcbsmith signoff BUILD_DIR --by NAME` | 签核审查过的板子：清单全部勾选且板子没有变化 → `<name>-signoff.json`（`--verify` 用来检查，比如在 CI 里） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
 | `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索（`parts show 库:名称` 可查看任意 KiCad 符号的引脚） |
 | `pcbsmith parts lcsc C2040` | 实时查询立创/嘉立创：型号、封装、基础/扩展库、库存 |
@@ -226,7 +264,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 
 最多六层。差分对按段并行耦合布线，某一段放不下（空间不够，或两端极性相反需要交叉）时退回到逐根布线 + 等长补偿；
 阻抗是解析公式的估算值。USB 2.0、CAN、RS-485 和中低速 LVDS 没问题，DDR、PCIe、射频匹配网络不行（需要保证阻抗请在嘉立创下单时选阻抗管控）。
-板框支持矩形、圆形和多边形，板内可开圆形、矩形或多边形孔（暂不支持金属化槽孔），BGA 能自动扇出到板厂最小标准过孔能放进焊球间隙的球距（1.0 mm；嘉立创四层及以上 0.8 mm），更细的 BGA 需要盘中孔，pcbsmith 暂不支持。自动布线是很好的起点，电源类和安全相关的设计请人工复核。
+板框支持矩形、圆形和多边形，板内可开圆形、矩形或多边形孔（暂不支持金属化槽孔），BGA 能自动扇出到板厂最小标准过孔能放进焊球间隙的球距（1.0 mm；嘉立创四层及以上 0.8 mm），更细的 BGA 需要盘中孔，pcbsmith 暂不支持。自动布线是很好的起点，但不是成品：pcbsmith 不做安规（爬电距离、隔离）、功率级、信号完整性、精密模拟和射频版图——范围检查会指出这类板子，而且每块板子下单前都应该经过审查和签核（见[从初稿到量产](#从初稿到量产)）。
 
 ## 路线图
 
@@ -248,6 +286,9 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 网页版也能布线：页面内运行的网格布线器（作为 Freerouting 之外的预览）
 - [x] 支持更多工厂：嘉立创之外还有 PCBWay、OSH Park、AISLER（`board.fab`）
 - [x] BGA 扇出，以及并行总线（SDRAM、RGB 屏）的等长组
+- [x] 量产审查：每块板子的审查清单、范围检查、`pcbsmith signoff` 签核、上电调试步骤、STEP、锁定版本的构建
+- [ ] 审查后在 KiCad 里改过的板子：直接从它生成生产文件、检查和审查清单（不重新布局布线）
+- [ ] 在规格里写网络电流（`currents: {VMOT: 3}`）自动加宽铜皮，以及高压网络的电气间隙规则
 
 ## 开源协议
 

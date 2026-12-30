@@ -30,6 +30,8 @@
 - **STEP model** of the assembled board (`<name>.step`) for the enclosure. pcbsmith's stand-in models (USB-C,
   tactile and MX switches, EC11) now come with box STEP files, so they are in it too.
 - **Polarity map** (`<name>-polarity.svg`): pin 1, cathodes and + marked on the placement.
+- The README has a "From draft to production" section (also in Chinese); the Claude Code skill, the MCP build
+  tool and llms.txt tell agents to pass the scope and the checklist on to the user and never to sign off for them.
 
 ### Locked builds
 - **Version pin in the spec**: `pcbsmith: "0.5"` (any 0.5.x) or `"0.5.1"` (exactly) -- the version the board was

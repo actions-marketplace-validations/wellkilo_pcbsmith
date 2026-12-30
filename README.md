@@ -38,6 +38,9 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
    └──────────────────────────── report.json (errors + concrete fixes) ◄────────────────────┘
 ```
 
+* **Made for review**: every board comes with a checklist made for it (power tree, pull resistors, decoupling
+  distances, current capacity, polarity, footprints, rotations), a scope check that says when a board needs an
+  engineer, a bring-up plan and `pcbsmith signoff` — see [From draft to production](#from-draft-to-production).
 * **Agent-first**: every error says exactly what to change; a design review flags what ERC cannot see
   (USB-C CC resistors, decoupling, I2C pull-ups, crystal load caps, a rail nothing feeds); `--json`
   everywhere; an MCP server
@@ -111,10 +114,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@main          # KiCad 10 + Freerouting + pcbsmith (Docker image)
-        with: {spec: hardware/board.yaml}     # args: "--layers 4" etc. also work
-      - uses: actions/upload-artifact@v4
-        with: {name: board, path: build/}
+      - uses: wellkilo/pcbsmith@v0.5.0        # KiCad 10 + Freerouting + pcbsmith 0.5.0 (Docker image)
+        with: {spec: hardware/board.yaml}     # args: "--layers 4" etc.; outputs kept as an artifact
 ```
 
 ```text
@@ -160,6 +161,46 @@ the placement file only where the fab assembles. `report.md` ends with that fab'
 The limits are taken from each fab's published capabilities (links in `src/pcbsmith/fabs.py`).
 
 </details>
+
+## From draft to production
+
+pcbsmith's output is a draft that passed DRC and ERC — most of the drawing and wiring done, not a
+reviewed design. Each build helps the person who signs it off:
+
+* **Is it a board for pcbsmith?** It is made for low-risk, standard boards: test jigs, adapter and sensor
+  boards, MCU carriers (ESP32, RP2040, STM32, CH32), LED boards, keyboards. Every build checks
+  (`scope` in the report) and says when a board needs an engineer's layout instead: mains or anything
+  above 60 V (30–60 V: clearances), switching regulators above ~2 A and other power stages, high-speed buses
+  (DDR, PCIe, MIPI, HDMI, USB 3, Ethernet), precision analog front ends, chip-down RF.
+* **A checklist made for the board** — `build/<name>/<name>-review.html` (and `.md`): what to check in KiCad,
+  with what pcbsmith found and measured — the power tree (source → regulator → rail, loads and capacitors),
+  every pull-up/down and its value, the reset/enable/boot circuits, the distance from each power pin to
+  its capacitor, the current the power copper carries, crystal and antenna areas, every polarised part,
+  holes and connector positions, pin maps of parts that did not come from pcbsmith's checked library,
+  LCSC-imported footprints and the parts to compare in the fab's SMT preview. Tick each item, then:
+
+  ```bash
+  pcbsmith signoff build/my-board --by "Ada Lovelace"   # all ticked + board unchanged → my-board-signoff.json
+  pcbsmith signoff build/my-board --verify              # e.g. in CI, before ordering
+  ```
+
+  The sign-off belongs to one board: a fingerprint of its KiCad board and schematic. Rebuilding an unchanged
+  spec keeps it; moving a part, a track or a value starts a fresh checklist.
+* **Locked builds**: pin the version the board was reviewed with — in the spec (`pcbsmith: "0.5"`, another
+  version refuses to build it), with pip (`pcbsmith==0.5.0`) or the whole toolchain by image digest — so an
+  upgrade can never re-route a signed-off board. Keep the spec in git and let CI build it:
+
+  ```yaml
+  - uses: wellkilo/pcbsmith@v0.5.0          # the 0.5.0 image; `version: sha256:…` pins it bit for bit
+    with: {spec: hardware/board.yaml, require-signoff: true}
+  ```
+
+  Every output (Gerbers, BOM, CPL, STEP, renders, review) is kept as a workflow artifact, and `report.json`
+  records the toolchain: pcbsmith, the KiCad image digest, Freerouting's hash and the spec's hash.
+* **First boards**: order 5 and have 2 assembled, then bring them up with `<name>-bringup.md` — what to
+  inspect, rail-to-GND resistance before power, a current-limited first power-up, the rail voltages and
+  where to probe them, how to program it. `<name>-polarity.svg` marks every pin 1, cathode and +, and
+  `<name>.step` goes to whoever designs the enclosure.
 
 ## Gallery
 
@@ -308,7 +349,8 @@ catches what ERC cannot:
 
 | command | what it does |
 |---|---|
-| `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, renders, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
+| `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, STEP, renders, the review checklist and bring-up plan, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
+| `pcbsmith signoff BUILD_DIR --by NAME` | accept a reviewed board: every checklist item ticked and the board unchanged → `<name>-signoff.json` (`--verify` checks it, e.g. in CI) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it; `--watch` redraws it on every save, with a self-reloading preview page) |
 | `pcbsmith import board.kicad_sch` | turn a schematic you drew in KiCad into a spec (parts, footprints, LCSC numbers, nets, `near:` hints for decoupling caps) — then let pcbsmith place and route it |
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search (`parts show Lib:Name` for any KiCad symbol) |
@@ -368,7 +410,9 @@ matching networks (order JLCPCB impedance control for guaranteed values). Outlin
 circles or polygons with round, rectangular or polygonal cut-outs (no routed slots for
 THT tabs). BGAs are fanned out down to the pitch the fab's smallest standard via fits between the balls
 (1.0 mm; 0.8 mm on 4+ layers at JLCPCB) — finer BGAs need via-in-pad, which pcbsmith does not do. Autorouted boards
-are a strong start; review power and safety-critical designs.
+are a strong start, not a finished product: pcbsmith does not do safety (creepage, isolation), power-stage,
+signal-integrity, precision-analog or RF layout — the scope check flags those boards, and every board should be
+reviewed and signed off before it is ordered (see [From draft to production](#from-draft-to-production)).
 
 ## Roadmap
 
@@ -390,6 +434,9 @@ are a strong start; review power and safety-critical designs.
 - [x] routing in the playground: a grid router that runs in the page (a preview next to Freerouting)
 - [x] rules for more fabs: PCBWay, OSH Park and AISLER next to JLCPCB (`board.fab`)
 - [x] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
+- [x] production review: per-board checklist, scope check, `pcbsmith signoff`, bring-up plan, STEP, locked builds
+- [ ] fab files, checks and the review from a KiCad board you edited after the review (no re-placing or re-routing)
+- [ ] net currents in the spec (`currents: {VMOT: 3}`) sizing the copper, and high-voltage clearance classes
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

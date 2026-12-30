@@ -72,7 +72,16 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    part and the parts cost for 5 boards at today's prices (plus extended-part fees).
 7. **Report back**: board size, part count, basic/extended split, DRC + ERC results, the parts cost,
    the render, and where the files are (`*-gerbers.zip`, `*-bom.csv`, `*-cpl.csv`, `*-schematic.pdf`,
-   KiCad project). Mention the `design note:` warnings and anything you assumed.
+   `*.step`, KiCad project). Mention the `design note:` warnings and anything you assumed.
+8. **Hand over for review — the board is a draft until a person signs it off.** Tell the user what
+   `scope` in the report says (a standard board, or one with mains / switching power / high-speed /
+   precision analog / RF parts that an engineer must lay out), and point them to
+   `build/<name>/<name>-review.html`: the checklist made for this board (power tree, pull resistors,
+   reset/boot, decoupling distances, current capacity, crystal/antenna, polarity, mechanical fit,
+   imported footprints, SMT-preview rotations) and `<name>-bringup.md` for the first boards. Suggest a
+   prototype batch first (5 boards, 2 assembled). **Never tick the checklist or run `pcbsmith signoff`
+   yourself** — sign-off is the user's (or their engineer's) decision. For boards headed to production
+   suggest pinning the version in the spec (`pcbsmith: "0.5"`) so a later pcbsmith cannot re-route it.
 
 ## Spec example
 
@@ -104,8 +113,10 @@ nets:
   routed side by side as coupled pairs, on 2 layers only length-matched; impedances are estimates:
   fine for USB 2.0, CAN, RS-485; not for DDR/PCIe/RF matching. Parts on both sides cost more to
   assemble at JLCPCB — use `side: bottom` sparingly.
-- The autorouter is good but not an expert: for anything safety-critical or high-power,
-  recommend a human review of the KiCad project.
+- pcbsmith is made for low-risk, standard boards (MCU carriers, sensor/adapter boards, test jigs, LED
+  boards, keyboards). Mains or anything above 60 V, switching regulators above ~2 A, high-speed buses
+  (DDR, PCIe, MIPI, HDMI, USB 3, Ethernet), precision analog front ends and chip-down RF need an
+  engineer's layout: say so up front, and treat pcbsmith's board as a starting point for them.
 - The generated schematic (`<name>-schematic.pdf`) groups parts into functional blocks automatically;
   add `block: "Power"` (any name) to parts to choose the grouping yourself. Keep the YAML readable
   with comments — it is the design intent.
