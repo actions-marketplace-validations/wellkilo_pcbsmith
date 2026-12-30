@@ -40,6 +40,12 @@
   (a renamed net is one line), size, routing, and the DRC and review counts of both builds. The re-review of rev B
   starts there; the MCP tool `pcbsmith_diff` gives an agent the same list to tell the user.
 
+- **Stand-ins for parts that are short**: `pcbsmith stock` (and the MCP tool) lists in-stock parts that can take
+  the place of one JLCPCB is out of or low on -- the same model under another listing, or a chip resistor / MLCC of
+  the same value and package rated at least as well (voltage, tolerance, power, dielectric), basic parts first --
+  and points out the basic equivalent of an extended resistor or capacitor (no loading fee). Suggestions to confirm,
+  never swapped silently.
+
 ### Examples
 - `esp32c3-weather` (the flagship) now does what the review asks for: a USBLC6-2SC6 protects the USB data lines right
   next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still

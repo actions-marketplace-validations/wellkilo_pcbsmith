@@ -97,7 +97,10 @@ TOOLS = [
         "name": "pcbsmith_stock",
         "description": "Live JLCPCB stock and basic/extended status for every part of a spec, the parts cost "
                        "for `quantity` boards at today's prices (attrition and minimum quantities included) and "
-                       "the extended-part loading fees. Run before telling the user the board is orderable.",
+                       "the extended-part loading fees. A part short of stock comes with in-stock stand-ins (the "
+                       "same model, or a resistor/capacitor of the same value and package rated at least as well) "
+                       "and an extended resistor/capacitor with its basic equivalent: suggest them to the user, "
+                       "then set `lcsc:` on the part. Run before telling the user the board is orderable.",
         "inputSchema": {"type": "object", "properties": {
             "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"},
             "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},

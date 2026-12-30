@@ -27,3 +27,42 @@ def test_check_stock_costs(monkeypatch):
     assert missing["status"] == "not found" and "cost_usd" not in missing
     assert res["parts_cost_usd"] == 33.78 and res["unpriced_lines"] == 1
     assert res["extended_parts"] == 1 and not res["ok"] and len(res["problems"]) == 2
+
+
+def test_stand_ins(monkeypatch):
+    """Out of stock or an extended passive: in-stock parts that can take its place -- the same model, or a
+    chip resistor / MLCC of the same value and package rated at least as well."""
+    cap = "{v}V 10uF {d} ±{t}% 0603 Multilayer Ceramic Capacitors MLCC - SMD/SMT ROHS"
+    rows = [
+        {"lcsc": "C1", "model": "A", "package": "0603", "jlc_library": "extended", "jlc_stock": 0,
+         "description": cap.format(v=16, d="X5R", t=10)},
+        {"lcsc": "C2", "model": "B", "package": "0603", "jlc_library": "basic", "jlc_stock": 10**6,
+         "description": cap.format(v=10, d="X5R", t=10)},                     # lower voltage: no
+        {"lcsc": "C3", "model": "C", "package": "0603", "jlc_library": "extended", "jlc_stock": 500,
+         "description": cap.format(v=25, d="X7R", t=10)},                     # better: yes
+        {"lcsc": "C4", "model": "D", "package": "0805", "jlc_library": "basic", "jlc_stock": 10**6,
+         "description": cap.format(v=25, d="X7R", t=10)},                     # other package: no
+        {"lcsc": "C5", "model": "E", "package": "0603", "jlc_library": "basic", "jlc_stock": 10**5,
+         "description": cap.format(v=50, d="Y5V", t=20)},                     # Y5V, ±20 %: no
+        {"lcsc": "C6", "model": "F", "package": "0603", "jlc_library": "basic", "jlc_stock": 10**5,
+         "description": cap.format(v=16, d="X7R", t=10)},                     # yes, and basic first
+        {"lcsc": "C7", "model": "G", "package": "0603", "jlc_library": "extended", "jlc_stock": 10**4,
+         "description": cap.format(v=10, d="X5R", t=20)},
+    ]
+    by_code = {r["lcsc"]: r for r in rows}
+    monkeypatch.setattr(lcsc, "search_jlc",
+                        lambda kw, limit=10: [by_code[kw]] if kw in by_code else rows if kw == "10uF 0603" else [])
+    alts = lcsc.alternatives(rows[0], need=10)
+    assert [a["lcsc"] for a in alts] == ["C6", "C3"]
+    res = lcsc.check_stock([("C1", ["C1", "C2"], "10uF"), ("C7", ["C9"], "10uF")], quantity=5)
+    out, ext = res["lines"]
+    assert out["status"] == "OUT OF STOCK" and [a["lcsc"] for a in out["alternatives"]] == ["C6", "C3"]
+    assert "stand-ins: C6 (basic, 100,000 in stock)" in res["problems"][0]
+    assert ext["status"] == "ok" and ext["alternatives"][0]["lcsc"] == "C2"          # 10 V like C7, ±10 %
+    assert res["suggestions"] == ["C7 (10uF, C9) is an extended part: C2 (B) is a basic part with the same value and "
+                                  "package, rated at least as well -- no loading fee"]
+    reg = {"lcsc": "C9", "model": "AMS1117-3.3", "package": "SOT-223", "description": "LDO", "jlc_stock": 0}
+    same = {**reg, "lcsc": "C10", "jlc_library": "basic", "jlc_stock": 9999}
+    other = {**same, "lcsc": "C11", "package": "SOT-89"}
+    monkeypatch.setattr(lcsc, "search_jlc", lambda kw, limit=10: [reg, same, other])
+    assert [a["lcsc"] for a in lcsc.alternatives(reg, need=5)] == ["C10"]

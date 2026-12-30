@@ -557,6 +557,10 @@ def cmd_stock(a) -> int:
               f"(basic parts are free); board, setup and assembly fees not included")
         for p in res["problems"]:
             print(f"✗ {p}")
+        for p in res.get("suggestions", []):
+            print(f"  ! {p}")
+        if any(r.get("alternatives") for r in res["lines"]):
+            print("  stand-ins are suggestions: check the datasheet, then set `lcsc:` on the part in the spec")
     return 0 if res["ok"] else 1
 
 

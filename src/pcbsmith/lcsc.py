@@ -6,7 +6,7 @@ import json
 import re
 import urllib.request
 
-__all__ = ["check_stock", "lookup", "search_jlc", "unit_price"]
+__all__ = ["alternatives", "check_stock", "lookup", "search_jlc", "unit_price"]
 
 _JLC = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
 _LCSC = "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={code}"
@@ -81,6 +81,85 @@ def lookup(code: str) -> dict:
     return info
 
 
+_R_VALUE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?[kKmM]?)Ω")
+_C_VALUE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?[pnuµ]F)\b")
+_VOLTS = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)V\b")
+_TOL = re.compile(r"±(\d+(?:\.\d+)?)%")
+_WATTS = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(m?)W\b")
+_DIELECTRIC = re.compile(r"\b(C0G|NP0|X5R|X6S|X7R|X7S|X8R|Y5V|Z5U)\b", re.I)
+# a capacitor dielectric and the ones that can stand in for it (as stable or better)
+_BETTER = {"X5R": {"X5R", "X6S", "X7R", "X7S", "X8R"}, "X6S": {"X6S", "X7R", "X7S", "X8R"},
+           "X7R": {"X7R", "X8R"}, "X7S": {"X7S", "X7R", "X8R"}, "Y5V": {"Y5V", "Z5U", "X5R", "X7R"},
+           "Z5U": {"Z5U", "Y5V", "X5R", "X7R"}, "C0G": {"C0G", "NP0"}, "NP0": {"C0G", "NP0"}}
+
+
+def _first(rx: re.Pattern, text: str):
+    m = rx.search(text)
+    return m.groups() if m else None
+
+
+def _num(groups) -> float | None:
+    if not groups:
+        return None
+    v = float(groups[0])
+    return v / 1000 if len(groups) > 1 and groups[1] == "m" else v
+
+
+def _passive(hit: dict) -> tuple[str, str] | None:
+    """("resistor" | "capacitor", value as JLCPCB writes it) for a chip resistor / MLCC, else None."""
+    text = (hit.get("description") or "").replace("µ", "u")
+    if "Resistor" in text and (v := _first(_R_VALUE, text)):
+        return "resistor", v[0]
+    if ("Capacitor" in text or "MLCC" in text) and "Ceramic" in text and (v := _first(_C_VALUE, text)):
+        return "capacitor", v[0]
+    return None
+
+
+def _stands_in(orig: dict, alt: dict) -> bool:
+    """Is ``alt`` a drop-in for ``orig``: the same model in the same package, or a chip resistor / MLCC of
+    the same value and package rated at least as well (voltage, tolerance, power, dielectric)?"""
+    if (alt.get("package") or "").strip().lower() != (orig.get("package") or "").strip().lower():
+        return False
+    if (alt.get("model") or "").strip().lower() == (orig.get("model") or "").strip().lower():
+        return True
+    kind = _passive(orig)
+    if kind is None or _passive(alt) != kind:
+        return False
+    a, b = (orig.get("description") or ""), (alt.get("description") or "")
+    for rx, worse in ((_VOLTS, lambda o, n: n < o), (_TOL, lambda o, n: n > o), (_WATTS, lambda o, n: n < o)):
+        o, n = _num(_first(rx, a)), _num(_first(rx, b))
+        if o is not None and (n is None or worse(o, n)):
+            return False
+    if kind[0] == "capacitor" and (d := _first(_DIELECTRIC, a)):
+        n = _first(_DIELECTRIC, b)
+        return bool(n) and n[0].upper() in _BETTER.get(d[0].upper(), {d[0].upper()})
+    return True
+
+
+def alternatives(hit: dict, need: int = 1, basic_only: bool = False, limit: int = 3) -> list[dict]:
+    """In-stock stand-ins for a JLCPCB part (``hit`` from search_jlc): the same model from another listing,
+    or for chip resistors and MLCCs the same value and package rated at least as well -- basic parts first,
+    then by stock. Suggestions for a person or an agent to confirm, not swapped automatically."""
+    kind = _passive(hit)
+    keyword = f"{kind[1]} {hit.get('package', '')}".strip() if kind else (hit.get("model") or "")
+    if not keyword:
+        return []
+    try:
+        rows = search_jlc(keyword, 30)
+    except Exception:  # network
+        return []
+    out = [r for r in rows if r.get("lcsc") != hit.get("lcsc") and (r.get("jlc_stock") or 0) >= need
+           and (not basic_only or r.get("jlc_library") == "basic") and _stands_in(hit, r)]
+    out.sort(key=lambda r: (r.get("jlc_library") != "basic", -(r.get("jlc_stock") or 0)))
+    return [{"lcsc": r["lcsc"], "model": r.get("model"), "package": r.get("package"),
+             "jlc_library": r.get("jlc_library"), "jlc_stock": r.get("jlc_stock"),
+             "description": (r.get("description") or "")[:120]} for r in out[:limit]]
+
+
+def _say_alt(alts: list[dict]) -> str:
+    return ", ".join(f"{a['lcsc']} ({a['jlc_library']}, {a['jlc_stock']:,} in stock)" for a in alts)
+
+
 def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> dict:
     """Live JLCPCB availability for (lcsc, refs, value) lines; ``quantity`` = boards to assemble."""
     import concurrent.futures as cf
@@ -93,10 +172,23 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
         except Exception as e:  # network
             return line, None, str(e)[:120]
 
-    rows, problems = [], []
+    rows, problems, suggestions = [], [], []
     with cf.ThreadPoolExecutor(4) as ex:
         results = list(ex.map(one, lines))
-    for (code, refs, value), hit, err in results:
+
+    def alts(item):
+        (code, refs, value), hit, err = item
+        if err or hit is None:
+            return []
+        need = len(refs) * quantity
+        if (hit.get("jlc_stock") or 0) < need:
+            return alternatives(hit, need)
+        if hit.get("jlc_library") == "extended" and _passive(hit):
+            return alternatives(hit, need, basic_only=True, limit=1)
+        return []
+    with cf.ThreadPoolExecutor(4) as ex:
+        stand_ins = list(ex.map(alts, results))
+    for ((code, refs, value), hit, err), alt in zip(results, stand_ins):
         need = len(refs) * quantity
         row = {"lcsc": code, "refs": refs, "value": value, "needed": need}
         if err:
@@ -114,15 +206,23 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
             price = unit_price(hit.get("prices") or [], buy)
             if price is not None:
                 row.update({"buy": buy, "unit_usd": round(price, 4), "cost_usd": round(buy * price, 2)})
+            if alt:
+                row["alternatives"] = alt
             if stock < need:
                 row["status"] = "OUT OF STOCK" if stock == 0 else "LOW STOCK"
-                problems.append(f"{code} ({value}, {', '.join(refs)}): only {stock} in stock, need {need}")
+                problems.append(f"{code} ({value}, {', '.join(refs)}): only {stock} in stock, need {need}"
+                                + (f" -- stand-ins: {_say_alt(alt)}" if alt else ""))
             else:
                 row["status"] = "ok"
+                if alt:
+                    suggestions.append(f"{code} ({value}, {', '.join(refs)}) is an extended part: {alt[0]['lcsc']} "
+                                       f"({alt[0]['model']}) is a basic part with the same value and package, rated "
+                                       f"at least as well -- no loading fee")
         rows.append(row)
     extended = sum(1 for r in rows if r.get("jlc_library") == "extended")
     priced = [r for r in rows if "cost_usd" in r]
-    return {"ok": not problems, "lines": rows, "problems": problems, "extended_parts": extended,
+    return {"ok": not problems, "lines": rows, "problems": problems, "suggestions": suggestions,
+            "extended_parts": extended,
             "quantity": quantity, "parts_cost_usd": round(sum(r["cost_usd"] for r in priced), 2),
             "unpriced_lines": len(rows) - len(priced),
             "extended_fee_estimate_usd": round(extended * 3.0, 2),

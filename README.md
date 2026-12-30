@@ -148,7 +148,8 @@ $ pcbsmith build examples/esp32c3-weather.yaml
 
 <details><summary><b>Ordering at JLCPCB, step by step</b></summary>
 
-1. `pcbsmith stock board.yaml -q 5` — every part in stock? (also prints the parts cost)
+1. `pcbsmith stock board.yaml -q 5` — every part in stock? (also prints the parts cost, and for a part that is
+   short, in-stock stand-ins of the same value and package)
 2. On jlcpcb.com → *Order now* → upload `build/<name>/<name>-gerbers.zip`. Size and layer count are
    read from it; pick the colour you set with `board.color` (green is the default and the cheapest).
 3. For assembly: turn on *PCB Assembly*, upload `<name>-bom.csv` and `<name>-cpl.csv`. Parts with
@@ -398,7 +399,7 @@ catches what ERC cannot:
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search (`parts show Lib:Name` for any KiCad symbol) |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |
 | `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |
-| `pcbsmith stock SPEC -q 10` | live JLCPCB stock + basic/extended check of the whole BOM, the parts cost for 10 boards at today's prices and the extended-part fees |
+| `pcbsmith stock SPEC -q 10` | live JLCPCB stock + basic/extended check of the whole BOM, the parts cost for 10 boards at today's prices and the extended-part fees; in-stock stand-ins for parts that are short, basic equivalents of extended resistors/capacitors |
 | `pcbsmith footprints QUERY` | search KiCad footprints |
 | `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | starter spec (`init --example NAME` copies an example), format reference, environment check, setup, MCP server |
 

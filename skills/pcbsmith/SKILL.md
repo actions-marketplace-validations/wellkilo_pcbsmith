@@ -80,7 +80,8 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    - `ok: true` → done. Otherwise apply `advice` and the `drc.errors_detail` items, rebuild.
    - Look at `build/<name>/<name>-top.png` (and `-iso.png`) to sanity-check placement.
 6. **Check availability and cost**: `pcbsmith stock board.yaml -q 5 --json` — JLCPCB stock of every
-   part and the parts cost for 5 boards at today's prices (plus extended-part fees).
+   part and the parts cost for 5 boards at today's prices (plus extended-part fees). A part that is short
+   comes with `alternatives` (in-stock stand-ins); offer them to the user and set `lcsc:` on the part.
 7. **Report back**: board size, part count, basic/extended split, DRC + ERC results, the parts cost,
    the render, and where the files are (`*-gerbers.zip`, `*-bom.csv`, `*-cpl.csv`, `*-schematic.pdf`,
    `*.step`, KiCad project). Mention the `design note:` warnings and anything you assumed.
