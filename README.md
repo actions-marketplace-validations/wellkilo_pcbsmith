@@ -195,6 +195,8 @@ reviewed design. Each build helps the person who signs it off:
   ```bash
   pcbsmith signoff build/my-board --by "Ada Lovelace"   # all ticked + board unchanged → my-board-signoff.json
   pcbsmith signoff build/my-board --verify              # e.g. in CI, before ordering
+  pcbsmith preflight build/my-board -q 5                # the last look: signed off, unchanged, DRC/ERC, fab files,
+                                                        # parts in stock with matching packages, version pinned
   ```
 
   `pcbsmith check board.yaml --review` shows what needs attention from the placement alone, in a second.
@@ -401,6 +403,7 @@ catches what ERC cannot:
 | `pcbsmith fab BUILD_DIR` | after editing the board in KiCad: DRC/ERC, Gerbers, BOM, CPL, STEP, renders and the review from the board as it is — nothing placed or routed again; lists what changed in KiCad |
 | `pcbsmith case BUILD_DIR` | a 3D-printable enclosure (OpenSCAD; `--stl` for base and lid) from the parts' KiCad 3D models: openings for edge connectors, standoffs, a lid with holes for buttons and LEDs |
 | `pcbsmith jig BUILD_DIR` | the spec of a pogo-pin test fixture for a board with `test_points:` (probes under its pads, alignment holes, a header to the tester) |
+| `pcbsmith preflight BUILD_DIR` | the last look before ordering, go / check / stop: signed off and unchanged, DRC/ERC, fab files, parts in stock with packages matching the footprints (live), version pinned, two-sided assembly |
 | `pcbsmith diff OLD NEW` | what changed between two revisions (build folders or `.kicad_pcb`): parts added/removed/changed, moves, connections net by net, size, routing, DRC and review counts |
 | `pcbsmith signoff BUILD_DIR --by NAME` | accept a reviewed board: every checklist item ticked and the board unchanged → `<name>-signoff.json` (`--verify` checks it, e.g. in CI) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it; `--watch` redraws it on every save, with a self-reloading preview page) |

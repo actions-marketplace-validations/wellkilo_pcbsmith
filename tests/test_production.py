@@ -290,3 +290,43 @@ def test_programming_access(kicad_lib):
     rp = yaml.safe_load((ROOT / "examples" / "rp2040-minimal.yaml").read_text(encoding="utf-8"))
     lines, stuck = _programming(_Ctx(load_design(rp, kicad=kicad_lib), [], []))
     assert lines == ["U1 RP2040: USB at J1 ✓; SWD at J2 ✓"]
+
+
+def test_preflight(kicad_lib, tmp_path):
+    """`pcbsmith preflight`: stop until signed off, go when the signed-off board is unchanged, stop again
+    after an edit; the spec's version pin and two-sided assembly are noted."""
+    import yaml
+
+    from pcbsmith.board import BoardWriter
+    from pcbsmith.cli import main
+    from pcbsmith.preflight import preflight
+    spec = copy.deepcopy(GOOD)
+    spec["name"] = "pf"
+    spec_path = tmp_path / "pf.yaml"
+    spec_path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    d = _placed(kicad_lib, spec)
+    BoardWriter(d).write(tmp_path / "pf.kicad_pcb")
+    (tmp_path / "pf.kicad_sch").write_text("(kicad_sch (version 20250114))", encoding="utf-8")
+    for f in ("pf-gerbers.zip", "pf-bom.csv", "pf-cpl.csv"):
+        (tmp_path / f).write_text("x", encoding="utf-8")
+    fp = board_fingerprint([tmp_path / "pf.kicad_pcb", tmp_path / "pf.kicad_sch"])
+    (tmp_path / "report.json").write_text(json.dumps({
+        "name": "pf", "board": {"fab": "jlcpcb"}, "scope": {"fit": "standard"},
+        "drc": {"errors": 0, "unconnected": 0}, "erc": {"errors": 0, "warnings": 0}, "routing": {"unrouted": 0},
+        "review": {"fingerprint": fp}, "tool": {"pcbsmith": "0.7.0", "spec": str(spec_path)},
+        "outputs": {"kicad_pcb": "pf.kicad_pcb", "kicad_sch": "pf.kicad_sch", "gerbers_zip": "pf-gerbers.zip",
+                    "bom": "pf-bom.csv", "cpl": "pf-cpl.csv"}}), encoding="utf-8")
+    pf = preflight(tmp_path, live=False)
+    status = {c.title: c.status for c in pf.checks}
+    assert not pf.ok and status["Not signed off"] == "stop" and status["DRC clean"] == "go"
+    assert status["Version not pinned"] == "check" and status["Stock"] == "check"
+    (tmp_path / "pf-signoff.json").write_text(json.dumps({"fingerprint": fp, "signed_by": "Ada",
+                                                          "signed_at": "2026-12-30"}), encoding="utf-8")
+    pf = preflight(tmp_path, live=False)
+    assert pf.ok and "Signed off" in {c.title for c in pf.checks} and "Ready to order" in pf.render()
+    assert main(["preflight", str(tmp_path), "--offline", "--json"]) == 0
+    text = (tmp_path / "pf.kicad_pcb").read_text(encoding="utf-8")
+    (tmp_path / "pf.kicad_pcb").write_text(text.replace('"10uF"', '"22uF"', 1), encoding="utf-8")
+    pf = preflight(tmp_path, live=False)
+    titles = {c.title: c.status for c in pf.checks}
+    assert not pf.ok and titles["Board changed since the build"] == "stop" and titles["Not signed off"] == "stop"

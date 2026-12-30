@@ -207,6 +207,23 @@ def cmd_jig(a) -> int:
     return 0
 
 
+def cmd_preflight(a) -> int:
+    from .preflight import preflight
+    try:
+        pf = preflight(a.build_dir, quantity=a.quantity, live=not a.offline)
+    except FileNotFoundError as e:
+        if a.json:
+            _print_json({"ok": False, "problems": [str(e)]})
+        else:
+            _err(f"✗ {e}")
+        return 2
+    if a.json:
+        _print_json(pf.to_dict())
+    else:
+        print(pf.render())
+    return 0 if pf.ok else 1
+
+
 def cmd_case(a) -> int:
     from .case import CaseOptions, write_case
     opt = CaseOptions(wall=a.wall, gap=a.gap, clearance=a.clearance)
@@ -776,6 +793,14 @@ def build_parser() -> argparse.ArgumentParser:
                     help="spring probes: p75 (1.02 mm, 1.2 mm holes) or p100 (1.36 mm, 1.5 mm holes)")
     jg.add_argument("--force", action="store_true")
     jg.set_defaults(func=cmd_jig)
+
+    pf = sub.add_parser("preflight", help="the last look before ordering: signed off and unchanged, DRC/ERC, fab "
+                                          "files, parts in stock with matching packages, version pinned")
+    pf.add_argument("build_dir", help="the folder `pcbsmith build` wrote (build/<name>)")
+    pf.add_argument("-q", "--quantity", type=int, default=5, help="boards to assemble (default 5)")
+    pf.add_argument("--offline", action="store_true", help="skip the live JLCPCB stock check")
+    pf.add_argument("--json", action="store_true")
+    pf.set_defaults(func=cmd_preflight)
 
     cs = sub.add_parser("case", help="a 3D-printable enclosure for a built board (OpenSCAD, from the parts' "
                                      "KiCad 3D models): openings for edge connectors, standoffs, a lid")

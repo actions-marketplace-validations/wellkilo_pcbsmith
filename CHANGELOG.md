@@ -42,6 +42,10 @@
   two parts on one address are flagged (an MPU-6050 and a DS3231 are both 0x68), a floating address pin too, and the
   bring-up plan's I2C scan says which addresses to expect.
 
+- **`pcbsmith preflight BUILD_DIR`**: the last look before clicking "order", as go / check / stop -- signed off and
+  the board unchanged since, DRC/ERC and routing clean, the fab files there, every part in stock for the quantity
+  with a package that matches its footprint (live), the version pinned in the spec, two-sided assembly. Exits 1 while
+  anything says stop, so CI can gate an order on it.
 - **`pcbsmith diff OLD NEW`**: what changed between two revisions of a board (build folders or `.kicad_pcb` files,
   so edits made in KiCad count too) -- parts added, removed or changed (value, footprint, LCSC number, fitted), parts
   moved, rotated or flipped (a board that grew is not every part moving), the connections that changed net by net

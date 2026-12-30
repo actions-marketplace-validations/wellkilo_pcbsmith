@@ -91,7 +91,8 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    `build/<name>/<name>-review.html`: the checklist made for this board (power tree, pull resistors,
    reset/boot, decoupling distances, current capacity, crystal/antenna, polarity, mechanical fit,
    imported footprints, SMT-preview rotations) and `<name>-bringup.md` for the first boards. Suggest a
-   prototype batch first (5 boards, 2 assembled). **Never tick the checklist or run `pcbsmith signoff`
+   prototype batch first (5 boards, 2 assembled); once they have signed off, `pcbsmith preflight
+   build/<name>` is the last look before ordering. **Never tick the checklist or run `pcbsmith signoff`
    yourself** — sign-off is the user's (or their engineer's) decision. For boards headed to production
    suggest pinning the version in the spec (`pcbsmith: "0.6"`) so a later pcbsmith cannot re-route it.
 9. **Edited in KiCad?** When the user (or their engineer) changed the board in KiCad after the review, do

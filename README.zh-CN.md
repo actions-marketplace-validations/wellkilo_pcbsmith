@@ -148,6 +148,8 @@ pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画
   ```bash
   pcbsmith signoff build/my-board --by "张工"         # 全部勾选且板子没变 → my-board-signoff.json
   pcbsmith signoff build/my-board --verify           # 比如在 CI 里、下单前检查
+  pcbsmith preflight build/my-board -q 5             # 下单前最后一查：已签核且没改动、DRC/ERC、生产文件、
+                                                     # 元件有货且封装一致、版本已锁定
   ```
 
   `pcbsmith check board.yaml --review` 只根据布局，一秒内就能列出需要注意的项目。
@@ -285,6 +287,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 | `pcbsmith fab BUILD_DIR` | 在 KiCad 里改过板子之后：直接从当前的板子做 DRC/ERC、Gerber、BOM、CPL、STEP、渲染图和审查清单，不重新布局布线，并列出在 KiCad 里改了什么 |
 | `pcbsmith case BUILD_DIR` | 按元件的 KiCad 3D 模型生成可 3D 打印的外壳（OpenSCAD；`--stl` 导出底壳和盖子）：板边接插件开口、螺丝柱、按键和 LED 开孔的盖子 |
 | `pcbsmith jig BUILD_DIR` | 给带 `test_points:` 的板子生成顶针测试治具的规格（测试点下的顶针、定位孔、接测试设备的排针） |
+| `pcbsmith preflight BUILD_DIR` | 下单前最后一查（通过 / 注意 / 不通过）：已签核且没改动、DRC/ERC、生产文件齐全、元件有货且封装和 PCB 封装一致（实时）、版本已锁定、是否双面贴片 |
 | `pcbsmith diff OLD NEW` | 比较两个版本（构建目录或 `.kicad_pcb`）：增删改的元件、移动、逐个网络的连接变化、尺寸、布线、DRC 和审查数量 |
 | `pcbsmith signoff BUILD_DIR --by NAME` | 签核审查过的板子：清单全部勾选且板子没有变化 → `<name>-signoff.json`（`--verify` 用来检查，比如在 CI 里） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
