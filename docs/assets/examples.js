@@ -133,7 +133,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 75
+   "seconds": 65
   },
   "views": {
    "iso": {
@@ -144,7 +144,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1154
+    "h": 1156
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -183,7 +183,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 286
+   "seconds": 263
   },
   "views": {
    "iso": {
@@ -194,7 +194,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 1088
+    "h": 1089
    },
    "3d": {
     "src": "assets/glb/rp2040-minimal.glb"
@@ -483,7 +483,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 79
+   "seconds": 66
   },
   "views": {
    "iso": {
@@ -493,7 +493,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/macropad-32u4-top.webp",
-    "w": 1061,
+    "w": 1060,
     "h": 1320
    },
    "3d": {
@@ -517,20 +517,20 @@ window.PCBSMITH_EXAMPLES = [
    "en": "QMK-ready 48-key ortholinear (4x12) keyboard — ATmega32U4, USB-C, a diode per key.",
    "zh": "可直接刷 QMK 的 48 键直列（4×12，Planck 布局）键盘：ATmega32U4、USB-C，每个按键一个二极管。"
   },
-  "spec": "# A 48-key ortholinear keyboard (4 x 12, the Planck layout) for QMK: ATmega32U4 at 16 MHz with native\n# USB over USB-C, Cherry MX switches on a 19.05 mm grid with one 1N4148W per key. The whole key matrix\n# is the six-line `matrix:` block at the end; JLCPCB assembles the SMD parts, the switches are soldered\n# by hand. QMK: rows PF4 PF5 PF6 PF7, cols PB0-PB7 PD0-PD3, COL2ROW, LED on PC7.\nname: ortho-4x12\ndescription: QMK-ready 48-key ortholinear (4x12) keyboard — ATmega32U4, USB-C, a diode per key.\n\nboard:\n  size: [234, 105]\n  corner_radius: 3\n  color: black                # solder mask (pick the same when ordering)\n  text: ORTHO 4x12 rev1\n\nparts:\n  J1: {part: usb-c-16p, edge: top}\n  R1: {part: resistor, value: 5.1k, near: J1}            # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: atmega32u4-au}\n  R3: {part: resistor, value: 22, near: U1.D+}           # USB series resistors\n  R4: {part: resistor, value: 22, near: U1.D-}\n  C1: {part: capacitor, value: 1uF, near: U1.UCAP}\n  C2: {part: capacitor, value: 100nF, near: U1.14}       # one 100 nF per VCC / AVCC / UVCC pin\n  C3: {part: capacitor, value: 100nF, near: U1.34}\n  C4: {part: capacitor, value: 100nF, near: U1.24}\n  C5: {part: capacitor, value: 100nF, near: U1.44}\n  C6: {part: capacitor, value: 100nF, near: U1.UVCC}\n  C7: {part: capacitor, value: 10uF, near: U1.VCC}\n  Y1: {part: crystal-16mhz, near: U1.XTAL1}\n  C8: {part: capacitor, value: 12pF, near: Y1.X1}\n  C9: {part: capacitor, value: 12pF, near: Y1.X2}\n  R5: {part: resistor, value: 10k, near: U1.RESET}       # RESET pull-up\n  R6: {part: resistor, value: 10k, near: U1.HWB}         # HWB low: a reset enters the DFU bootloader\n  SW49: {part: button-ts1187a}                           # RESET\n  R7: {part: resistor, value: 1k}\n  D49: {part: led, color: white}\n\nmatrix:                       # SW1-SW48 + D1-D48, nets ROW0-ROW3, COL0-COL11, K1-K48\n  rows: 4\n  cols: 12\n  at: [12.225, 36]            # centre of the top-left key\n  row_pins: [U1.PF4, U1.PF5, U1.PF6, U1.PF7]\n  col_pins: [U1.PB0, U1.PB1, U1.PB2, U1.PB3, U1.PB4, U1.PB5, U1.PB6, U1.PB7, U1.PD0, U1.PD1, U1.PD2, U1.PD3]\n\ndiff_pairs:                   # USB full speed: match the connector side, the short stubs to the MCU are fine\n  USB: {nets: [USB_DP, USB_DM], max_skew: 1}\n\nnets:\n  VBUS:    [J1.VBUS, U1.VCC, U1.AVCC, U1.UVCC, U1.VBUS, C2.1, C3.1, C4.1, C5.1, C6.1, C7.1, R5.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, U1.UGND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2,\n            C8.2, C9.2, Y1.GND, R6.2, SW49.2, D49.K]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, R3.1]\n  USB_DM:  [J1.DN, R4.1]\n  MCU_DP:  [R3.2, U1.D+]\n  MCU_DM:  [R4.2, U1.D-]\n  UCAP:    [U1.UCAP, C1.1]\n  XTAL1:   [U1.XTAL1, Y1.X1, C8.1]\n  XTAL2:   [U1.XTAL2, Y1.X2, C9.1]\n  RESET:   [U1.RESET, R5.2, SW49.1]\n  HWB:     [U1.HWB, R6.1]\n  LED:     [U1.PC7, R7.1]\n  LED_A:   [R7.2, D49.A]\n",
+  "spec": "# A 48-key ortholinear keyboard (4 x 12, the Planck layout) for QMK: ATmega32U4 at 16 MHz with native\n# USB over USB-C, Cherry MX switches on a 19.05 mm grid with one 1N4148W per key. The whole key matrix\n# is the six-line `matrix:` block at the end; JLCPCB assembles the SMD parts, the switches are soldered\n# by hand. QMK: rows PF4 PF5 PF6 PF7, cols PB0-PB7 PD0-PD3, COL2ROW, LED on PC7.\nname: ortho-4x12\ndescription: QMK-ready 48-key ortholinear (4x12) keyboard — ATmega32U4, USB-C, a diode per key.\n\nboard:\n  size: [234, 105]\n  corner_radius: 3\n  color: black                # solder mask (pick the same when ordering)\n  text: ORTHO 4x12 rev1\n\nparts:\n  J1: {part: usb-c-16p, edge: top}\n  R1: {part: resistor, value: 5.1k, near: J1}            # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: atmega32u4-au, rot: 90}           # XTAL pins towards the free side: crystal within ~3 mm\n  R3: {part: resistor, value: 22, near: U1.D+}           # USB series resistors\n  R4: {part: resistor, value: 22, near: U1.D-}\n  C1: {part: capacitor, value: 1uF, near: U1.UCAP}\n  C2: {part: capacitor, value: 100nF, near: U1.14}       # one 100 nF per VCC / AVCC / UVCC pin\n  C3: {part: capacitor, value: 100nF, near: U1.34}\n  C4: {part: capacitor, value: 100nF, near: U1.24}\n  C5: {part: capacitor, value: 100nF, near: U1.44}\n  C6: {part: capacitor, value: 100nF, near: U1.UVCC}\n  C7: {part: capacitor, value: 10uF, near: U1.VCC}\n  Y1: {part: crystal-16mhz, near: U1.XTAL1}\n  C8: {part: capacitor, value: 12pF, near: Y1.X1}\n  C9: {part: capacitor, value: 12pF, near: Y1.X2}\n  R5: {part: resistor, value: 10k, near: U1.RESET}       # RESET pull-up\n  R6: {part: resistor, value: 10k, near: U1.HWB}         # HWB low: a reset enters the DFU bootloader\n  SW49: {part: button-ts1187a}                           # RESET\n  R7: {part: resistor, value: 1k}\n  D49: {part: led, color: white}\n\nmatrix:                       # SW1-SW48 + D1-D48, nets ROW0-ROW3, COL0-COL11, K1-K48\n  rows: 4\n  cols: 12\n  at: [12.225, 36]            # centre of the top-left key\n  row_pins: [U1.PF4, U1.PF5, U1.PF6, U1.PF7]\n  col_pins: [U1.PB0, U1.PB1, U1.PB2, U1.PB3, U1.PB4, U1.PB5, U1.PB6, U1.PB7, U1.PD0, U1.PD1, U1.PD2, U1.PD3]\n\ndiff_pairs:                   # USB full speed: match the connector side, the short stubs to the MCU are fine\n  USB: {nets: [USB_DP, USB_DM], max_skew: 1}\n\nnets:\n  VBUS:    [J1.VBUS, U1.VCC, U1.AVCC, U1.UVCC, U1.VBUS, C2.1, C3.1, C4.1, C5.1, C6.1, C7.1, R5.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, U1.UGND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2,\n            C8.2, C9.2, Y1.GND, R6.2, SW49.2, D49.K]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, R3.1]\n  USB_DM:  [J1.DN, R4.1]\n  MCU_DP:  [R3.2, U1.D+]\n  MCU_DM:  [R4.2, U1.D-]\n  UCAP:    [U1.UCAP, C1.1]\n  XTAL1:   [U1.XTAL1, Y1.X1, C8.1]\n  XTAL2:   [U1.XTAL2, Y1.X2, C9.1]\n  RESET:   [U1.RESET, R5.2, SW49.1]\n  HWB:     [U1.HWB, R6.1]\n  LED:     [U1.PC7, R7.1]\n  LED_A:   [R7.2, D49.A]\n",
   "stats": {
    "parts": 117,
    "width": 234.0,
    "layers": 2,
    "height": 105.0,
-   "vias": 41,
-   "track": 3167.1,
+   "vias": 38,
+   "track": 4100.0,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 238
+   "seconds": 279
   },
   "views": {
    "iso": {

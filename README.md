@@ -289,7 +289,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 35×30 mm | 18 | 0 / 0 errors | 75 s | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 60 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
 | [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 18 | 0 / 0 errors | 79 s | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
-| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 41 | 0 / 0 errors | 4.0 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
+| [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 38 | 0 / 0 errors | 4.6 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
 | [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 52 | 0 / 0 errors | 4.8 min | QFN-56, QSPI flash, two USB pairs |
 | [`max2-cpld`](https://github.com/wellkilo/pcbsmith/blob/main/examples/max2-cpld.yaml) | 22 | 43×36 mm | 38 | 0 / 0 errors | 53 s | **BGA-100 fanned out** automatically, an 8-bit bus matched in length |
 

@@ -104,6 +104,7 @@
   pull-up on IO8 (it drove only the status LED, which left the strapping pin at a level the chip may read as low:
   the BOOT button could fail to start the download mode) -- still 49 × 36 mm, DRC/ERC clean, the USB pair matched.
 - `motor-driver`: the 100 nF capacitor now sits at VM1 (2 mm) instead of 9 mm away, the 10 uF bulk at VM2/VM3.
+- `ortho-4x12`: the ATmega32U4 turned so its crystal pins face free board: the crystal is 2 mm from XTAL1 (was 10).
 
 ### Agents and web
 - **`pcbsmith check --review`** runs the production review on the placement in about a second (scope and the items

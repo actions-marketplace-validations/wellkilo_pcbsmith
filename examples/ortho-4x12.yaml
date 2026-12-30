@@ -15,7 +15,7 @@ parts:
   J1: {part: usb-c-16p, edge: top}
   R1: {part: resistor, value: 5.1k, near: J1}            # CC pull-downs (5 V sink)
   R2: {part: resistor, value: 5.1k, near: J1}
-  U1: {part: atmega32u4-au}
+  U1: {part: atmega32u4-au, rot: 90}           # XTAL pins towards the free side: crystal within ~3 mm
   R3: {part: resistor, value: 22, near: U1.D+}           # USB series resistors
   R4: {part: resistor, value: 22, near: U1.D-}
   C1: {part: capacitor, value: 1uF, near: U1.UCAP}
