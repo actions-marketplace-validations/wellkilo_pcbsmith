@@ -123,3 +123,22 @@ def test_jig(kicad_lib, tmp_path):
     (tmp_path / "dut-testpoints.csv").unlink()
     with pytest.raises(FileNotFoundError, match="test_points"):
         jig_spec(tmp_path)
+
+
+def test_jig_probes_close_together(kicad_lib):
+    """Probes 3.53 mm apart: their round courtyards (3.5 mm) do not touch, though their boxes overlap -- no
+    clash note; and nets that only join probes and the header are not an I2C bus asking for pull-ups."""
+    from pcbsmith.placement import place
+    fp = "TestPoint:TestPoint_THTPad_D2.5mm_Drill1.2mm"
+    spec = {"name": "jig", "board": {"size": [30, 20]},
+            "parts": {"PG1": {"footprint": fp, "value": "SDA", "at": [12.897, 8.414]},
+                      "PG2": {"footprint": fp, "value": "SCL", "at": [9.563, 9.578]},
+                      "J1": {"part": "header", "count": 2, "edge": "bottom"}},
+            "nets": {"SDA": ["PG1.1", "J1.1"], "SCL": ["PG2.1", "J1.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    assert d.components["PG1"].footprint.courtyard_circle == (0.0, 0.0, 1.75)
+    assert not any("overlap" in n for n in place(d).notes)
+    assert not any("pull-up" in w for w in d.warnings)
+    spec["parts"]["PG2"]["at"] = [10.5, 8.414]                                  # 2.4 mm: they do touch
+    d = load_design(spec, kicad=kicad_lib)
+    assert any("PG1/PG2" in n for n in place(d).notes)

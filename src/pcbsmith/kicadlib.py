@@ -73,6 +73,7 @@ class Footprint:
     description: str = ""
     keepouts: list[tuple[tuple[str, ...], list[tuple[float, float]]]] = field(default_factory=list)
     courtyard_rects: list[tuple[float, float, float, float]] = field(default_factory=list)  # exact, when rectilinear
+    courtyard_circle: tuple[float, float, float] | None = None   # (x, y, r) when the courtyard is one circle
 
     @property
     def rects(self) -> list[tuple[float, float, float, float]]:
@@ -321,7 +322,19 @@ def parse_footprint(text: str, lib: str = "", name: str | None = None) -> Footpr
         description=str(value(node, "descr", "")),
         keepouts=keepouts,
         courtyard_rects=_rectilinear_rects(crt_nodes) if crt else [],
+        courtyard_circle=_one_circle(crt_nodes),
     )
+
+
+def _one_circle(nodes: list[list]) -> tuple[float, float, float] | None:
+    """(x, y, r) of a courtyard drawn as a single circle (test points, round pads), else None."""
+    if len(nodes) != 1 or str(nodes[0][0]) != "fp_circle":
+        return None
+    c, e = find(nodes[0], "center"), find(nodes[0], "end")
+    if c is None or e is None:
+        return None
+    cx, cy, ex, ey = _f(c[1]), _f(c[2]), _f(e[1]), _f(e[2])
+    return cx, cy, ((ex - cx) ** 2 + (ey - cy) ** 2) ** 0.5
 
 
 def _rectilinear_rects(nodes: list[list]) -> list[tuple[float, float, float, float]]:

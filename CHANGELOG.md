@@ -63,6 +63,10 @@
   capacitor, and a BGA's inner balls are measured with 3 mm more allowance (their capacitors sit at the edge or
   underneath). `pcbsmith doctor` says whether OpenSCAD is there for `pcbsmith case --stl`.
 
+- The fixture `pcbsmith jig` writes for the flagship checks clean: probes closer than their square outlines allow
+  are no longer reported as overlapping (round courtyards are compared as circles), and nets that only join probes
+  and a header are not taken for an I2C bus that needs pull-ups.
+
 ### Robustness
 - A spec of the wrong shape anywhere -- `parts:` or `nets:` that are not mappings, a net that is a number, a header
   `count: near`, a ring with a broken `ref_start`, `cutouts` that is not a list -- is an error that says what to

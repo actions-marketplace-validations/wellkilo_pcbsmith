@@ -970,9 +970,15 @@ def _place_once(design: Design, width: float, height: float, refine_passes: int)
     def quads(c: Component) -> list[list[tuple[float, float]]]:   # the courtyard as rotated rectangles
         return [[to_board(x, y, c.x, c.y, c.rot, c.bottom) for x, y in ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]),
                                                                       (r[0], r[3]))] for r in occupancy_local(c)]
+    def round_apart(a: Component, b: Component) -> bool:      # two round courtyards (test pads, probes)
+        ca, cb = a.footprint.courtyard_circle, b.footprint.courtyard_circle
+        if ca is None or cb is None:
+            return False
+        pa, pb = to_board(ca[0], ca[1], a.x, a.y, a.rot, a.bottom), to_board(cb[0], cb[1], b.x, b.y, b.rot, b.bottom)
+        return math.hypot(pa[0] - pb[0], pa[1] - pb[1]) >= ca[2] + cb[2]
     clash = [f"{a.ref}/{b.ref}" for i, a in enumerate(fixed) for b in fixed[i + 1:]
              if _side(a) == _side(b) and any(overlaps(ra, rb) for ra in pl.rects[a.ref] for rb in pl.rects[b.ref])
-             and any(convex_overlap(qa, qb) for qa in quads(a) for qb in quads(b))]
+             and any(convex_overlap(qa, qb) for qa in quads(a) for qb in quads(b)) and not round_apart(a, b)]
     for c in fixed:
         if any(box_hits_cutout(r, cut) for r in pl.rects[c.ref] for cut in design.board.cutouts):
             notes.append(f"{c.ref} at {c.hint.at} overlaps a board cut-out")

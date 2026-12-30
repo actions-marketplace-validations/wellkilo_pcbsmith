@@ -133,6 +133,9 @@ def review(design: Design) -> list[str]:
     for name, net in nets.items():
         if not _I2C_RE.match(name) or len(net.pins) < 2:
             continue
+        if not any(_kind(comps[ref]) not in _PASSIVE | {"connector", "testpoint", "mechanical", "switch"}
+                   for ref, _ in net.pins):
+            continue                       # only wires between connectors and pads (a test fixture)
         if two_terminal_to(name, "resistor", is_supply):
             continue
         modules = [ref for ref, _ in net.pins if comps[ref].part.kind in ("module",) or
