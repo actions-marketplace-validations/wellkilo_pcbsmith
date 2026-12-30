@@ -53,6 +53,8 @@ jobs:
       - uses: ./
         with:
           spec: examples/ne555-blinker.yaml
+          # `latest` (built from main): a release commit pins the action to an image the tag builds afterwards
+          version: latest
       - run: |
           test -s build/ne555-blinker/ne555-blinker-gerbers.zip
           python3 -c "import json, sys; sys.exit(0 if json.load(open('build/ne555-blinker/report.json'))['ok'] else 1)"

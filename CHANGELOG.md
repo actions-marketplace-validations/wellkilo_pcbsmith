@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-29
+
+**Highlights**
+- **From draft to production**: every board comes with a review checklist made for it -- power tree, pull
+  resistors, reset/boot, decoupling distances, current capacity, crystal and antenna, polarity, mechanical fit,
+  imported footprints, SMT-preview rotations -- a scope check that says when a board needs an engineer (mains,
+  switching power, high-speed, precision analog, RF), a bring-up plan for the first boards, a STEP model, and
+  `pcbsmith signoff`: a sign-off tied to the exact board.
+- **Locked builds**: `pcbsmith: "0.5"` in a spec, and a GitHub Action that really runs the version you pin (or an
+  image digest), keeps the outputs as an artifact and can require the sign-off.
+- **Playground, reworked**: a highlighted editor, a zoomable board with pin-1 / polarity marks, and Review, BOM
+  and Notes tabs.
 
 ### Production
 - **Production review** (`<name>-review.html` / `-review.md`): every build writes a checklist made for that
