@@ -804,6 +804,71 @@ def _led_currents(x: _Ctx) -> tuple[list[str], str]:
     return lines, status
 
 
+def _i2c_devices(x: _Ctx, sda: str) -> list[tuple]:
+    """(part, chip, address or None, how) for every part on the I2C bus of ``sda`` that pcbsmith knows."""
+    from .i2c import address_of, chip_of
+    scl = {n for n in x.nets if re.match(r"^(?:.*_)?(?:I2C\d*_)?SCL\d*$", n, re.I)}
+    out = []
+    seen = set()
+    for r, _p in x.nets[sda].pins:
+        c = x.comps[r]
+        if r in seen or x.kind(r) in _SIMPLE | {"connector", "crystal", "switch"}:
+            continue
+        seen.add(r)
+        chip = chip_of(f"{c.part.key} {c.part.value} {c.part.symbol_id or ''} {c.part.description}")
+        if chip is None:
+            out.append((c, None, None, ""))
+            continue
+
+        def level(pin: str, c=c):
+            for name, pads in c.part.pins.items():
+                if name.upper() == pin.upper() or pin.upper() in [h.upper() for h in name.split("/")]:
+                    n = next((x.net(c.ref, q) for q in pads if x.net(c.ref, q)), None)
+                    if n is None:
+                        return None
+                    if x.ground(n):
+                        return 0
+                    if x.supply(n):
+                        return 1
+                    if n == sda:
+                        return "SDA"
+                    if n in scl:
+                        return "SCL"
+                    return None
+            return None
+        addr, how = address_of(chip, level)
+        out.append((c, chip, addr, how))
+    return out
+
+
+def _i2c(x: _Ctx) -> tuple[list[str], str]:
+    lines, status = [], "ok"
+    for sda in sorted(n for n in x.nets if re.match(r"^(?:.*_)?(?:I2C\d*_)?SDA\d*$", n, re.I)):
+        devs = _i2c_devices(x, sda)
+        known = [(c, chip, a, how) for c, chip, a, how in devs if chip is not None]
+        if not known:
+            continue
+        by_addr: dict[int, list[str]] = {}
+        for c, chip, a, how in known:
+            if a is None:
+                lines.append(f"{sda}: {c.ref} {c.part.value} ({chip.name}): address unknown -- {how}  ⚠")
+                status = "warn"
+                continue
+            lines.append(f"{sda}: {c.ref} {c.part.value} at 0x{a:02X}" + (f" ({how})" if how != "fixed" else " (fixed)"))
+            by_addr.setdefault(a, []).append(c.ref)
+        for a, refs in sorted(by_addr.items()):
+            if len(refs) > 1:
+                lines.append(f"{sda}: {' and '.join(refs)} all answer to 0x{a:02X} -- they cannot share the bus: change "
+                             f"an address pin or put them on separate buses  ⚠")
+                status = "warn"
+        for c, chip, _a, _h in devs:
+            if chip is None and not re.search(r"(mcu|microcontroller|esp32|rp2040|stm32|ch32|atmega|module)",
+                                              f"{c.part.description} {c.part.value}", re.I):
+                lines.append(f"{sda}: {c.ref} {c.part.value}: address not known to pcbsmith -- check its datasheet")
+                status = "check" if status == "ok" else status
+    return lines, status
+
+
 def _ldo_heat(x: _Ctx) -> tuple[list[str], str]:
     """Heat in each linear regulator: (Vin - Vout) x the current declared on its output."""
     from .scope import switching_regulators
@@ -1038,7 +1103,10 @@ def _bringup(x: _Ctx, sheet_items: list[Item]) -> list[tuple[str, list[str]]]:
             devs = [x.desc(x.comps[r]) for r, _ in x.nets[n].pins if x.kind(r) not in _SIMPLE | {"connector"}
                     and r not in {m.ref for m in mcus}]
             if devs:
-                periph.append(f"I2C scan on {n}: expect {', '.join(devs)} (addresses in the part notes)")
+                addrs = {c.ref: a for c, _chip, a, _h in _i2c_devices(x, n) if a is not None}
+                found = [f"0x{addrs[d.split()[0]]:02X} ({d})" if d.split()[0] in addrs else d for d in devs]
+                periph.append(f"I2C scan on {n}: expect {', '.join(found)}"
+                              + ("" if all(d.split()[0] in addrs for d in devs) else " (other addresses: see the datasheets)"))
     leds = [x.desc(c) for c in sorted(x.comps.values(), key=lambda c: c.ref) if x.kind(c.ref) == "led"]
     if leds:
         periph.append(f"LEDs light: {', '.join(leds[:8])}{' …' if len(leds) > 8 else ''}")
@@ -1094,6 +1162,11 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
         items.append(Item("sch.decoupling", "schematic", "Decoupling capacitors",
                           "Every power pin has its capacitor on the same net, close to the pin (100 nF within ~3 mm, "
                           "bulk capacitors near the regulator / module).", worst, dec))
+    i2c_lines, i2c_status = _i2c(x)
+    if i2c_lines:
+        items.append(Item("sch.i2c", "schematic", "I2C addresses",
+                          "Every part on a bus has its own address, set by its address pins as intended (the firmware "
+                          "and the bring-up's I2C scan use these).", i2c_status, i2c_lines))
     led_lines, led_status = _led_currents(x)
     if led_lines:
         items.append(Item("sch.leds", "schematic", "LED currents",

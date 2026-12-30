@@ -29,6 +29,11 @@
   rail, a GPIO (at its chip's supply voltage) or a status output that sinks it drives the LED -- above ~20 mA or
   below the forward voltage is flagged, under 0.5 mA called dim.
 
+- **I2C addresses** in the review: for ~30 common chips (BME280, SHT3x, MPU-6050, DS3231, ADS1115, INA219, PCF8574,
+  24xx EEPROMs, SSD1306...) the address their address pins select (GND, high, or SDA/SCL where the chip uses them);
+  two parts on one address are flagged (an MPU-6050 and a DS3231 are both 0x68), a floating address pin too, and the
+  bring-up plan's I2C scan says which addresses to expect.
+
 ### Examples
 - `esp32c3-weather` (the flagship) now does what the review asks for: a USBLC6-2SC6 protects the USB data lines right
   next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still

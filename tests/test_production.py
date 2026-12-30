@@ -240,3 +240,26 @@ def test_check_review(kicad_lib, capsys):
     rv = _json.loads(capsys.readouterr().out)["review"]
     assert rv["fit"] == "caution" and rv["counts"]["warn"] >= 1
     assert any(a["id"] == "sch.decoupling" and any("far" in x for x in a["lines"]) for a in rv["attention"])
+
+
+def test_i2c_addresses(kicad_lib):
+    from pcbsmith.i2c import CHIPS, address_of, chip_of
+    ads = chip_of("ADS1115IDGS")
+    assert address_of(ads, lambda p: "SCL") == (0x4B, "ADDR to SCL")
+    ina = chip_of("INA219")
+    assert address_of(ina, lambda p: {"A0": 1, "A1": "SDA"}[p])[0] == 0x49
+    assert address_of(chip_of("BH1750FVI"), lambda p: 1)[0] == 0x5C and chip_of("PCF8574A").base == 0x38
+    assert len({c.name for c in CHIPS}) == len(CHIPS)
+
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, GOOD)).items}
+    assert items["sch.i2c"].details == ["SDA: U2 BME280 at 0x76 (SDO to GND)"] or \
+        any("0x76" in x or "0x77" in x or "unknown" in x for x in items["sch.i2c"].details)
+    two = copy.deepcopy(GOOD)                         # MPU-6050 and DS3231: both 0x68
+    two["parts"].update({"U3": {"symbol": "Sensor_Motion:MPU-6050"}, "U4": {"symbol": "Timer_RTC:DS3231M"}})
+    two["nets"]["SDA"] += ["U3.SDA", "U4.SDA"]
+    two["nets"]["SCL"] += ["U3.SCL", "U4.SCL"]
+    two["nets"]["GND"] += ["U3.AD0", "U3.GND", "U4.GND"]
+    two["nets"]["3V3"] += ["U3.VDD", "U4.VCC"]
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, two)).items}
+    i2c = items["sch.i2c"]
+    assert i2c.status == "warn" and any("U3 and U4 all answer to 0x68" in x for x in i2c.details)
