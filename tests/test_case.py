@@ -108,3 +108,10 @@ def test_write_case_scad(kicad_lib, tmp_path):
         assert needle in scad, needle
     assert res["outside_mm"][:2] == [round(40 + 2 * (0.5 + 2.4), 1), round(30 + 2 * (0.5 + 2.4), 1)]
     assert (tmp_path / "m.glb").exists()                       # a given GLB is left alone
+
+
+def test_lid_clears_screw_heads(kicad_lib, tmp_path):
+    path, boxes = _board(kicad_lib, tmp_path)
+    low = {r: (x0, y0, x1, y1, z0, min(z1, 2.4)) for r, (x0, y0, x1, y1, z0, z1) in boxes.items()}   # 0.8 mm parts
+    m = _model(path, glb_bodies(_glb(tmp_path / "low.glb", low)), CaseOptions())
+    assert m.above == 3.0                         # not 2 mm: an M3 pan head is ~2.4 mm tall

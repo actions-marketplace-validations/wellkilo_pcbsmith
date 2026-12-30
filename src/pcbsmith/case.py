@@ -296,6 +296,8 @@ def _model(board_path: Path, bodies: dict[str, Body], opt: CaseOptions) -> CaseM
     for _, p in sorted(bf.parts.items()):
         if hm := _HOLE.search(p.footprint_name):
             m.holes.append((p.x, p.y, float(hm.group(1))))
+    if m.holes:                                    # pan-head screws (~2.4 mm for M3) must clear the lid too
+        m.above = round(max(m.above, max(d for _, _, d in m.holes) * 0.75 + 0.6), 2)
 
     edges = [_Edge(hull[i], hull[(i + 1) % len(hull)]) for i in range(len(hull))]
     edges = [e for e in edges if e.length > 0.05]
