@@ -290,8 +290,18 @@ class KiCadCli:
                   "--grid-origin", str(board)], board.parent, timeout=900)
         return out_glb
 
-    def step(self, board: Path, out_step: Path) -> Path:
+    def step(self, board: Path, out_step: Path) -> tuple[Path, list[str]]:
+        """STEP of the assembled board (VRML models replaced by the STEP files next to them). KiCad
+        writes the file even when some models cannot go in (and exits non-zero): returns the path and
+        those complaints."""
         board = Path(board).resolve()
-        self.run(["pcb", "export", "step", "-o", str(out_step.resolve()), "--subst-models", "--force",
-                  str(board)], board.parent, timeout=900)
-        return out_step
+        out_step = out_step.resolve()
+        out_step.unlink(missing_ok=True)
+        proc = self.run(["pcb", "export", "step", "-o", str(out_step), "--subst-models", "--force",
+                         "--no-dnp", str(board)], board.parent, timeout=900, check=False)
+        if not out_step.is_file():
+            raise RuntimeError(f"kicad-cli pcb export step failed ({proc.returncode}):\n"
+                               f"{(proc.stderr or proc.stdout)[-1500:]}")
+        problems = [ln.strip() for ln in (proc.stderr + proc.stdout).splitlines()
+                    if ln.strip() and re.search(r"(cannot|could not|failed|error)", ln, re.I)]
+        return out_step, list(dict.fromkeys(problems))

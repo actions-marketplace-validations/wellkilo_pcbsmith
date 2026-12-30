@@ -12,8 +12,9 @@ import re
 
 from .spec import Component, Design
 
-__all__ = ["review"]
+__all__ = ["review", "kind_of", "pin_names", "is_power_pin", "is_source_pin", "is_control_pin"]
 
+_VOLTAGE_PIN = re.compile(r"^\+?\d+V\d*$|^\d+\.\d+V$", re.IGNORECASE)     # module pins: 3V3, 5V, 1.8V
 _I2C_RE = re.compile(r"^(?:.*_)?(?:I2C\d*_)?(SDA|SCL)\d*$", re.IGNORECASE)
 _POWER_PIN = re.compile(r"^(A|D|IO|U|P)?V(CC|DD|IN|OUT|O$|I$|M|S|BAT|SYS|REG|BUS|IO|\d)", re.IGNORECASE)
 _CONTROL_PIN = re.compile(r"^(EN|CHIP_EN|CHIP_PU|RESET|NRST|RST|NRESET|RUN|XRES|BOOT0)$", re.IGNORECASE)
@@ -27,7 +28,9 @@ _FEEDS = {"connector", "battery", "testpoint"}
 _SERIES = {"switch", "fuse", "ferrite", "inductor", "diode", "mosfet"}
 
 
-def _kind(c: Component) -> str:
+def kind_of(c: Component) -> str:
+    """What a part is (resistor, capacitor, ic, connector, ...): its curated kind, else a guess from the
+    reference prefix."""
     if c.part.kind not in ("part", "", None):
         return c.part.kind
     prefix = "".join(ch for ch in c.ref if ch.isalpha()).upper()
@@ -35,6 +38,31 @@ def _kind(c: Component) -> str:
             "LED": "led", "J": "connector", "P": "connector", "CN": "connector", "USB": "connector",
             "BT": "battery", "BAT": "battery", "TP": "testpoint", "SW": "switch", "S": "switch", "F": "fuse",
             "FB": "ferrite", "L": "inductor", "D": "diode", "Q": "mosfet"}.get(prefix, "part")
+
+
+_kind = kind_of
+PASSIVE_KINDS = _PASSIVE
+
+
+def pin_names(c: Component, pad: str) -> list[str]:
+    """The symbol pin names on a pad (a pad can carry several: GND, EP)."""
+    return [n for n, pads in c.part.pins.items() if pad in pads]
+
+
+def is_power_pin(c: Component, pad: str) -> bool:
+    """A supply input or output pin: VCC, VDD*, VIN, VOUT, V3, VBAT..."""
+    names = [n for n in pin_names(c, pad) if not n.isdigit()]
+    return any(_POWER_PIN.match(n) or "VCC" in n.upper() or "VDD" in n.upper() or _VOLTAGE_PIN.match(n)
+               for n in names)
+
+
+def is_source_pin(c: Component, pad: str) -> bool:
+    """A pin that can feed a rail: a regulator output, a switch node, an internal regulator."""
+    return any(_SOURCE_PIN.match(n) for n in pin_names(c, pad))
+
+
+def is_control_pin(name: str) -> bool:
+    return bool(_CONTROL_PIN.match(name))
 
 
 def review(design: Design) -> list[str]:

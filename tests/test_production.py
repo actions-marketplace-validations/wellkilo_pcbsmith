@@ -1,0 +1,144 @@
+"""Production review: scope check, the per-board checklist, fingerprints and sign-off."""
+
+import copy
+import json
+
+from pcbsmith.checklist import board_fingerprint, build_sheet, parse_ticks, polarity_marks, render_review_md
+from pcbsmith.models import MODELS, step_boxes
+from pcbsmith.placement import add_mounting_holes, place
+from pcbsmith.scope import assess, net_voltage, track_current
+from pcbsmith.signoff import sign, verify
+from pcbsmith.spec import load_design
+
+GOOD = {
+    "name": "prod",
+    "parts": {
+        "J1": {"part": "usb-c-16p", "edge": "left"},
+        "R1": {"part": "resistor", "value": "5.1k"}, "R2": {"part": "resistor", "value": "5.1k"},
+        "U1": {"part": "ams1117-3.3"},
+        "C1": {"part": "capacitor", "value": "10uF", "near": "U1.VIN"},
+        "C2": {"part": "capacitor", "value": "22uF", "near": "U1.VOUT"},
+        "U2": {"part": "bme280"},
+        "C3": {"part": "capacitor", "value": "100nF", "near": "U2.VDD"},
+        "R3": {"part": "resistor", "value": "4.7k"}, "R4": {"part": "resistor", "value": "4.7k"},
+        "D1": {"part": "led", "color": "green"}, "R5": {"part": "resistor", "value": "1k"},
+        "J2": {"part": "header", "count": 4},
+    },
+    "nets": {
+        "VBUS": ["J1.VBUS", "U1.VIN", "C1.1"],
+        "GND": ["J1.GND", "R1.2", "R2.2", "U1.GND", "C1.2", "C2.2", "U2.GND", "C3.2", "D1.K", "J2.1"],
+        "CC1": ["J1.CC1", "R1.1"], "CC2": ["J1.CC2", "R2.1"],
+        "3V3": ["U1.VOUT", "C2.1", "U2.VDD", "U2.VDDIO", "C3.1", "R3.1", "R4.1", "R5.1", "J2.2"],
+        "SDA": ["U2.SDI", "R3.2", "J2.3"], "SCL": ["U2.SCK", "R4.2", "J2.4"],
+        "LED": ["R5.2", "D1.A"],
+    },
+}
+
+
+def _placed(kicad_lib, spec):
+    d = load_design(spec, kicad=kicad_lib)
+    add_mounting_holes(d, kicad_lib)
+    place(d)
+    return d
+
+
+def test_net_voltage_and_current():
+    assert net_voltage("3V3") == 3.3 and net_voltage("+5V") == 5 and net_voltage("VIN_12V") == 12
+    assert net_voltage("1V8") == 1.8 and net_voltage("VBUS") is None and net_voltage("GPIO5") is None
+    assert 1.3 < track_current(0.5) < 1.6 and track_current(0.25, inner=True) < track_current(0.25)
+
+
+def test_scope(kicad_lib):
+    s = assess(load_design(GOOD, kicad=kicad_lib))
+    assert s.fit == "standard" and not s.flags and "board" in s.kind
+
+    hv = copy.deepcopy(GOOD)
+    hv["nets"]["AC_L"] = ["J2.3"]
+    hv["nets"]["SDA"] = ["U2.SDI", "R3.2"]
+    s = assess(load_design(hv, kicad=kicad_lib))
+    assert s.fit == "expert" and s.flags[0].key == "mains" and s.flags[0].level == "out"
+
+    mid = copy.deepcopy(GOOD)
+    mid["nets"]["VIN_48V"] = mid["nets"].pop("VBUS")
+    s = assess(load_design(mid, kicad=kicad_lib))
+    assert s.fit == "caution" and [f.key for f in s.flags] == ["high_voltage"]
+
+    boost = copy.deepcopy(GOOD)
+    boost["parts"].update({"U3": {"symbol": "Regulator_Switching:MT3608"},
+                           "L1": {"symbol": "Device:L", "footprint": "Inductor_SMD:L_0805_2012Metric", "value": "22uH"}})
+    boost["nets"]["VBUS"] += ["U3.IN", "U3.EN", "L1.1"]
+    boost["nets"]["SWN"] = ["U3.SW", "L1.2"]
+    boost["nets"]["GND"].append("U3.GND")
+    s = assess(load_design(boost, kicad=kicad_lib))
+    assert any(f.key == "switching" and "U3" in f.refs for f in s.flags) and s.fit == "caution"
+
+    fast = copy.deepcopy(GOOD)
+    fast["nets"]["HDMI_TMDS0_P"] = ["J2.3"]
+    fast["nets"]["SDA"] = ["U2.SDI", "R3.2"]
+    assert assess(load_design(fast, kicad=kicad_lib)).flags[0].key == "high_speed"
+
+
+def test_checklist(kicad_lib):
+    d = _placed(kicad_lib, GOOD)
+    sheet = build_sheet(d)
+    items = {i.id: i for i in sheet.items}
+    tree = items["sch.power"].details
+    assert tree[0].startswith("VBUS ← J1") and "U1 AMS1117-3.3 (1 A) → 3V3" in tree[1] and "U2 (VDD, VDDIO)" in tree[1]
+    assert "CC1: R1 5.1k pull-down to GND" in items["sch.pulls"].details and items["sch.pulls"].status == "check"
+    assert any(ln.startswith("U2.VDD 3V3: nearest C3 100nF") for ln in items["sch.decoupling"].details)
+    assert items["scope.fit"].status == "ok" and "order.evt" in items and "layout.mechanical" in items
+    assert ("D1", "K") in {(c.ref, lbl) for c, _pad, lbl in polarity_marks(d)}
+    steps = dict(sheet.bringup)
+    assert any("VBUS to GND" in s for s in steps["Measure before powering (multimeter, ohms)"])
+    assert any(s.startswith("3V3 = 3.3 V") for s in steps["Measure the rails"])
+
+    bad = copy.deepcopy(GOOD)                    # a 10k CC pull-down does not make a USB-C sink
+    bad["parts"]["R1"]["value"] = "10k"
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, bad)).items}
+    assert items["sch.pulls"].status == "warn" and any("needs 5.1k" in x for x in items["sch.pulls"].details)
+
+
+def test_review_markdown_ticks(kicad_lib):
+    sheet = build_sheet(_placed(kicad_lib, GOOD))
+    sheet.fingerprint = "00ff00ff00ff00ff"
+    md = render_review_md(sheet, "x", ticks={"sch.power": True})
+    fp, ticks = parse_ticks(md)
+    assert fp == "00ff00ff00ff00ff" and ticks["sch.power"] is True and ticks["sch.pulls"] is False
+    assert len(ticks) == len(sheet.items)
+
+
+def test_fingerprint_ignores_uuids(tmp_path):
+    a, b, c = tmp_path / "a.kicad_pcb", tmp_path / "b.kicad_pcb", tmp_path / "c.kicad_pcb"
+    a.write_text('(kicad_pcb (footprint "R" (at 1 2) (uuid "1111")) (zone (filled_polygon (pts (xy 0 0)))))')
+    b.write_text('(kicad_pcb (footprint "R" (at 1 2) (uuid "2222")) (zone (filled_polygon (pts (xy 5 5)))))')
+    c.write_text('(kicad_pcb (footprint "R" (at 1 2.5) (uuid "1111")) (zone))')
+    assert board_fingerprint([a]) == board_fingerprint([b]) != board_fingerprint([c])
+
+
+def test_signoff(tmp_path, kicad_lib):
+    sheet = build_sheet(_placed(kicad_lib, GOOD))
+    board = tmp_path / "prod.kicad_pcb"
+    board.write_text('(kicad_pcb (footprint "R" (at 1 2)))')
+    sheet.fingerprint = board_fingerprint([board])
+    (tmp_path / "report.json").write_text(json.dumps({"name": "prod", "outputs": {"kicad_pcb": board.name}}))
+    md = render_review_md(sheet)
+    (tmp_path / "prod-review.md").write_text(md)
+    res = sign(tmp_path, "Ada")
+    assert not res.ok and "not ticked" in res.problems[0]
+    (tmp_path / "prod-review.md").write_text(md.replace("- [ ] **", "- [x] **"))
+    assert not sign(tmp_path, "").ok                       # someone has to sign
+    res = sign(tmp_path, "Ada")
+    assert res.ok and res.record["signed_by"] == "Ada" and verify(tmp_path).ok
+    assert "Signed off by Ada" in (tmp_path / "prod-review.md").read_text()
+    board.write_text('(kicad_pcb (footprint "R" (at 1 3)))')  # the board moved on
+    v = verify(tmp_path)
+    assert not v.ok and "now" in v.problems[0]
+    assert not sign(tmp_path, "Ada").ok                    # the checklist was for the old board
+
+
+def test_step_stand_ins():
+    for name, make in MODELS.items():
+        meshes = make()
+        text = step_boxes(meshes, name)
+        assert text.startswith("ISO-10303-21;") and text.rstrip().endswith("END-ISO-10303-21;")
+        assert text.count("FACETED_BREP(") == len([m for m in meshes if m.verts])

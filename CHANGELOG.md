@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.5.0 — unreleased
+
+### Production
+- **Production review** (`<name>-review.html` / `-review.md`): every build writes a checklist made for that
+  board, for the engineer who signs it off -- pcbsmith's output is a draft that passed DRC/ERC, not a reviewed
+  design. It lists what pcbsmith found and measured: the power tree (source → regulator → rail, with each
+  rail's loads and capacitors, internal regulators included), every pull-up/pull-down with its value (a USB-C
+  CC resistor that is not 5.1k is flagged), the reset/enable/boot circuits and their buttons, the distance
+  from every power pin to its nearest capacitor, the current the power tracks and vias carry (IPC-2221), the
+  crystal and antenna areas (copper in the keep-out, other signals under the crystal), every polarised part
+  (pin 1, cathodes, +), the mechanical fit (holes, connector positions and overhang), pin maps of parts that
+  did not come from pcbsmith's checked library, LCSC-imported footprints, the parts to compare in the fab's
+  SMT preview, the parts to fit by hand, and "order 5, assemble 2" first. The HTML page shows the polarity
+  map and the renders beside the checklist and keeps ticks in the browser.
+- **Scope check**: each build says whether the board is the kind pcbsmith is made for (MCU carriers, sensor,
+  adapter, LED and keyboard boards, test jigs) or has something an engineer must lay out: mains or other
+  voltages above 60 V (30-60 V: clearance), switching regulators (above 2 A: out of scope), high-current
+  stages, high-speed buses (DDR, PCIe, MIPI, HDMI, USB 3, Ethernet), precision analog front ends, chip-down RF,
+  relays and isolation barriers.
+- **Sign-off**: `pcbsmith signoff build/<name> --by "Name"` accepts a board only when every item is ticked
+  and the board is still the one that was reviewed: a fingerprint of the KiCad board and schematic (without
+  UUIDs and zone fills) that stays the same when an unchanged spec is rebuilt and changes when anything moves.
+  It writes `<name>-signoff.json` with the hashes of the files to order; `--verify` is a CI gate. A rebuild of
+  an unchanged board keeps the ticks and the sign-off; a changed board starts a fresh checklist.
+- **Bring-up plan** (`<name>-bringup.md`) for the first boards: what to look at, the rail-to-GND resistance
+  checks, a current-limited first power-up through the right connector, the rail voltages and where to probe
+  them, how to program the board (USB, USB-UART, SWD, JTAG, boot buttons) and what to try first.
+- **STEP model** of the assembled board (`<name>.step`) for the enclosure. pcbsmith's stand-in models (USB-C,
+  tactile and MX switches, EC11) now come with box STEP files, so they are in it too.
+- **Polarity map** (`<name>-polarity.svg`): pin 1, cathodes and + marked on the placement.
+
 ## 0.4.0 — 2026-12-29
 
 **Highlights**

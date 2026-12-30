@@ -46,9 +46,10 @@ def _f(v: float) -> str:
 
 
 def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = None, vias: list | None = None,
-              rats: set[str] | None = None) -> str:
+              rats: set[str] | None = None, marks: list | None = None, title: str = "") -> str:
     """SVG of the placed design (components must have positions), with ``tracks`` and ``vias`` when
-    given; ``rats``: the nets to draw air wires for (default: all)."""
+    given; ``rats``: the nets to draw air wires for (default: all); ``marks``: (component, pad, label)
+    to circle -- pin 1, cathodes (the polarity map of the production review)."""
     W, H = design.board.width or 0.0, design.board.height or 0.0
     pad = 2.0
     r = min(design.board.corner_radius, W / 2, H / 2)
@@ -150,6 +151,21 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
         out.append(f'<text x="{_f(c.x)}" y="{_f(c.y)}" font-size="{_f(size)}" fill="{fill}" fill-opacity="0.9" '
                    f'text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b2a1f" '
                    f'stroke-width="{_f(size * 0.18)}">{escape(c.ref)}</text>')
+    # polarity map: a ring and a label on pin 1 / the cathode / + of every part where it matters
+    for c, number, label in marks or []:
+        p = next((q for q in c.footprint.pads if q.number == number and q.is_copper), None)
+        if p is None:
+            continue
+        x, y = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
+        r = max(0.45, min(1.2, max(p.w, p.h) * 0.75))
+        col = "#ff5d8f" if label == "K" else ("#ffb347" if label == "1" else "#7cf29a")
+        fs = max(0.7, min(1.4, r * 1.3))
+        out.append(f'<g class="mark"><circle cx="{_f(x)}" cy="{_f(y)}" r="{_f(r)}" fill="none" stroke="{col}" '
+                   f'stroke-width="{_f(r * 0.28)}"><title>{escape(c.ref)}: '
+                   f'{escape({"K": "cathode", "1": "pin 1", "+": "plus"}.get(label, label))} (pad {escape(number)})'
+                   f'</title></circle><text x="{_f(x + r * 1.15)}" y="{_f(y - r * 1.15)}" font-size="{_f(fs)}" '
+                   f'fill="{col}" font-weight="700" paint-order="stroke" stroke="#0b2a1f" stroke-width="{_f(fs * 0.2)}">'
+                   f'{escape(label)}</text></g>')
     # connector pin labels, as they will be printed on the silkscreen
     if all(c.placed for c in design.components.values()):
         from .silk import layout_pin_labels
@@ -158,5 +174,7 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
             out.append(f'<text x="{_f(lab.x)}" y="{_f(lab.y)}" font-size="{_f(lab.size)}" fill="#f4f1e8" '
                        f'fill-opacity="0.85" text-anchor="middle" dominant-baseline="central"{rot}>'
                        f'{escape(lab.text)}</text>')
+    if title:
+        out.insert(2, f"<title>{escape(title)}</title>")
     out.append("</svg>")
     return "\n".join(out)

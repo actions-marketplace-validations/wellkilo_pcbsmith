@@ -23,6 +23,7 @@ from .placement import add_mounting_holes, place
 from .routecheck import clearance_violations, nudge_apart
 from .router import Freerouting
 from .schematic import write_schematic
+from .scope import assess
 from .spec import Design, load_design
 from .version import __version__
 
@@ -43,6 +44,8 @@ class BuildOptions:
     schematic: bool = True
     optimize_routes: bool = True        # Freerouting optimizer pass (slower, fewer vias / shorter tracks)
     clean: bool = True
+    step: bool = True                   # STEP model of the assembled board (enclosure design)
+    review: bool = True                 # production review checklist, polarity map, bring-up plan
 
 
 @dataclass
@@ -62,6 +65,8 @@ class BuildReport:
     advice: list[str] = field(default_factory=list)
     stages: list[dict] = field(default_factory=list)
     tool: dict = field(default_factory=dict)
+    scope: dict = field(default_factory=dict)       # is this a board for pcbsmith? (scope.py)
+    review: dict = field(default_factory=dict)      # production review: fingerprint, item counts, sign-off
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, ensure_ascii=False)
@@ -215,6 +220,11 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     out = out.resolve()
     report = BuildReport(name=design.name, ok=False, out_dir=str(out), warnings=list(design.warnings))
     report.tool = {"pcbsmith": __version__, "kicad_libraries": str(lib.share)}
+    scope = assess(design)
+    report.scope = scope.to_dict()
+    for f in scope.flags:
+        why = "outside what pcbsmith designs" if f.level == "out" else "have an engineer check it"
+        report.warnings.append(f"scope: {f.title} ({', '.join(f.refs[:4])}) -- {why}; see the production review")
 
     auto_sized = design.board.width is None or design.board.height is None
     add_mounting_holes(design, lib)
@@ -412,6 +422,14 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 outputs["cpl"] = f"{design.name}-cpl.csv"
             else:
                 (out / f"{design.name}-cpl.csv").unlink(missing_ok=True)
+            if opt.step:    # the assembled board for the enclosure design
+                try:
+                    _p, problems = cli.step(board_path, out / f"{design.name}.step")
+                    outputs["step"] = f"{design.name}.step"
+                    if problems:
+                        report.warnings.append(f"STEP model: some 3D models are missing from it ({problems[0][:120]})")
+                except RuntimeError as e:
+                    report.warnings.append(f"STEP export failed: {str(e)[:160]}")
             try:            # assembly drawing(s): which part goes where, for the parts you solder yourself
                 cli.assembly_pdf(board_path, out / f"{design.name}-assembly.pdf")
                 outputs["assembly_pdf"] = f"{design.name}-assembly.pdf"
@@ -461,9 +479,64 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     elif opt.fab and design.fab.assembly and design.board.fab != "jlcpcb":
         report.advice.append(f"Before ordering assembly, check part rotations in {design.fab.name}'s placement preview "
                              f"(the CPL carries KiCad's angles).")
+    if opt.review:
+        with _stage(report, "review"):
+            log("writing the production review checklist")
+            _write_review(design, report, out, board_path, sch_path if have_sch else None, tracks, vias, scope)
     (out / "report.json").write_text(report.to_json() + "\n", encoding="utf-8")
     (out / "report.md").write_text(render_markdown(report), encoding="utf-8")
     return report
+
+
+def _write_review(design: Design, report: BuildReport, out: Path, board_path: Path, sch_path: Path | None,
+                  tracks: list, vias: list, scope) -> None:
+    """<name>-review.md / -review.html (the checklist), -polarity.svg, -bringup.md. Ticks of an earlier
+    review survive when the board did not change (same fingerprint)."""
+    from .checklist import (
+        board_fingerprint,
+        build_sheet,
+        parse_ticks,
+        polarity_marks,
+        render_bringup_md,
+        render_review_md,
+    )
+    from .preview import board_svg
+    from .reviewpage import render_review_html
+    from .signoff import read_signoff, signoff_line
+    name = design.name
+    svg = board_svg(design, rats=set(), marks=polarity_marks(design), title=f"{name}: pin 1, cathodes, plus")
+    (out / f"{name}-polarity.svg").write_text(svg, encoding="utf-8")
+    report.outputs["polarity_svg"] = f"{name}-polarity.svg"
+    fp = board_fingerprint([board_path] + ([sch_path] if sch_path else []))
+    rep = asdict(report)
+    sheet = build_sheet(design, tracks, vias, report=rep, scope=scope)
+    sheet.fingerprint = fp
+    md_path = out / f"{name}-review.md"
+    ticks: dict[str, bool] = {}
+    if md_path.is_file():
+        old_fp, old_ticks = parse_ticks(md_path.read_text(encoding="utf-8"))
+        if old_fp == fp:
+            ticks = old_ticks
+        elif old_fp and any(old_ticks.values()):
+            report.warnings.append(f"the board changed since the last review (fingerprint {old_fp} -> {fp}): "
+                                   f"its checklist starts again")
+    md = render_review_md(sheet, __version__, ticks, report.outputs)
+    signed = read_signoff(out, name)
+    if signed and signed.get("fingerprint") == fp:
+        md = md.replace("_Not signed off yet._", signoff_line(signed))
+    elif signed:
+        report.warnings.append(f"{name}-signoff.json is for an earlier board (fingerprint {signed.get('fingerprint')}): "
+                               f"review and sign off again before ordering")
+        signed = None
+    md_path.write_text(md, encoding="utf-8")
+    (out / f"{name}-review.html").write_text(render_review_html(sheet, md, __version__, rep, svg, ticks),
+                                             encoding="utf-8")
+    (out / f"{name}-bringup.md").write_text(render_bringup_md(sheet), encoding="utf-8")
+    report.outputs.update({"review_html": f"{name}-review.html", "review": f"{name}-review.md",
+                           "bringup": f"{name}-bringup.md"})
+    report.review = {"fingerprint": fp, "items": len(sheet.items), **sheet.counts(),
+                     "ticked": sum(1 for i in sheet.items if ticks.get(i.id)),
+                     "signed_off": ({"by": signed.get("signed_by"), "at": signed.get("signed_at")} if signed else None)}
 
 
 def _stackup_note(layers: int, pairs: bool) -> str:
@@ -504,6 +577,24 @@ def render_markdown(r: BuildReport) -> str:
         lines.append(f"- Length group {g['name']} ({len(g['nets'])} nets): {min(lens):g}-{max(lens):g} mm, skew "
                      f"{g['skew_mm']:g} mm (max {g['max_skew_mm']:g})"
                      f"{' after ' + str(g['meanders']) + ' serpentine bump(s)' if g['meanders'] else ''}")
+    if r.scope or r.review:
+        lines += ["", "## Production review", ""]
+        if r.scope:
+            lines.append(f"- Scope: {r.scope.get('summary')}")
+            for f in r.scope.get("flags", []):
+                lines.append(f"  - {'⛔' if f['level'] == 'out' else '⚠️'} **{f['title']}**: {f['detail']}")
+        rv, files = r.review, r.outputs
+        if rv:
+            lines.append(f"- Checklist for the engineer who signs it off: `{files.get('review_html')}` (or "
+                         f"`{files.get('review')}`) — {rv['items']} items, {rv.get('warn', 0)} need attention, "
+                         f"{rv.get('check', 0)} to check, {rv.get('ok', 0)} passed; board fingerprint `{rv['fingerprint']}`")
+            so = rv.get("signed_off")
+            lines.append(f"- Signed off by {so['by']} on {so['at']}" if so else
+                         f"- Not signed off yet: tick every item, then run `pcbsmith signoff {r.out_dir} --by \"Your Name\"`")
+        if files.get("bringup"):
+            lines.append(f"- Bring-up plan for the first boards: `{files['bringup']}`")
+        if files.get("step"):
+            lines.append(f"- 3D model for the enclosure: `{files['step']}`")
     lines += ["", "## Files", ""]
     for k, v in r.outputs.items():
         lines.append(f"- `{v}` ({k})")
@@ -521,8 +612,9 @@ def render_markdown(r: BuildReport) -> str:
               "cpl": r.outputs.get("cpl", "cpl.csv"), "layers": b.get("layers", 2), "color": b.get("color", "green"),
               "stackup": _stackup_note(b.get("layers", 2), bool(r.diff_pairs)) if fab.key == "jlcpcb" else ""}
     lines += ["", f"## Ordering from {fab.name}", "",
-              "Automated checks (DRC, ERC, routing completeness) do not prove the circuit is right: have a human "
-              "review the schematic PDF and the design notes above before ordering.", ""]
+              "Automated checks (DRC, ERC, routing completeness) do not prove the circuit is right: work through the "
+              "production review above and sign it off before ordering, and order a prototype batch first (5 boards, "
+              "2 of them assembled).", ""]
     lines += [f"{i}. {step.format(**fields)}" for i, step in enumerate(fab.order, 1)]
     if fab.key != "jlcpcb" and b.get("layers", 2) > 2:
         lines.append(f"{len(fab.order) + 1}. The impedance figures assume JLCPCB's stackup: ask {fab.name} for theirs "

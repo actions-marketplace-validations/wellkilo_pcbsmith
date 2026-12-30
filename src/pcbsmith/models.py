@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-__all__ = ["MODELS", "model_path", "write_models"]
+__all__ = ["MODELS", "model_path", "write_models", "step_boxes"]
 
 _UNIT = 2.54                    # KiCad reads VRML in 0.1 inch
 
@@ -135,15 +135,79 @@ def model_path(name: str) -> str:
     return f"${{KIPRJMOD}}/3dmodels/pcbsmith-{name}.wrl"
 
 
+def step_boxes(meshes: list[_Mesh], name: str) -> str:
+    """A STEP (AP214) file with each mesh's bounding box as a faceted solid, in mm. KiCad cannot put
+    VRML into a STEP export; with ``--subst-models`` it takes this file (same name, .step) instead --
+    boxes are what an enclosure needs to clear."""
+    ents: list[str] = []
+
+    def add(e: str) -> int:
+        ents.append(e)
+        return len(ents)
+
+    ctx_app = add("APPLICATION_CONTEXT('automotive design')")
+    add(f"APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#{ctx_app})")
+    pctx = add(f"PRODUCT_CONTEXT('',#{ctx_app},'mechanical')")
+    prod = add(f"PRODUCT('{name}','{name}','pcbsmith stand-in',(#{pctx}))")
+    add(f"PRODUCT_RELATED_PRODUCT_CATEGORY('part','',(#{prod}))")
+    form = add(f"PRODUCT_DEFINITION_FORMATION('','',#{prod})")
+    dctx = add(f"PRODUCT_DEFINITION_CONTEXT('part definition',#{ctx_app},'design')")
+    pdef = add(f"PRODUCT_DEFINITION('design','',#{form},#{dctx})")
+    pds = add(f"PRODUCT_DEFINITION_SHAPE('','',#{pdef})")
+    mm = add("(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))")
+    rad = add("(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.))")
+    sr = add("(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT())")
+    unc = add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-05),#{mm},'distance_accuracy_value','')")
+    gctx = add(f"(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#{unc}))"
+               f"GLOBAL_UNIT_ASSIGNED_CONTEXT((#{mm},#{rad},#{sr}))REPRESENTATION_CONTEXT('',''))")
+    o = add("CARTESIAN_POINT('',(0.,0.,0.))")
+    zdir, xdir = add("DIRECTION('',(0.,0.,1.))"), add("DIRECTION('',(1.,0.,0.))")
+    origin = add(f"AXIS2_PLACEMENT_3D('',#{o},#{zdir},#{xdir})")
+    breps = []
+    for m in meshes:
+        if not m.verts:
+            continue
+        xs, ys, zs = zip(*m.verts)
+        x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
+        c = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1),
+             (x0, y1, z1)]
+        pts = [add(f"CARTESIAN_POINT('',({x:.4f},{y:.4f},{z:.4f}))") for x, y, z in c]
+        faces = []
+        # (corner indices counter-clockwise seen from outside, outward normal, a reference direction)
+        for idx, nrm, ref in (((0, 3, 2, 1), (0, 0, -1), (1, 0, 0)), ((4, 5, 6, 7), (0, 0, 1), (1, 0, 0)),
+                              ((0, 1, 5, 4), (0, -1, 0), (1, 0, 0)), ((2, 3, 7, 6), (0, 1, 0), (1, 0, 0)),
+                              ((3, 0, 4, 7), (-1, 0, 0), (0, 1, 0)), ((1, 2, 6, 5), (1, 0, 0), (0, 1, 0))):
+            loop = add("POLY_LOOP('',(" + ",".join(f"#{pts[i]}" for i in idx) + "))")
+            bound = add(f"FACE_OUTER_BOUND('',#{loop},.T.)")
+            n = add("DIRECTION('',(" + ",".join(f"{v:.1f}" for v in nrm) + "))")
+            r = add("DIRECTION('',(" + ",".join(f"{v:.1f}" for v in ref) + "))")
+            ax = add(f"AXIS2_PLACEMENT_3D('',#{pts[idx[0]]},#{n},#{r})")
+            plane = add(f"PLANE('',#{ax})")
+            faces.append(add(f"FACE_SURFACE('',(#{bound}),#{plane},.T.)"))
+        shell = add("CLOSED_SHELL('',(" + ",".join(f"#{f}" for f in faces) + "))")
+        breps.append(add(f"FACETED_BREP('',#{shell})"))
+    rep = add(f"FACETED_BREP_SHAPE_REPRESENTATION('{name}',(#{origin}," + ",".join(f"#{b}" for b in breps)
+              + f"),#{gctx})")
+    add(f"SHAPE_DEFINITION_REPRESENTATION(#{pds},#{rep})")
+    data = "\n".join(f"#{i}={e};" for i, e in enumerate(ents, 1))
+    return ("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('pcbsmith stand-in model (bounding boxes)'),'2;1');\n"
+            f"FILE_NAME('{name}.step','2026-01-01T00:00:00',('pcbsmith'),(''),'pcbsmith','pcbsmith','');\n"
+            "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n"
+            f"{data}\nENDSEC;\nEND-ISO-10303-21;\n")
+
+
 def write_models(names, dest: Path) -> list[Path]:
-    """Write the named models into ``dest/3dmodels`` (names of KiCad library models, "lib:...", are skipped)."""
+    """Write the named models into ``dest/3dmodels`` (names of KiCad library models, "lib:...", are skipped):
+    the VRML for renders and a box STEP next to it for STEP exports."""
     out = []
     for name in sorted(set(names)):
         if name not in MODELS:
             continue
         (dest / "3dmodels").mkdir(parents=True, exist_ok=True)
         path = dest / "3dmodels" / f"pcbsmith-{name}.wrl"
-        path.write_text("#VRML V2.0 utf8\n# pcbsmith stand-in model\n" + "".join(m.vrml() for m in MODELS[name]()),
+        meshes = MODELS[name]()
+        path.write_text("#VRML V2.0 utf8\n# pcbsmith stand-in model\n" + "".join(m.vrml() for m in meshes),
                         encoding="utf-8")
+        path.with_suffix(".step").write_text(step_boxes(meshes, f"pcbsmith-{name}"), encoding="utf-8")
         out.append(path)
     return out

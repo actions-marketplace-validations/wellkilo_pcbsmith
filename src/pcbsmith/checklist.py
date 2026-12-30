@@ -1,0 +1,979 @@
+"""Production review: a checklist made for one board, for the engineer who signs it off.
+
+pcbsmith's output is a draft that passed DRC and ERC -- not a board anyone has checked. Before money
+is spent, a person should look at the things automated checks cannot judge. This module works out
+*which* things, for this board: the power tree, every pull resistor and its value, the reset/boot
+circuits, how far each power pin's capacitor is, how much current the power tracks carry, the
+crystal and antenna areas, every polarised part, the mechanical fit, the footprints that came from
+LCSC and the placement rotations to compare with the fab's preview. Each item is a checkbox with what
+pcbsmith measured; ``pcbsmith signoff`` accepts the board only when every box is ticked and the
+board is still the one that was reviewed (its fingerprint, see :func:`board_fingerprint`).
+
+It also writes a bring-up plan for the first boards (what to measure before and after power).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .geometry import to_board
+from .review import is_control_pin, is_power_pin, is_source_pin, kind_of, pin_names
+from .scope import Scope, assess, net_voltage, part_current, track_current
+from .spec import Component, Design
+
+__all__ = ["Item", "Sheet", "SECTIONS", "build_sheet", "board_fingerprint", "polarity_marks", "parse_ticks",
+           "render_review_md", "render_bringup_md"]
+
+SECTIONS = (("scope", "Is this a board for pcbsmith?"), ("schematic", "Schematic"), ("layout", "Layout"),
+            ("parts", "Parts and assembly"), ("order", "First order"))
+_SIMPLE = {"resistor", "capacitor", "inductor", "ferrite", "fuse", "led", "mechanical"}
+_I2C = re.compile(r"^(?:.*_)?(?:I2C\d*_)?(SDA|SCL)\d*$", re.IGNORECASE)
+_CC = re.compile(r"^(?:.*_)?CC[12]$", re.IGNORECASE)
+_BOOT = [  # chip family (part text) -> pins that select the boot mode
+    (re.compile(r"esp32-?(c2|c3|c5|c6|h2|p4)", re.I), re.compile(r"^(IO|GPIO)9$", re.I)),
+    (re.compile(r"esp32", re.I), re.compile(r"^(IO|GPIO)0$", re.I)),
+    (re.compile(r"rp2040|rp2350", re.I), re.compile(r"^QSPI_?SS(_?N)?$", re.I)),
+    (re.compile(r"atmega\d+u\d", re.I), re.compile(r"^(HWB|PE2)$", re.I)),
+    (re.compile(r".", re.I), re.compile(r"^(BOOT\d?|BOOTSEL|nBOOT\d?|PROG|ISP|UPDI)$", re.I)),
+]
+
+
+@dataclass
+class Item:
+    id: str                  # stable: ticks survive a rebuild of an unchanged board
+    section: str
+    title: str
+    text: str                # what to check
+    status: str = "check"    # ok: pcbsmith found nothing wrong (confirm) | check: needs eyes | warn: likely a problem
+    details: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Sheet:
+    name: str
+    scope: Scope
+    items: list[Item] = field(default_factory=list)
+    bringup: list[tuple[str, list[str]]] = field(default_factory=list)
+    fingerprint: str = ""
+
+    def counts(self) -> dict:
+        out = {"ok": 0, "check": 0, "warn": 0}
+        for it in self.items:
+            out[it.status] = out.get(it.status, 0) + 1
+        return out
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "fingerprint": self.fingerprint, "scope": self.scope.to_dict(),
+                "counts": self.counts(), "items": [asdict(i) for i in self.items],
+                "bringup": [{"step": t, "lines": lines} for t, lines in self.bringup]}
+
+
+# ----------------------------------------------------------------------------- helpers
+
+def _ohms(value: str) -> float | None:
+    """'5.1k' / '5k1' / '4R7' / '10 kΩ' / '1M' -> ohms."""
+    v = str(value).strip().replace("Ω", "").replace("ohm", "").replace(" ", "")
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([RrKkMm]?)(\d*)", v)
+    if not m:
+        return None
+    whole, unit, frac = m.groups()
+    mult = {"": 1, "r": 1, "k": 1e3, "m": 1e6}[unit.lower()]
+    num = float(f"{whole}.{frac}") if frac and "." not in whole else float(whole)
+    return num * mult
+
+
+def _fmt_ohms(r: float) -> str:
+    for div, unit in ((1e6, "M"), (1e3, "k")):
+        if r >= div:
+            return f"{r / div:g}{unit}"
+    return f"{r:g} Ω"
+
+
+class _Ctx:
+    def __init__(self, design: Design, tracks, vias):
+        self.d = design
+        self.tracks = tracks or []
+        self.vias = vias or []
+        self.comps = design.components
+        self.nets = design.nets
+        self.pads_of: dict[str, list[str]] = {}
+        for net in design.nets.values():
+            for ref, pad in net.pins:
+                self.pads_of.setdefault(ref, []).append(pad)
+        self.placed = all(c.placed for c in design.components.values())
+        self._kinds = {r: kind_of(c) for r, c in design.components.items()}
+        # rails: supply-named nets, and any other net that reaches a chip's power pin (VM of a motor driver)
+        self.rails = {n for n, net in design.nets.items() if not net.is_ground and (net.supply or any(
+            self._kinds[r] not in _SIMPLE | {"connector", "crystal", "switch"} and is_power_pin(self.comps[r], p)
+            for r, p in net.pins))}
+
+    def kind(self, ref: str) -> str:
+        return self._kinds[ref]
+
+    def net(self, ref: str, pad: str) -> str | None:
+        return self.d.net_of(ref, pad)
+
+    def ground(self, n: str | None) -> bool:
+        return n is not None and self.nets[n].is_ground
+
+    def supply(self, n: str | None) -> bool:
+        return n is not None and n in self.rails
+
+    def other_nets(self, ref: str, pad: str) -> list[str]:
+        return [self.net(ref, p) for p in self.pads_of.get(ref, []) if p != pad]
+
+    def pad_xy(self, c: Component, number: str) -> tuple[float, float] | None:
+        for p in c.footprint.pads:
+            if p.number == number and p.is_copper:
+                return to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
+        return None
+
+    def caps_to_ground(self, net: str) -> list[tuple[Component, str]]:
+        """(capacitor, its pad on ``net``) for capacitors between ``net`` and a ground."""
+        out = []
+        for ref, pad in self.nets[net].pins:
+            c = self.comps[ref]
+            if self.kind(ref) == "capacitor" and any(self.ground(o) for o in self.other_nets(ref, pad)):
+                out.append((c, pad))
+        return out
+
+    def label(self, c: Component, pad: str) -> str:
+        names = [n for n in pin_names(c, pad) if not n.isdigit() and n != pad]
+        return f"{c.ref}.{names[0]}" if names else f"{c.ref} pad {pad}"
+
+    def desc(self, c: Component) -> str:
+        v = c.part.value or c.part.key
+        return f"{c.ref} {v}" if v and v != c.ref else c.ref
+
+
+def _dist(a, b) -> float:
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def _seg_hits_box(a, b, box, step: float = 0.2) -> bool:
+    x0, y0, x1, y1 = box
+    n = max(1, int(_dist(a, b) / step))
+    for i in range(n + 1):
+        t = i / n
+        x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return True
+    return False
+
+
+def _seg_hits_poly(a, b, poly, step: float = 0.2) -> bool:
+    from .geometry import point_in_polygon
+    n = max(1, int(_dist(a, b) / step))
+    return any(point_in_polygon(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, poly)
+               for i in range(n + 1))
+
+
+def _court_box(c: Component) -> tuple[float, float, float, float]:
+    from .geometry import local_box, translate_box
+    boxes = [translate_box(local_box(b, c.rot, c.bottom), c.x, c.y) for b in c.footprint.rects]
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def _pitch(c: Component) -> float | None:
+    pads = [p for p in c.footprint.pads if p.is_copper]
+    if len(pads) < 8:
+        return None
+    best = math.inf
+    for i, a in enumerate(pads):
+        for b in pads[i + 1:]:
+            if a.number == b.number:
+                continue
+            d = math.hypot(a.x - b.x, a.y - b.y)
+            if 0.2 < d < best:
+                best = d
+    return round(best, 2) if best < math.inf else None
+
+
+# ----------------------------------------------------------------------------- schematic
+
+def _power_tree(x: _Ctx) -> tuple[list[str], list[str]]:
+    """Indented lines source -> regulator -> rail, with each rail's loads and capacitors; and the
+    supply nets nothing feeds."""
+    from .spec import POWER_NET_RE
+    supplies = [n for n in x.nets if x.supply(n)]
+    feeders: dict[str, list[str]] = {n: [] for n in supplies}
+    edges: dict[str, list[tuple[str, str]]] = {n: [] for n in supplies}     # net -> [(label, child net)]
+    loads: dict[str, list[str]] = {n: [] for n in supplies}
+    outputs: dict[str, set[str]] = {n: set() for n in supplies}               # refs feeding the net
+    for c in x.comps.values():
+        k = x.kind(c.ref)
+        pads = x.pads_of.get(c.ref, [])
+        on = {p: x.net(c.ref, p) for p in pads if x.supply(x.net(c.ref, p))}
+        if not on:
+            continue
+        if k in ("connector", "battery", "testpoint"):
+            by_net: dict[str, list[str]] = {}
+            for p, n in on.items():
+                by_net.setdefault(n, []).append(x.label(c, p).split(".", 1)[-1])
+            for n, names in by_net.items():
+                feeders[n].append(f"{c.ref} {c.part.value or k} ({', '.join(dict.fromkeys(names))})")
+            continue
+        if k in ("switch", "fuse", "ferrite", "diode", "inductor", "mosfet", "transistor", "protection"):
+            nets_ = list(dict.fromkeys(on.values()))
+            if len(nets_) == 2:                 # power passes through: orient later (from the fed side)
+                a, b = nets_
+                edges[a].append((f"{x.desc(c)}", b))
+                edges[b].append((f"{x.desc(c)}", a))
+            continue
+        if k in _SIMPLE or k == "crystal":
+            continue
+        outs = {n for p, n in on.items() if _is_output(c, p)}
+        ins = {n for p, n in on.items() if is_power_pin(c, p) and not _is_output(c, p)}
+        amps = part_current(c)
+        rating = f" ({amps:g} A)" if amps and amps >= 1 else (f" ({amps * 1000:g} mA)" if amps else "")
+        for o in outs:                      # an MCU's internal regulator feeds a rail it also uses (RP2040 1V1)
+            outputs[o].add(c.ref)
+            for i in ins - outs:
+                edges[i].append((f"{x.desc(c)}{rating}", o))
+        for n in ins:
+            names = [x.label(c, p).split(".", 1)[-1] for p, nn in on.items()
+                     if nn == n and is_power_pin(c, p) and not _is_output(c, p)]
+            loads[n].append(f"{c.ref} ({', '.join(dict.fromkeys(names))})")
+    # nets listed in power_nets only for wider tracks (motor outputs) are no rails
+    supplies = [n for n in supplies if loads[n] or outputs[n] or x.caps_to_ground(n) or POWER_NET_RE.match(n)
+                or net_voltage(n)]
+    # a connector on a regulated rail brings it out (a header for a sensor), it does not feed it
+    brought_out = {n: feeders[n] for n in supplies if outputs[n] and feeders[n]}
+    for n in brought_out:
+        feeders[n] = []
+    roots = [n for n in supplies if feeders[n]] or [n for n in supplies if outputs[n]]
+    lines: list[str] = []
+    seen: set[str] = set()
+
+    def caps(n: str) -> str:
+        cs = [f"{c.ref} {c.part.value}" for c, _ in x.caps_to_ground(n)]
+        return f"; caps {', '.join(cs)}" if cs else "; no capacitor to GND"
+
+    def visit(n: str, depth: int, via: str = "") -> None:
+        seen.add(n)
+        v = net_voltage(n)
+        head = f"{'   ' * depth}{'└─ ' + via + ' → ' if via else ''}{n}{f' ({v:g} V)' if v else ''}"
+        src = f" ← {', '.join(feeders[n])}" if feeders[n] and not via else ""
+        ld = f"; loads {', '.join(loads[n])}" if loads[n] else ""
+        out = f"; also on {', '.join(brought_out[n])}" if n in brought_out else ""
+        lines.append(head + src + caps(n) + ld + out)
+        for label, child in edges[n]:
+            if child not in seen:
+                visit(child, depth + 1, label)
+
+    for r in sorted(roots, key=lambda n: (-len(feeders[n]), n)):
+        if r not in seen:
+            visit(r, 0)
+    unfed = [n for n in supplies if n not in seen and (loads[n] or x.caps_to_ground(n))]
+    for n in unfed:
+        lines.append(f"{n}: nothing feeds it{'; loads ' + ', '.join(loads[n]) if loads[n] else ''}")
+    return lines, unfed
+
+
+_OUT_PIN = re.compile(r"^(V?OUT\w*|VO\d?|\w*_V?OUT\d?|V3|V33|LX\d?|SW\d?|VSYS|BAT\+?|VBAT|REGOUT\w*)$", re.I)
+_IN_PIN = re.compile(r"(IN\b|_IN|VIN|^IN\d?$|VCC$)", re.I)
+
+
+def _is_output(c: Component, pad: str) -> bool:
+    """A pin that drives a rail (regulator / charger output, switch node) -- stricter than the review's
+    source pins: VREG_VIN of an MCU's internal regulator is an input, an MCU's VBAT a backup input."""
+    charger = re.search(r"charg", f"{c.part.description} {c.part.key}", re.I)
+    return any(_OUT_PIN.match(n) and not _IN_PIN.search(n) and (charger or not re.fullmatch(r"V?BAT\+?", n, re.I))
+               for n in pin_names(c, pad))
+
+
+def _pulls(x: _Ctx) -> tuple[list[str], list[str]]:
+    lines, problems = [], []
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) != "resistor":
+            continue
+        pads = x.pads_of.get(c.ref, [])
+        if len(pads) != 2:
+            continue
+        a, b = (x.net(c.ref, p) for p in pads)
+        for sig, rail in ((a, b), (b, a)):
+            if sig is None or rail is None or x.supply(sig) or x.ground(sig):
+                continue
+            if not (x.supply(rail) or x.ground(rail)):
+                continue
+            if any(x.kind(r) == "led" for r, _ in x.nets[sig].pins):
+                continue                                  # an LED's series resistor, not a pull
+            r = _ohms(c.part.value)
+            kind = "pull-down" if x.ground(rail) else "pull-up"
+            line = f"{sig}: {c.ref} {c.part.value} {kind} to {rail}"
+            if _CC.match(sig) and x.ground(rail) and r is not None and abs(r - 5100) > 260:
+                problems.append(f"{c.ref}: {sig} needs 5.1k to GND for a USB-C power sink, it has {c.part.value}")
+                line += "  ⚠ USB-C sinks need 5.1k"
+            if _I2C.match(sig) and kind == "pull-up" and r is not None and not 1000 <= r <= 10000:
+                problems.append(f"{c.ref}: {c.part.value} on {sig} is outside the usual 1k-10k I2C pull-up range")
+                line += "  ⚠ I2C pull-ups are usually 2.2k-10k"
+            lines.append(line)
+    return lines, problems
+
+
+def _boot_pin(c: Component, name: str) -> bool:
+    text = f"{c.part.key} {c.part.value} {c.part.description}"
+    for family, pins in _BOOT:
+        if family.search(text):
+            if pins.match(name):
+                return True
+            if family.pattern != ".":
+                break
+    return bool(_BOOT[-1][1].match(name))
+
+
+def _attached(x: _Ctx, net: str, ref: str) -> list[str]:
+    out = []
+    for r, pad in x.nets[net].pins:
+        if r == ref:
+            continue
+        c = x.comps[r]
+        k = x.kind(r)
+        others = [o for o in x.other_nets(r, pad) if o]
+        if k == "resistor" and others:
+            out.append(f"{r} {c.part.value} to {others[0]}")
+        elif k == "capacitor" and others:
+            out.append(f"{r} {c.part.value} to {others[0]}")
+        elif k == "switch":
+            out.append(f"button {r}" + (f" to {others[0]}" if others else ""))
+        elif k == "connector":
+            out.append(f"{x.label(c, pad)} (brought out)")
+        else:
+            out.append(x.label(c, pad))
+    return out
+
+
+def _control_pins(x: _Ctx) -> tuple[list[str], list[str]]:
+    lines, floating = [], []
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) in _SIMPLE | {"connector", "switch", "crystal", "diode"}:
+            continue
+        for name, pads in c.part.pins.items():
+            if not pads or not (is_control_pin(name) or _boot_pin(c, name)):
+                continue
+            net = next((x.net(c.ref, p) for p in pads if x.net(c.ref, p)), None)
+            if net is None:
+                lines.append(f"{c.ref}.{name}: not connected")
+                if is_control_pin(name):
+                    floating.append(f"{c.ref}.{name}")
+                continue
+            att = _attached(x, net, c.ref)
+            if x.supply(net) or x.ground(net):
+                att = [f"tied to {net}"]
+            lines.append(f"{c.ref}.{name} ({net}): {', '.join(att) if att else 'nothing else on the net'}")
+    return lines, floating
+
+
+def _decoupling(x: _Ctx) -> tuple[list[str], str]:
+    lines, worst = [], "ok"
+    order = {"ok": 0, "check": 1, "warn": 2}
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        k = x.kind(c.ref)
+        if k in _SIMPLE | {"connector", "battery", "switch", "crystal", "diode", "testpoint", "encoder"}:
+            continue
+        module = k == "module" or "module" in (c.part.description or "").lower()
+        near, far = (6.0, 12.0) if module else (3.0, 8.0)
+        for pad in dict.fromkeys(x.pads_of.get(c.ref, [])):
+            net = x.net(c.ref, pad)
+            if not x.supply(net) or not is_power_pin(c, pad):
+                continue
+            caps = x.caps_to_ground(net)
+            if not caps:
+                lines.append(f"{x.label(c, pad)} {net}: no capacitor to GND on the net  ⚠")
+                worst = "warn"
+                continue
+            if not x.placed:
+                lines.append(f"{x.label(c, pad)} {net}: {', '.join(f'{cc.ref} {cc.part.value}' for cc, _ in caps)}")
+                continue
+            here = x.pad_xy(c, pad)
+            best = None
+            for cc, cpad in caps:
+                p = x.pad_xy(cc, cpad)
+                if here and p:
+                    dd = _dist(here, p)
+                    if best is None or dd < best[0]:
+                        best = (dd, cc)
+            if best is None:
+                continue
+            dd, cc = best
+            st = "ok" if dd <= near else ("check" if dd <= far else "warn")
+            mark = {"ok": "✓", "check": "· farther than usual", "warn": "⚠ far"}[st]
+            lab = x.label(c, pad)
+            if lab.endswith(f"pad {pad}") is False and sum(1 for q in x.pads_of[c.ref] if x.label(c, q) == lab) > 1:
+                lab += f" (pad {pad})"
+            lines.append(f"{lab} {net}: nearest {cc.ref} {cc.part.value} at {dd:.1f} mm {mark}")
+            if order[st] > order[worst]:
+                worst = st
+    return lines, worst
+
+
+def _pin_maps(x: _Ctx) -> list[Item]:
+    items = []
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if c.part.key not in ("kicad", "lcsc") or x.kind(c.ref) in _SIMPLE | {"crystal", "switch"}:
+            continue
+        pads = list(dict.fromkeys(x.pads_of.get(c.ref, [])))
+        if len(c.footprint.pad_numbers()) < 3 or not pads:
+            continue
+        def key(p: str):
+            m = re.match(r"([A-Za-z]*)(\d+)", p)
+            return (m.group(1), int(m.group(2))) if m else (p, 0)
+        lines = []
+        for p in sorted(pads, key=key):
+            names = [n for n in pin_names(c, p) if n != p]
+            lines.append(f"pad {p}{' ' + '/'.join(names[:2]) if names else ''} → {x.net(c.ref, p)}")
+        more = len(lines) - 48
+        lines = lines[:48] + ([f"… {more} more"] if more > 0 else [])
+        src = f"LCSC {c.part.lcsc}" if c.part.key == "lcsc" else (c.part.symbol_id or c.footprint.lib_id)
+        items.append(Item(
+            f"sch.pins.{c.ref}", "schematic", f"{c.ref} pin assignment ({c.part.value})",
+            f"{c.ref} comes from {src}, not from pcbsmith's checked parts: compare each pin's net with the "
+            f"datasheet pinout (power, ground and the exposed pad especially).", "check", lines))
+    return items
+
+
+# ----------------------------------------------------------------------------- layout
+
+def _currents(x: _Ctx) -> list[str]:
+    d, r = x.d, x.d.rules
+    planes = {}
+    for layer, n in d.plane_nets().items():
+        planes.setdefault(n, []).append(layer)
+    lines = []
+    if not x.tracks:
+        lines.append(f"power nets {r.power_track:g} mm wide ≈ {track_current(r.power_track):.1f} A, signals "
+                     f"{r.track:g} mm ≈ {track_current(r.track):.1f} A (IPC-2221, outer layer, 1 oz, +10 °C)")
+        return lines
+    for n in sorted(x.nets):
+        net = x.nets[n]
+        if not net.supply or (net.is_ground and d.board.ground_pour):
+            continue
+        ts = [t for t in x.tracks if t.net == n and len(t.points) >= 2]
+        vs = [v for v in x.vias if v.net == n]
+        if not ts and n not in planes:
+            continue
+        parts = []
+        if ts:
+            w = min(t.width for t in ts)
+            layer = next(t.layer for t in ts if t.width == w)
+            inner = layer.startswith("In")
+            amps = track_current(w, inner=inner)
+            neck = " (necked down at fine-pitch pads)" if w < r.power_track - 1e-6 and w <= r.fine_track + 1e-6 else ""
+            parts.append(f"narrowest {w:g} mm on {layer} ≈ {amps:.1f} A{neck}")
+        if n in planes:
+            parts.append(f"poured on {', '.join(planes[n])}")
+        if vs:
+            via = min(vs, key=lambda v: v.drill)
+            per = track_current(math.pi * via.drill, copper_um=25.0, inner=True)   # barrel ~ inner conductor
+            parts.append(f"{len(vs)} via(s) ≈ {per:.1f} A each")
+        lines.append(f"{n}: " + "; ".join(parts))
+    lines.append("(IPC-2221 estimates: 1 oz copper, +10 °C; double-check paths that carry more than ~0.5 A)")
+    return lines
+
+
+def _crystals(x: _Ctx) -> list[Item]:
+    items = []
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) != "crystal" or not x.placed:
+            continue
+        sig = [n for n in dict.fromkeys(x.net(c.ref, p) for p in x.pads_of.get(c.ref, [])) if n and not x.ground(n)]
+        if not sig:
+            continue
+        lines, worst = [], 0.0
+        for n in sig:
+            mine = next((p for p in x.pads_of[c.ref] if x.net(c.ref, p) == n), None)
+            here = x.pad_xy(c, mine) if mine else None
+            for ref, pad in x.nets[n].pins:
+                o = x.comps[ref]
+                if ref == c.ref or x.kind(ref) in _SIMPLE:
+                    continue
+                p = x.pad_xy(o, pad)
+                if here and p:
+                    dd = _dist(here, p)
+                    worst = max(worst, dd)
+                    lines.append(f"{n}: {c.ref} to {x.label(o, pad)} {dd:.1f} mm")
+            caps = x.caps_to_ground(n)
+            if caps:
+                lines.append(f"{n}: load cap {', '.join(f'{cc.ref} {cc.part.value}' for cc, _ in caps)}")
+            if x.tracks:
+                length = sum(_dist(a, b) for t in x.tracks if t.net == n for a, b in zip(t.points, t.points[1:]))
+                lines.append(f"{n}: {length:.1f} mm of track")
+        box = _court_box(c)
+        foreign = sorted({f"{t.net} ({t.layer})" for t in x.tracks if t.net not in sig and not x.ground(t.net)
+                          and any(_seg_hits_box(a, b, box) for a, b in zip(t.points, t.points[1:]))})
+        foreign += sorted({f"via {v.net}" for v in x.vias if v.net not in sig and not x.ground(v.net)
+                           and box[0] <= v.x <= box[2] and box[1] <= v.y <= box[3]})
+        if foreign:
+            lines.append("other signals under the crystal: " + ", ".join(foreign))
+        status = "warn" if foreign else ("ok" if worst <= 6 else ("check" if worst <= 10 else "warn"))
+        items.append(Item(f"layout.crystal.{c.ref}", "layout", f"Crystal {c.ref}",
+                          "The crystal sits close to its chip with short traces, its load capacitors next to it and "
+                          "no other signal running underneath.", status, lines))
+    return items
+
+
+def _antennas(x: _Ctx) -> list[Item]:
+    items = []
+    d = x.d
+    W, H = d.board.width or 0, d.board.height or 0
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if not c.footprint.keepouts or not x.placed:
+            continue
+        polys = [[to_board(px, py, c.x, c.y, c.rot, c.bottom) for px, py in poly] for _l, poly in c.footprint.keepouts]
+        lines, bad = [], []
+        for poly in polys:
+            xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+            edge_gap = min(min(xs) - 0, W - max(xs), min(ys) - 0, H - max(ys))
+            if d.board.shape == "rect":
+                lines.append("antenna area reaches the board edge ✓" if edge_gap <= 1.0 else
+                             f"antenna area is {edge_gap:.1f} mm inside the board -- put the antenna end on an edge "
+                             f"(or over it), copper around it detunes it")
+            for t in x.tracks:
+                if any(_seg_hits_poly(a, b, poly) for a, b in zip(t.points, t.points[1:])):
+                    bad.append(f"track {t.net} ({t.layer})")
+            for v in x.vias:
+                from .geometry import point_in_polygon
+                if point_in_polygon(v.x, v.y, poly):
+                    bad.append(f"via {v.net}")
+            for o in x.comps.values():
+                if o.ref == c.ref or not o.placed:
+                    continue
+                from .geometry import point_in_polygon
+                if any(point_in_polygon(*to_board(p.x, p.y, o.x, o.y, o.rot, o.bottom), poly)
+                       for p in o.footprint.pads if p.is_copper):
+                    bad.append(f"{o.ref} pads")
+        if bad:
+            lines.append("copper inside the keep-out: " + ", ".join(sorted(set(bad))))
+        elif x.tracks:
+            lines.append("no tracks, vias or pads inside the keep-out ✓")
+        in_edge = all("✓" in ln for ln in lines if "antenna area" in ln)
+        items.append(Item(f"layout.antenna.{c.ref}", "layout", f"Antenna of {c.ref}",
+                          "Nothing copper under or next to the module's antenna (no ground pour, tracks or parts), "
+                          "and the antenna end at the board edge -- the enclosure should not put metal there either.",
+                          "warn" if bad else ("ok" if in_edge else "check"), lines))
+    return items
+
+
+def polarity_marks(design: Design) -> list[tuple[Component, str, str]]:
+    """(component, pad number, label) for every part whose orientation matters: diode / LED cathodes,
+    polarised capacitors' +, pin 1 of ICs, modules, transistors, crystals with 4 pads and connectors."""
+    out = []
+    for c in sorted(design.components.values(), key=lambda c: c.ref):
+        if not c.placed or c.part.kind == "mechanical":
+            continue
+        k = kind_of(c)
+        nums = c.footprint.pad_numbers()
+        fpn = c.footprint.name.upper()
+        if k in ("led", "diode"):
+            cath = (c.part.pins.get("K") or c.part.pins.get("CATHODE") or c.part.pins.get("KA") or
+                    (["1"] if "1" in nums else []))
+            if cath and len(nums) <= 3:
+                out.append((c, cath[0], "K"))
+            elif "1" in nums:
+                out.append((c, "1", "1"))
+        elif k == "capacitor" and re.search(r"(CP_|CPOL|ELEC|TANTAL)", fpn):
+            out.append((c, "1", "+"))
+        elif k == "battery":
+            plus = c.part.pins.get("+") or c.part.pins.get("VBAT") or (["1"] if "1" in nums else [])
+            if plus:
+                out.append((c, plus[0], "+"))
+        elif k in ("resistor", "capacitor", "inductor", "ferrite", "fuse", "switch", "encoder", "testpoint"):
+            continue
+        elif len(nums) >= 3 or (k == "crystal" and len(nums) >= 4):
+            first = "1" if "1" in nums else ("A1" if "A1" in nums else nums[0])
+            out.append((c, first, "1"))
+    return out
+
+
+def _polarity(x: _Ctx) -> list[str]:
+    lines = []
+    for c, pad, label in polarity_marks(x.d):
+        what = {"K": "cathode", "+": "plus", "1": "pin 1"}[label]
+        xy = x.pad_xy(c, pad)
+        at = f" at ({xy[0]:.1f}, {xy[1]:.1f})" if xy else ""
+        lines.append(f"{c.ref} {c.part.value}: {what} = pad {pad}{at}, rotation {c.rot:g}°"
+                     f"{', back side' if c.bottom else ''}")
+    return lines
+
+
+def _mechanical(x: _Ctx) -> list[str]:
+    d = x.d
+    b = d.board
+    W, H = b.width or 0, b.height or 0
+    shape = {"round": "round", "polygon": "custom outline"}.get(b.shape, "rectangular")
+    lines = [f"board {W:g} × {H:g} mm, {b.thickness:g} mm thick, {shape}"
+             + (f", corner radius {b.corner_radius:g} mm" if b.corner_radius and b.shape == "rect" else "")]
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if not c.placed:
+            continue
+        if c.part.kind == "mechanical":
+            drill = max((min(p.drill) for p in c.footprint.pads if p.drill), default=0)
+            lines.append(f"{c.ref} hole Ø{drill:g} mm at ({c.x:.2f}, {c.y:.2f}) mm from the top-left corner")
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if not c.placed or x.kind(c.ref) not in ("connector", "battery", "switch", "encoder"):
+            continue
+        x0, y0, x1, y1 = _court_box(c)
+        over = max(0.0, -x0, -y0, x1 - W, y1 - H) if b.shape == "rect" else 0.0
+        edge = c.hint.edge or ""
+        lines.append(f"{c.ref} {c.part.value}{' on the ' + edge + ' edge' if edge else ''} at ({c.x:.1f}, {c.y:.1f})"
+                     + (f", sticks out {over:.1f} mm" if over > 0.05 else ""))
+    return lines
+
+
+# ----------------------------------------------------------------------------- parts
+
+def _parts_items(x: _Ctx, report: dict | None) -> list[Item]:
+    from .fab import JLC_ROTATION_CORRECTIONS, assembly_lines
+    d = x.d
+    items = []
+    imported = [c for c in x.comps.values() if c.footprint.lib == "LCSC"]
+    if imported:
+        items.append(Item(
+            "parts.footprints", "parts", "Footprints imported from LCSC",
+            "These land patterns came from EasyEDA/LCSC: compare pad sizes, pitch and pin 1 with each datasheet's "
+            "recommended footprint (imports are occasionally off by a pad size or rotated 90/180°).", "check",
+            [f"{c.ref} {c.part.lcsc} {c.part.value} -- {c.part.description[:80]}" for c in
+             sorted(imported, key=lambda c: c.ref)]))
+    chosen = [c for c in x.comps.values() if c.part.key == "kicad" and c.part.lcsc]
+    if chosen:
+        items.append(Item(
+            "parts.lcsc_match", "parts", "LCSC numbers you chose",
+            "The part behind each LCSC number must come in the package of the footprint it is placed with "
+            "(open the LCSC page and compare).", "check",
+            [f"{c.ref} {c.part.lcsc} ↔ {c.footprint.lib_id}" for c in sorted(chosen, key=lambda c: c.ref)]))
+    lines, skipped = assembly_lines(d)
+    if d.fab.assembly and lines:
+        assembled = {r for ln in lines for r in ln.refs}
+        corrected, unknown = [], []
+        for c in sorted(x.comps.values(), key=lambda c: c.ref):
+            if c.ref not in assembled:
+                continue
+            rule = next((off for pat, off in JLC_ROTATION_CORRECTIONS if re.search(pat, c.footprint.name)), None)
+            if rule and d.board.fab == "jlcpcb":
+                corrected.append(f"{c.ref} {c.footprint.name}: +{rule:g}° for JLCPCB's library")
+            elif x.kind(c.ref) not in _SIMPLE | {"switch"} and len(c.footprint.pad_numbers()) >= 3:
+                unknown.append(f"{c.ref} {c.footprint.name}: no correction known -- check it")
+        diodes = [f"{c.ref} {c.part.value}: the cathode side" for c in sorted(x.comps.values(), key=lambda c: c.ref)
+                  if c.ref in assembled and x.kind(c.ref) in ("led", "diode")]
+        items.append(Item(
+            "parts.rotation", "parts", f"Placement rotations ({d.fab.name}'s SMT preview)",
+            f"After uploading the BOM and CPL, compare every part below in {d.fab.name}'s placement preview: pin 1, "
+            f"cathode and connector openings must match the silkscreen.", "check", corrected + unknown + diodes))
+    if skipped:
+        items.append(Item("parts.hand", "parts", "Parts you fit yourself",
+                          "Not in the assembly order: buy them and solder them, or give them an LCSC number.", "check",
+                          [f"{r}: {why}" for r, why in skipped]))
+    ext = sum(1 for ln in lines if ln.jlc == "extended")
+    items.append(Item(
+        "parts.stock", "parts", "Stock and price",
+        f"Right before ordering, run `pcbsmith stock {d.source.name if d.source else d.name + '.yaml'} -q 5`: every "
+        f"line in stock, nothing end-of-life"
+        + (f"; {ext} extended part line(s) -- JLCPCB charges a setup fee for each" if ext else "") + ".",
+        "check"))
+    return items
+
+
+# ----------------------------------------------------------------------------- bring-up
+
+def _bringup(x: _Ctx, sheet_items: list[Item]) -> list[tuple[str, list[str]]]:
+    d = x.d
+    steps: list[tuple[str, list[str]]] = []
+    look = []
+    marks = polarity_marks(d)
+    if marks:
+        look.append("orientation of " + ", ".join(f"{c.ref} ({'cathode' if lbl == 'K' else 'pin 1' if lbl == '1' else '+'})"
+                                                  for c, _p, lbl in marks[:12]) + (" …" if len(marks) > 12 else "")
+                    + f" -- compare with {d.name}-polarity.svg")
+    fine = [f"{c.ref} ({p:g} mm pitch)" for c in sorted(x.comps.values(), key=lambda c: c.ref)
+            if (p := _pitch(c)) and p <= 0.65]
+    if fine:
+        look.append("solder bridges between the pins of " + ", ".join(fine))
+    look.append("no part missing, lifted or shifted; no flux or solder balls between pads")
+    steps.append(("Look before powering", look))
+
+    rails = [n for n in x.nets if x.supply(n)]
+    meas = []
+    for n in sorted(rails):
+        caps = x.caps_to_ground(n)
+        where = f"across {caps[0][0].ref}" if caps else "between the rail and GND"
+        meas.append(f"{n} to GND: no short (more than ~1 kΩ, rising while capacitors charge) -- probe {where}")
+    if meas:
+        steps.append(("Measure before powering (multimeter, ohms)", meas))
+
+    feed = []
+    for n in sorted(rails):
+        for ref, _pad in x.nets[n].pins:
+            c = x.comps[ref]
+            if x.kind(ref) in ("connector", "battery"):
+                v = net_voltage(n) or (5.0 if "VBUS" in n.upper() else (3.7 if x.kind(ref) == "battery" else None))
+                volts = f"{v:g} V" if v else "its rated voltage"
+                feed.append(f"feed {n} through {ref} ({c.part.value}) at {volts} from a current-limited supply -- start "
+                            f"at 100 mA (USB: a USB power meter) and note the idle current: ____ mA")
+                break
+    if feed:
+        feed.append("anything hot within seconds, or the supply sitting at its limit: switch off and look again")
+        steps.append(("First power-up", feed))
+
+    reg = []
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) in _SIMPLE | {"connector", "battery", "switch", "crystal"}:
+            continue
+        for p in dict.fromkeys(x.pads_of.get(c.ref, [])):
+            n = x.net(c.ref, p)
+            if not x.supply(n) or not is_source_pin(c, p):
+                continue
+            m = re.search(r"(\d+(?:\.\d+)?)(?:V|\b)", c.part.value.split("-")[-1]) if "-" in c.part.value else None
+            v = net_voltage(n) or (float(m.group(1)) if m else None)
+            caps = x.caps_to_ground(n)
+            expect = f"{v:g} V ±5 %" if v else "(its set voltage)"
+            where = caps[0][0].ref if caps else x.label(c, p)
+            reg.append(f"{n} = {expect} at {where} ({c.ref} output)")
+    if reg:
+        steps.append(("Measure the rails", list(dict.fromkeys(reg))))
+
+    prog = []
+    nets = set(x.nets)
+    mcus = [c for c in x.comps.values() if re.search(r"(mcu|microcontroller|esp32|rp2040|stm32|ch32|atmega|cortex|risc-v)",
+                                                     f"{c.part.description} {c.part.value}", re.I)]
+    usb_pairs = [dp for dp in d.diff_pairs if re.search(r"USB", f"{dp.name}{dp.p}", re.I)]
+    bridge = [c for c in x.comps.values() if re.search(r"(usb.{0,12}(uart|serial)|ch34\d|cp210|ft232)",
+                                                       f"{c.part.description} {c.part.value}", re.I)]
+    if bridge:
+        prog.append(f"USB-UART {', '.join(c.ref for c in bridge)}: plug in USB -- a serial port appears "
+                    f"(CH340 needs the WCH driver on older Windows)")
+    elif usb_pairs and mcus:
+        prog.append(f"native USB of {mcus[0].ref} ({mcus[0].part.value}): plug in USB -- it should enumerate (or its "
+                    f"ROM bootloader does, see the boot pins below)")
+    swd = sorted(n for n in nets if re.search(r"SWDIO|SWCLK|SWIO", n, re.I))
+    if swd:
+        prog.append(f"SWD ({', '.join(swd)}): connect a debug probe (ST-Link, CMSIS-DAP, WCH-Link) with GND and the "
+                    f"target voltage")
+    jtag = sorted(n for n in nets if re.fullmatch(r"(\w*_)?(TCK|TMS|TDI|TDO)", n, re.I))
+    if len(jtag) >= 4:
+        prog.append(f"JTAG ({', '.join(jtag)}): connect the programmer (USB-Blaster / FT2232 for CPLDs and FPGAs)")
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        for name, pads in c.part.pins.items():
+            net = next((x.net(c.ref, p) for p in pads if x.net(c.ref, p)), None)
+            if not net or not (is_control_pin(name) or _boot_pin(c, name)):
+                continue
+            buttons = [r for r, _ in x.nets[net].pins if x.kind(r) == "switch"]
+            for b in buttons:
+                if is_control_pin(name) and not name.upper().startswith("BOOT"):
+                    prog.append(f"{b} resets {c.ref} ({name})")
+                else:
+                    prog.append(f"hold {b} ({c.ref}.{name}) while resetting or plugging in: the chip starts its "
+                                f"bootloader instead of the firmware")
+    if prog:
+        steps.append(("Program it", prog))
+
+    periph = []
+    for n in sorted(nets):
+        if _I2C.match(n) and n.upper().endswith(("SDA", "SDA0", "SDA1")):
+            devs = [x.desc(x.comps[r]) for r, _ in x.nets[n].pins if x.kind(r) not in _SIMPLE | {"connector"}
+                    and r not in {m.ref for m in mcus}]
+            if devs:
+                periph.append(f"I2C scan on {n}: expect {', '.join(devs)} (addresses in the part notes)")
+    leds = [x.desc(c) for c in sorted(x.comps.values(), key=lambda c: c.ref) if x.kind(c.ref) == "led"]
+    if leds:
+        periph.append(f"LEDs light: {', '.join(leds[:8])}{' …' if len(leds) > 8 else ''}")
+    keys = [c.ref for c in x.comps.values() if x.kind(c.ref) == "switch"]
+    if keys:
+        periph.append(f"every button/switch does what it should ({len(keys)})")
+    if periph:
+        steps.append(("Check the parts work", periph))
+    steps.append(("Write it down", ["idle current, rail voltages and every result per board (number them); fix the spec "
+                                     "or the KiCad board before ordering more"]))
+    return steps
+
+
+# ----------------------------------------------------------------------------- the sheet
+
+def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = None,
+                scope: Scope | None = None) -> Sheet:
+    """The review checklist for a placed (and, from the CLI, routed) design. ``report`` (the build
+    report as a dict) adds the DRC/ERC results and the output file names."""
+    x = _Ctx(design, tracks, vias)
+    scope = scope or assess(design)
+    items: list[Item] = []
+    rep = report or {}
+    if scope.fit == "standard":
+        items.append(Item("scope.fit", "scope", "Board type",
+                          f"pcbsmith classes this as a standard {scope.kind}. Confirm it has no mains or other high "
+                          f"voltage, no power stage above ~2 A, no high-speed bus (DDR, PCIe, MIPI, HDMI, USB 3, "
+                          f"Ethernet), no precision analog front end and no chip-down RF -- those need an engineer's "
+                          f"layout.", "ok"))
+    for f in scope.flags:
+        items.append(Item(f"scope.{f.key}", "scope", f.title, f.detail, "warn" if f.level == "out" else "check",
+                          [", ".join(f.refs)] if f.refs else []))
+
+    tree, unfed = _power_tree(x)
+    if tree:
+        items.append(Item("sch.power", "schematic", "Power tree",
+                          "Every rail is fed from the right source, each regulator is rated for what hangs on it, and "
+                          "every rail has its input/output capacitors.", "warn" if unfed else "check", tree))
+    pulls, bad = _pulls(x)
+    if pulls:
+        items.append(Item("sch.pulls", "schematic", "Pull-up and pull-down resistors",
+                          "Each value suits its job (I2C 2.2k-10k to the I/O supply, USB-C CC 5.1k to GND, enable/reset "
+                          "10k) and goes to the right rail.", "warn" if bad else "check", pulls + bad))
+    ctl, floating = _control_pins(x)
+    if ctl:
+        items.append(Item("sch.reset", "schematic", "Reset, enable and boot pins",
+                          "Reset/enable pins are pulled to their inactive level (with an RC delay where the datasheet "
+                          "asks), boot-mode pins sit at the level for normal start-up, and the buttons reach them.",
+                          "warn" if floating else "check", ctl))
+    dec, worst = _decoupling(x)
+    if dec:
+        items.append(Item("sch.decoupling", "schematic", "Decoupling capacitors",
+                          "Every power pin has its capacitor on the same net, close to the pin (100 nF within ~3 mm, "
+                          "bulk capacitors near the regulator / module).", worst, dec))
+    items += _pin_maps(x)
+    for i, w in enumerate(w for w in design.warnings if w.startswith("review:")):
+        items.append(Item(f"sch.finding.{i + 1}", "schematic", "Design review finding", w[len("review:"):].strip(),
+                          "warn"))
+    notes = []
+    for c in sorted(design.components.values(), key=lambda c: c.ref):
+        if c.part.notes:
+            notes.append(f"{c.ref} ({c.part.value}): {c.part.notes}")
+    if notes:
+        items.append(Item("sch.notes", "schematic", "Part notes",
+                          "What each part's notes ask for is on the board (pull-ups, strapping, capacitor values).",
+                          "check", list(dict.fromkeys(notes))))
+
+    drc, erc = rep.get("drc") or {}, rep.get("erc") or {}
+    if drc:
+        clean = drc.get("errors") == 0 and drc.get("unconnected") == 0 and (not erc or erc.get("errors") == 0)
+        lines = [f"DRC: {drc.get('errors')} errors, {drc.get('unconnected')} unconnected, {drc.get('warnings')} warnings"]
+        if erc:
+            lines.append(f"ERC: {erc.get('errors')} errors, {erc.get('warnings')} warnings")
+        lines += [f"✗ {e}" for e in (drc.get("errors_detail") or [])[:8]]
+        lines += [f"· {w}" for w in (drc.get("warnings_detail") or [])[:6]]
+        items.append(Item("layout.drc", "layout", "KiCad DRC and ERC",
+                          "No errors; warnings read and understood (silkscreen clipped by pads is usually harmless).",
+                          "ok" if clean else "warn", lines))
+    items.append(Item("layout.current", "layout", "Copper for the current",
+                      "Tracks and vias of every power path carry its current (motor, LED strings, chargers, the input "
+                      "connector) -- widen them in KiCad or raise `rules.power_track` where they do not.", "check",
+                      _currents(x)))
+    items += _crystals(x)
+    items += _antennas(x)
+    pol = _polarity(x)
+    if pol:
+        items.append(Item("layout.polarity", "layout", "Polarity and pin 1",
+                          f"Each mark below matches the silkscreen and the footprint (see {design.name}-polarity.svg); "
+                          f"LED and diode cathodes point the way the circuit needs.", "check", pol))
+    if x.placed:
+        step = rep.get("outputs", {}).get("step")
+        items.append(Item("layout.mechanical", "layout", "Mechanical fit",
+                          "Outline, mounting holes, connector openings and tall parts fit the enclosure"
+                          + (f" -- open `{step}` in your CAD tool" if step else "") + ".", "check", _mechanical(x)))
+    items += _parts_items(x, report)
+    first = (f"Order 5 boards and have 2 of them assembled ({design.fab.name}: PCBA quantity 2), bring them up with "
+             f"{design.name}-bringup.md, and only then order more." if design.fab.assembly else
+             f"Order the minimum batch from {design.fab.name}, assemble one or two, bring them up with "
+             f"{design.name}-bringup.md, and only then order more.")
+    items.append(Item("order.evt", "order", "Prototype batch first", first, "check"))
+    items.append(Item("order.files", "order", "Order exactly these files",
+                      "Upload the Gerber zip, BOM and CPL of this build: a rebuild can move parts and tracks, and the "
+                      "review would no longer match.", "check"))
+    sheet = Sheet(design.name, scope, items)
+    sheet.bringup = _bringup(x, items)
+    return sheet
+
+
+# ----------------------------------------------------------------------------- fingerprint, files
+
+_VOLATILE = {"uuid", "tstamp", "tstamps", "filled_polygon", "fill_segments", "generator", "generator_version",
+             "island", "net_tie_pad_groups"}
+
+
+def _normalise(node):
+    if isinstance(node, list):
+        if node and isinstance(node[0], str) and node[0] in _VOLATILE:
+            return None
+        out = []
+        for e in node:
+            n = _normalise(e)
+            if n is not None:
+                out.append(n)
+        return out
+    if isinstance(node, float):
+        return round(node, 4)
+    return node
+
+
+def board_fingerprint(paths: list[Path]) -> str:
+    """A short hash of what the board *is*: the KiCad board and schematic without their UUIDs, zone
+    fills and tool versions -- the same for a rebuild that produced the same board, different as soon
+    as a part, a track or a value moves."""
+    from .sexpr import parse
+    h = hashlib.sha256(b"pcbsmith-board-v1")
+    for p in paths:
+        p = Path(p)
+        if not p.is_file():
+            continue
+        try:
+            tree = _normalise(parse(p.read_text(encoding="utf-8")))
+            h.update(repr(tree).encode("utf-8"))
+        except Exception:  # noqa: BLE001 -- not an s-expression: hash the bytes
+            h.update(p.read_bytes())
+    return h.hexdigest()[:16]
+
+
+_TICK = re.compile(r"^\s*- \[([ xX])\] .*<!-- id:([\w.\-]+) -->\s*$")
+
+
+def parse_ticks(text: str) -> tuple[str | None, dict[str, bool]]:
+    """(fingerprint, {item id: ticked}) from a review markdown file."""
+    m = re.search(r"Board fingerprint: `([0-9a-f]+)`", text)
+    ticks = {}
+    for line in text.splitlines():
+        t = _TICK.match(line)
+        if t:
+            ticks[t.group(2)] = t.group(1).lower() == "x"
+    return (m.group(1) if m else None), ticks
+
+
+def _md_escape(s: str) -> str:
+    return s.replace("\n", " ")
+
+
+def render_review_md(sheet: Sheet, version: str = "", ticks: dict[str, bool] | None = None,
+                     outputs: dict | None = None) -> str:
+    ticks = ticks or {}
+    outputs = outputs or {}
+    c = sheet.counts()
+    badge = {"ok": "✓ OK", "check": "• CHECK", "warn": "⚠ WARN"}
+    lines = [f"# {sheet.name} — production review", "",
+             f"Board fingerprint: `{sheet.fingerprint}`" + (f" (pcbsmith {version})" if version else ""), "",
+             f"**Scope:** {sheet.scope.summary}", "",
+             f"{len(sheet.items)} items: {c['warn']} need attention, {c['check']} to check, {c['ok']} passed pcbsmith's "
+             f"checks (confirm them too).", "",
+             "pcbsmith's output is a draft that passed DRC/ERC, not a reviewed design. Work through every item in KiCad "
+             f"(`{outputs.get('kicad_pro', sheet.name + '.kicad_pro')}`), tick it here or in `{sheet.name}-review.html`, "
+             f"then run `pcbsmith signoff <build dir> --by \"Your Name\"`. Rebuilding a changed board resets the ticks.", ""]
+    for key, title in SECTIONS:
+        its = [i for i in sheet.items if i.section == key]
+        if not its:
+            continue
+        lines += [f"## {title}", ""]
+        for it in its:
+            mark = "x" if ticks.get(it.id) else " "
+            lines.append(f"- [{mark}] **{it.title}** ({badge[it.status]}) — {_md_escape(it.text)} <!-- id:{it.id} -->")
+            for d in it.details:
+                lines.append(f"    - {_md_escape(d)}")
+        lines.append("")
+    lines += ["## Sign-off", "", "_Not signed off yet._", ""]
+    return "\n".join(lines)
+
+
+def render_bringup_md(sheet: Sheet) -> str:
+    lines = [f"# {sheet.name} — bring-up plan", "",
+             "For the first boards (EVT): go step by step, on one board first, and write the results down.", ""]
+    for i, (title, steps) in enumerate(sheet.bringup, 1):
+        lines += [f"## {i}. {title}", ""] + [f"- [ ] {s}" for s in steps] + [""]
+    return "\n".join(lines)

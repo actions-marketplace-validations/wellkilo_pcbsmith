@@ -60,7 +60,8 @@ def cmd_build(a) -> int:
     opts = BuildOptions(out_dir=Path(a.output) if a.output else None, route=not a.no_route, fab=not a.no_fab,
                         render=not a.no_render, zones=not a.no_pour, passes=a.passes,
                         render_quality=a.quality, kicad_mode=a.kicad, kicad_major=a.kicad_format,
-                        schematic=not a.no_schematic, optimize_routes=a.effort != "fast")
+                        schematic=not a.no_schematic, optimize_routes=a.effort != "fast",
+                        step=not a.no_step, review=not a.no_review)
     log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
     spec = a.spec
     try:
@@ -116,13 +117,50 @@ def cmd_build(a) -> int:
         for x in report.advice:
             print(f"   → {x}")
         # the design review is about whether the board works: always shown; the rest with --verbose
-        review = [x for x in report.warnings if x.startswith("review:")]
+        review = [x for x in report.warnings if x.startswith(("review:", "scope:", "the board changed since"))
+                  or "signoff.json is for an earlier board" in x]
         for x in (report.warnings if a.verbose else review):
             print(f"   ! {x}")
         if not a.verbose and len(report.warnings) > len(review):
             print(f"   ({len(report.warnings) - len(review)} more notes: --verbose or report.md)")
+        if report.scope:
+            print(f"   scope          {report.scope['summary']}")
+        if report.review:
+            rv = report.review
+            so = rv.get("signed_off")
+            print(f"   review         {rv['items']} items, {rv.get('warn', 0)} need attention -- " +
+                  (f"signed off by {so['by']} ({so['at']})" if so else
+                   f"not signed off: open {out / report.outputs.get('review_html', '')}"))
         print(f"   report         {out / 'report.md'}")
     return 0 if report.ok else 1
+
+
+def cmd_signoff(a) -> int:
+    from .signoff import sign, verify
+    try:
+        res = verify(a.build_dir) if a.verify else sign(a.build_dir, a.by or "", a.review)
+    except FileNotFoundError as e:
+        if a.json:
+            _print_json({"ok": False, "problems": [str(e)]})
+        else:
+            _err(f"✗ {e}")
+        return 2
+    if a.json:
+        _print_json(res.to_dict())
+    elif res.ok:
+        rec = res.record
+        if a.verify:
+            print(f"✓ {res.name}: signed off by {rec.get('signed_by')} on {rec.get('signed_at')} -- the board is "
+                  f"unchanged (fingerprint {res.fingerprint})")
+        else:
+            print(f"✓ {res.name}: signed off by {rec['signed_by']} ({len(rec['items'])} items, fingerprint "
+                  f"{res.fingerprint}) -> {res.path}")
+            print("  order exactly the Gerber zip, BOM and CPL of this build; a rebuild of a changed board needs a "
+                  "new review")
+    else:
+        for p in res.problems:
+            _err(f"✗ {p}")
+    return 0 if res.ok else 1
 
 
 def cmd_check(a) -> int:
@@ -564,9 +602,22 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--quality", choices=["basic", "high"], default="high", help="render quality")
     b.add_argument("--kicad", choices=["local", "docker"], help="force kicad-cli mode")
     b.add_argument("--kicad-format", type=int, choices=[9, 10], help="board file format to write")
+    b.add_argument("--no-step", action="store_true", help="skip the STEP model (3D, for the enclosure)")
+    b.add_argument("--no-review", action="store_true",
+                   help="skip the production review checklist, polarity map and bring-up plan")
     b.add_argument("--json", action="store_true", help="machine-readable report on stdout")
     b.add_argument("-v", "--verbose", action="store_true")
     b.set_defaults(func=cmd_build)
+
+    so = sub.add_parser("signoff", help="accept a reviewed board: every checklist item ticked and the board unchanged "
+                                        "(writes <name>-signoff.json); --verify checks an existing sign-off")
+    so.add_argument("build_dir", help="the folder `pcbsmith build` wrote (build/<name>)")
+    so.add_argument("--by", help="who signs off (required unless --verify)")
+    so.add_argument("--review", help="the ticked checklist, if not <build_dir>/<name>-review.md (e.g. saved from "
+                                     "the HTML page)")
+    so.add_argument("--verify", action="store_true", help="only check that a sign-off exists for the board as it is now")
+    so.add_argument("--json", action="store_true")
+    so.set_defaults(func=cmd_signoff)
 
     c = sub.add_parser("check", help="validate a spec (and try placement) without KiCad")
     c.add_argument("spec")
