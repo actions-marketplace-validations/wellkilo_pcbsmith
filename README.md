@@ -167,6 +167,8 @@ The limits are taken from each fab's published capabilities (links in `src/pcbsm
 pcbsmith's output is a draft that passed DRC and ERC — most of the drawing and wiring done, not a
 reviewed design. Each build helps the person who signs it off:
 
+<img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/review.png" width="800" alt="The production review pcbsmith writes for every board: scope check, polarity map and a checklist made for that board">
+
 * **Is it a board for pcbsmith?** It is made for low-risk, standard boards: test jigs, adapter and sensor
   boards, MCU carriers (ESP32, RP2040, STM32, CH32), LED boards, keyboards. Every build checks
   (`scope` in the report) and says when a board needs an engineer's layout instead: mains or anything

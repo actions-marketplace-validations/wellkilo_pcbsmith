@@ -130,6 +130,8 @@ docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbs
 pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画图和连线已经完成，但还不是经过审查的设计。
 每次构建都会帮负责签核的人把关：
 
+<img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/review.png" width="800" alt="pcbsmith 为每块板子生成的量产审查清单：范围检查、极性图和量身定制的检查项">
+
 * **这块板子适合用 pcbsmith 吗？** pcbsmith 面向低风险、标准化的板子：测试治具、转接板、传感器板、MCU 最小系统
   载体板（ESP32、RP2040、STM32、CH32）、灯板、键盘。每次构建都会检查（报告里的 `scope`），遇到需要工程师亲自
   画版图的情况会明确指出：市电或 60 V 以上的电压（30–60 V 要注意电气间隙）、2 A 以上的开关电源和其他功率级、
