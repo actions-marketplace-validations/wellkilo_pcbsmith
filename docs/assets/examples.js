@@ -420,20 +420,20 @@ window.PCBSMITH_EXAMPLES = [
    "en": "TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.",
    "zh": "TB6612FNG 双路直流电机驱动（每路 1.2 A），接线端子接电机和电源，排针接控制信号。"
   },
-  "spec": "# Dual DC motor driver: TB6612FNG with screw terminals for the motor supply and both motors,\n# and a 9-pin logic header (VCC GND STBY AIN1 AIN2 PWMA BIN1 BIN2 PWMB).\nname: motor-driver\ndescription: TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.\n\nboard:\n  mounting_holes: m3\n\nparts:\n  U1: {part: tb6612fng}\n  C1: {part: capacitor, value: 10uF, near: U1.VM1}       # motor supply bulk (25 V)\n  C2: {part: capacitor, value: 100nF, near: U1.VM2}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  J1: {part: terminal-2p-5mm, edge: left}                # motor supply: 1 = VM, 2 = GND\n  J2: {part: terminal-2p-5mm, edge: right}               # motor A\n  J3: {part: terminal-2p-5mm, edge: right}               # motor B\n  J4: {part: header, count: 9, edge: bottom}             # logic\n\npower_nets: [MOTA1, MOTA2, MOTB1, MOTB2]\n# amps: the tracks are sized for them (IPC-2221, +10 °C) and the review checks the copper and the vias\ncurrents: {VM: 2.4, MOTA1: 1.2, MOTA2: 1.2, MOTB1: 1.2, MOTB2: 1.2}\n\nnets:\n  VM:    [J1.1, U1.VM1, U1.VM2, U1.VM3, C1.1, C2.1]\n  GND:   [J1.2, U1.GND, U1.PGND1, U1.PGND2, C1.2, C2.2, C3.2, J4.2]\n  VCC:   [J4.1, U1.VCC, C3.1]\n  STBY:  [J4.3, U1.STBY]\n  AIN1:  [J4.4, U1.AIN1]\n  AIN2:  [J4.5, U1.AIN2]\n  PWMA:  [J4.6, U1.PWMA]\n  BIN1:  [J4.7, U1.BIN1]\n  BIN2:  [J4.8, U1.BIN2]\n  PWMB:  [J4.9, U1.PWMB]\n  MOTA1: [U1.AO1, J2.1]\n  MOTA2: [U1.AO2, J2.2]\n  MOTB1: [U1.BO1, J3.1]\n  MOTB2: [U1.BO2, J3.2]\n",
+  "spec": "# Dual DC motor driver: TB6612FNG with screw terminals for the motor supply and both motors,\n# and a 9-pin logic header (VCC GND STBY AIN1 AIN2 PWMA BIN1 BIN2 PWMB).\nname: motor-driver\ndescription: TB6612FNG dual DC motor driver (1.2 A/channel) with screw terminals and a logic header.\n\nboard:\n  mounting_holes: m3\n\nparts:\n  U1: {part: tb6612fng}\n  C1: {part: capacitor, value: 10uF, near: U1.VM2}       # motor supply bulk (25 V)\n  C2: {part: capacitor, value: 100nF, near: U1.VM1}\n  C3: {part: capacitor, value: 100nF, near: U1.VCC}\n  J1: {part: terminal-2p-5mm, edge: left}                # motor supply: 1 = VM, 2 = GND\n  J2: {part: terminal-2p-5mm, edge: right}               # motor A\n  J3: {part: terminal-2p-5mm, edge: right}               # motor B\n  J4: {part: header, count: 9, edge: bottom}             # logic\n\npower_nets: [MOTA1, MOTA2, MOTB1, MOTB2]\n# amps: the tracks are sized for them (IPC-2221, +10 °C) and the review checks the copper and the vias\ncurrents: {VM: 2.4, MOTA1: 1.2, MOTA2: 1.2, MOTB1: 1.2, MOTB2: 1.2}\n\nnets:\n  VM:    [J1.1, U1.VM1, U1.VM2, U1.VM3, C1.1, C2.1]\n  GND:   [J1.2, U1.GND, U1.PGND1, U1.PGND2, C1.2, C2.2, C3.2, J4.2]\n  VCC:   [J4.1, U1.VCC, C3.1]\n  STBY:  [J4.3, U1.STBY]\n  AIN1:  [J4.4, U1.AIN1]\n  AIN2:  [J4.5, U1.AIN2]\n  PWMA:  [J4.6, U1.PWMA]\n  BIN1:  [J4.7, U1.BIN1]\n  BIN2:  [J4.8, U1.BIN2]\n  PWMB:  [J4.9, U1.PWMB]\n  MOTA1: [U1.AO1, J2.1]\n  MOTA2: [U1.AO2, J2.2]\n  MOTB1: [U1.BO1, J3.1]\n  MOTB2: [U1.BO2, J3.2]\n",
   "stats": {
    "parts": 8,
    "width": 47.0,
    "layers": 2,
    "height": 51.0,
-   "vias": 19,
-   "track": 290.9,
+   "vias": 14,
+   "track": 288.7,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 46
+   "seconds": 38
   },
   "views": {
    "iso": {

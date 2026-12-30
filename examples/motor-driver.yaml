@@ -8,8 +8,8 @@ board:
 
 parts:
   U1: {part: tb6612fng}
-  C1: {part: capacitor, value: 10uF, near: U1.VM1}       # motor supply bulk (25 V)
-  C2: {part: capacitor, value: 100nF, near: U1.VM2}
+  C1: {part: capacitor, value: 10uF, near: U1.VM2}       # motor supply bulk (25 V)
+  C2: {part: capacitor, value: 100nF, near: U1.VM1}
   C3: {part: capacitor, value: 100nF, near: U1.VCC}
   J1: {part: terminal-2p-5mm, edge: left}                # motor supply: 1 = VM, 2 = GND
   J2: {part: terminal-2p-5mm, edge: right}               # motor A

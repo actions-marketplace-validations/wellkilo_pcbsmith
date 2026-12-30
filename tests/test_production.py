@@ -250,12 +250,15 @@ def test_led_currents(kicad_lib):
     assert "≈ 1.2 mA" in items["sch.leds"].details[0]
 
 
-def test_check_review(kicad_lib, capsys):
+def test_check_review(kicad_lib, capsys, tmp_path):
     import json as _json
-    from pathlib import Path
 
     from pcbsmith.cli import main
-    spec = Path(__file__).resolve().parents[1] / "examples" / "motor-driver.yaml"
+    # the motor driver as it was before 0.7: both VM capacitors hinted next to VM2, so VM1's ends up 9 mm away
+    text = (ROOT / "examples" / "motor-driver.yaml").read_text(encoding="utf-8")
+    text = text.replace("value: 100nF, near: U1.VM1}", "value: 100nF, near: U1.VM2}")
+    spec = tmp_path / "motor-driver.yaml"
+    spec.write_text(text, encoding="utf-8")
     assert main(["check", str(spec), "--review", "--json"]) == 0
     rv = _json.loads(capsys.readouterr().out)["review"]
     assert rv["fit"] == "caution" and rv["counts"]["warn"] >= 1
