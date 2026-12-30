@@ -82,7 +82,8 @@ def _padstack_shapes(p: Pad, rot_total: float, layers: list[str]) -> tuple[str, 
 
 
 def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
-              prerouted: list[Track] | None = None, margin_um: float = 0.1) -> Path:
+              prerouted: list[Track] | None = None, margin_um: float = 0.1,
+              prerouted_vias: list | None = None) -> Path:
     """Specctra DSN for Freerouting. ``prerouted`` tracks (coupled differential pairs) are passed as
     protected wiring: the autorouter keeps them and routes everything else around them.
     ``margin_um`` is added to the clearances (not to a pair's own gap): a hair by default, more when
@@ -162,6 +163,13 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
         padstacks[name] = ["padstack", QStr(name)] + \
             [["shape", ["circle", lay, _um(dia)]] for lay in copper[a:b + 1]] + [["attach", "off"]]
         via_names.append(name)
+    fixed_vias = []          # fixed wiring vias (BGA fan-out): their padstack, not offered to the router
+    for v in prerouted_vias or []:
+        name = f"Via[0-{len(copper) - 1}]_{_um(v.diameter):g}:{_um(v.drill):g}_um"
+        if name not in padstacks:
+            padstacks[name] = ["padstack", QStr(name)] + \
+                [["shape", ["circle", lay, _um(v.diameter)]] for lay in copper] + [["attach", "off"]]
+        fixed_vias.append(["via", QStr(name), _um(v.x), -_um(v.y), ["net", _name(v.net)], ["type", "protect"]])
 
     networks: list = []
     default_nets, power_nets, fine_nets, diff_nets = [], [], [], []
@@ -242,7 +250,7 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
         ["library", *images, *padstacks.values()],
         ["network", *networks, *classes],
         ["wiring", *[["wire", ["path", t.layer, _um(t.width), *[v for x, y in t.points for v in (_um(x), -_um(y))]],
-                      ["net", _name(t.net)], ["type", "protect"]] for t in (prerouted or [])]],
+                      ["net", _name(t.net)], ["type", "protect"]] for t in (prerouted or [])], *fixed_vias],
     ]
     path = Path(path)
     path.write_text(_dump_dsn(tree) + "\n", encoding="utf-8")

@@ -17,6 +17,13 @@
   longest net (the same tuner as the differential pairs, clearance-checked), KiCad's DRC re-checks the
   spread with a skew rule, and lengths are re-matched to KiCad's own measurement when they differ. An
   8-bit test bus went from 17.6 to 0.25 mm of skew.
+- **BGA fan-out**: BGAs are fanned out before routing -- every inner ball gets a short track to its own
+  via in the gap between four balls, a quadrant leaning outwards so no two balls share a gap; plane nets
+  (ground, the 4-layer supply) get a via in any ring; the via is the board's own if it fits the gap, else
+  the smallest the fab makes (JLCPCB now 0.45/0.2 mm on 4+ layers), and a pitch too fine for that is
+  reported. The dog-bones go to Freerouting as fixed wiring, and placement keeps the back of a BGA free
+  for the vias (back-side decoupling capacitors sit around them). New example: `max2-cpld` -- an Altera
+  MAX II CPLD in BGA-100 on 4 layers with an 8-bit bus matched in length; 18 examples.
 
 ### Web
 - **Describe it with any provider**: besides Anthropic (official SDK), any OpenAI-compatible API --

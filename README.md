@@ -52,7 +52,8 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   (`ring:` lays out LED rings), `rules: {hdi: true}` allows laser microvias and buried vias,
   USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
   stackup, routed side by side) and `length_groups: {LCD: {nets: "LCD_*", max_skew: 5}}` matches a
-  parallel bus (RGB LCD, SDRAM) with serpentines — every skew is re-checked by KiCad's own DRC.
+  parallel bus (RGB LCD, SDRAM) with serpentines — every skew is re-checked by KiCad's own DRC. BGAs
+  are **fanned out** automatically (a dog-bone via per inner ball, sized to the pitch and the fab).
 * **Keyboards too**: `matrix: {rows: 4, cols: 12, ...}` lays out Cherry MX switches on a 19.05 mm
   grid with a diode per key and the row/column nets; add rotary encoders and a QMK-ready ATmega32U4 —
   the [macropad example](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)
@@ -87,7 +88,7 @@ an example (or describe a board and let Claude write the spec), press *Place it*
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # downloads Freerouting; fetches KiCad libraries via Docker if KiCad isn't installed
-pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 17)
+pcbsmith init --example usb-c-led      # copies an example spec here (`--example` alone lists all 18)
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -172,6 +173,7 @@ On the [website](https://wellkilo.github.io/pcbsmith/#examples) you can read eac
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 on 4 layers** — solid GND plane, coupled 90 Ω USB pair, 58×38 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**…and its back side** — module decoupling, EN pull-up and CC resistors on the bottom |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C to UART** — 32×21 mm, 13 parts, labelled header | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/heart-badge-iso.png" width="400"><br>**Heart badge** — the outline is SVG path data; 12 LEDs, CR2032 on the back |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 minimal board** — QFN-56 + QSPI flash + crystal, 33 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**Round LED ring** — `shape: round` + a `cutouts:` hole, 12 WS2812B |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/max2-cpld-iso.png" width="400"><br>**MAX II CPLD** — a BGA-100 fanned out on 4 layers, an 8-bit bus matched in length | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/max2-cpld-bottom.png" width="400"><br>**…its back** — the dog-bone vias under the BGA, decoupling capacitors around them |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**Generated schematic** (ESP32-C3 weather station), ERC clean | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**Top view** — GND pour kept out from under the antenna, USB-C on the edge |
 
 ### Example builds
@@ -198,6 +200,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 24 | 0 / 0 errors | 2.9 min | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
 | [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 47 | 0 / 0 errors | 3.4 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
 | [`rp2040-minimal`](https://github.com/wellkilo/pcbsmith/blob/main/examples/rp2040-minimal.yaml) | 33 | 50×38 mm | 39 | 0 / 0 errors | 6.2 min | QFN-56, QSPI flash, two USB pairs |
+| [`max2-cpld`](https://github.com/wellkilo/pcbsmith/blob/main/examples/max2-cpld.yaml) | 22 | 43×36 mm | 38 | 0 / 0 errors | 44 s | **BGA-100 fanned out** automatically, an 8-bit bus matched in length |
 
 ## Use it from your AI agent
 
@@ -363,7 +366,8 @@ pair cannot run side by side (no room, or the polarity flips between the ends); 
 closed-form estimates — fine for USB 2.0, CAN, RS-485, LVDS at modest speeds, not for DDR, PCIe or RF
 matching networks (order JLCPCB impedance control for guaranteed values). Outlines are rectangles,
 circles or polygons with round, rectangular or polygonal cut-outs (no routed slots for
-THT tabs), and there is no BGA fan-out. Autorouted boards
+THT tabs). BGAs are fanned out down to the pitch the fab's smallest standard via fits between the balls
+(1.0 mm; 0.8 mm on 4+ layers at JLCPCB) — finer BGAs need via-in-pad, which pcbsmith does not do. Autorouted boards
 are a strong start; review power and safety-critical designs.
 
 ## Roadmap
@@ -385,7 +389,7 @@ are a strong start; review power and safety-critical designs.
 - [x] design review for the mistakes ERC cannot see (CC resistors, decoupling, pull-ups, unfed rails...)
 - [x] routing in the playground: a grid router that runs in the page (a preview next to Freerouting)
 - [x] rules for more fabs: PCBWay, OSH Park and AISLER next to JLCPCB (`board.fab`)
-- [ ] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
+- [x] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

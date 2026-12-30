@@ -91,6 +91,7 @@ FABS: dict[str, Fab] = {
 
 # multilayer services have finer limits
 _MULTILAYER = {
+    "jlcpcb": dict(min_via_drill=0.2, min_via_diameter=0.45),
     "oshpark": dict(min_track=0.127, min_clearance=0.127, min_via_diameter=0.4572, min_via_ring=0.1016,
                     min_pth_ring=0.1016),
     "aisler": dict(min_track=0.125, min_clearance=0.125, min_via_drill=0.25, min_via_diameter=0.45,

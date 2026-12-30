@@ -30,7 +30,7 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    - `pcbsmith parts lcsc C12345` — confirm an LCSC number (model, package, stock, basic/extended).
    - `pcbsmith parts import C12345` — use **any** LCSC part: imports footprint, pin names and 3D
      model; then write `U1: {lcsc: C12345}` and connect by the pin names it prints.
-3. **Write the spec** (`pcbsmith schema` prints the full format; `pcbsmith init --example` lists 17
+3. **Write the spec** (`pcbsmith schema` prints the full format; `pcbsmith init --example` lists 18
    known-good specs — copy the closest one, e.g. `pcbsmith init --example esp32c3-weather`). If the user
    already has a KiCad schematic, start from `pcbsmith import their.kicad_sch` instead. Rules of thumb:
    - Every IC gets a 100 nF decoupling cap with `near: U1.<power pin>` (one per power pin;
@@ -48,6 +48,8 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
      `diff_pairs: {USB: {nets: [USB_DP, USB_DN], max_skew: 0.15}}` to tighten it, and check
      `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
+   - BGAs (1.0 mm pitch; 0.8 mm on 4+ layers at JLCPCB) are fanned out automatically -- use 4 layers and
+     put their decoupling capacitors on the back (`side: bottom`); placement keeps the via field clear.
    - Parallel buses (RGB LCD, SDRAM, camera data): `length_groups: {LCD: {nets: "LCD_*", max_skew: 5}}`
      matches their lengths after routing.
    - Board house: JLCPCB by default; `board: {fab: pcbway | oshpark | aisler}` switches the design rules,

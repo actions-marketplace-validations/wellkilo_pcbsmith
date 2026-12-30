@@ -667,5 +667,57 @@ window.PCBSMITH_EXAMPLES = [
    }
   },
   "fab": "assets/fab/heart-badge.zip"
+ },
+ {
+  "key": "max2-cpld",
+  "title": {
+   "en": "MAX II CPLD (BGA fan-out)",
+   "zh": "MAX II CPLD（BGA 扇出）"
+  },
+  "summary": {
+   "en": "MAX II CPLD (EPM240, BGA-100) on 4 layers — automatic BGA fan-out, an 8-bit IO bus matched in length.",
+   "zh": "四层板上的 Altera MAX II CPLD（EPM240，1.0 mm 间距 BGA-100）：BGA 自动扇出，8 位 IO 总线做了等长，USB-C 供电，带 JTAG。"
+  },
+  "spec": "# An Altera MAX II CPLD (EPM240, 1.0 mm-pitch BGA-100) on a 4-layer board. pcbsmith fans the BGA out\n# by itself: every inner ball gets a short track to its own via in the gap between four balls (the\n# power and ground balls in the middle reach the In1/In2 planes that way), the back stays free under\n# the balls so the decoupling capacitors sit around them, and Freerouting takes it from there. The\n# eight IO lines to the right-hand header are a length group: matched to within 2 mm after routing.\n# 3.3 V from USB-C; JTAG on the left header (USB-Blaster pinout: 1 TCK, 3 TDO, 5 TMS, 9 TDI, 4 VCC, 2/10 GND).\nname: max2-cpld\ndescription: MAX II CPLD (EPM240, BGA-100) on 4 layers — automatic BGA fan-out, an 8-bit IO bus matched in length.\n\nboard:\n  layers: 4\n  mounting_holes: m3\n  text: MAX II CPLD\n\nparts:\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U2: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U2.VIN}\n  C2: {part: capacitor, value: 22uF, near: U2.VOUT}\n  U1: {symbol: \"CPLD_Altera:EPM240F100\", value: EPM240F100C5N, lcsc: C1521189}\n  C3: {part: capacitor, value: 100nF, near: U1.E7, side: bottom}   # VCCINT\n  C4: {part: capacitor, value: 100nF, near: U1.F4, side: bottom}   # VCCINT\n  C5: {part: capacitor, value: 100nF, near: U1.E4, side: bottom}   # VCCIO1\n  C6: {part: capacitor, value: 100nF, near: U1.G6, side: bottom}   # VCCIO1\n  C7: {part: capacitor, value: 100nF, near: U1.D4, side: bottom}   # VCCIO2\n  C8: {part: capacitor, value: 100nF, near: U1.F7, side: bottom}   # VCCIO2\n  J2: {part: header, count: 10, rows: 2, edge: left}   # JTAG\n  R3: {part: resistor, value: 10k, near: U1.TMS}        # TMS / TDI pull-ups, TCK pull-down (Altera's advice)\n  R4: {part: resistor, value: 10k, near: U1.TDI}\n  R5: {part: resistor, value: 1k, near: U1.TCK}\n  J3: {part: header, count: 10, rows: 2, edge: right}  # IO0-IO7, 3V3, GND\n  R6: {part: resistor, value: 1k}\n  R7: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                         # active low on IO1_K2 / IO1_K3\n  D2: {part: led, color: green}\n\nlength_groups:\n  BUS: {nets: \"IO*\", max_skew: 2}\n\nnets:\n  VBUS:   [J1.VBUS, U2.VIN, C1.1]\n  3V3:    [U2.VOUT, C2.1, U1.VCCINT, U1.VCCIO1, U1.VCCIO2, C3.1, C4.1, C5.1, C6.1, C7.1, C8.1,\n           R3.1, R4.1, J2.4, J3.9, R6.1, R7.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, U1.GNDIO, U1.GNDINT, C3.2, C4.2, C5.2,\n           C6.2, C7.2, C8.2, R5.2, J2.2, J2.10, J3.10]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  TCK:    [U1.TCK, J2.1, R5.1]\n  TDO:    [U1.TDO, J2.3]\n  TMS:    [U1.TMS, J2.5, R3.2]\n  TDI:    [U1.TDI, J2.9, R4.2]\n  IO0:    [U1.IO2_B10, J3.1]\n  IO1:    [U1.IO2_C10, J3.2]\n  IO2:    [U1.IO2_D10, J3.3]\n  IO3:    [U1.IO2_E10, J3.4]\n  IO4:    [U1.IO2_F10, J3.5]\n  IO5:    [U1.IO2_G10, J3.6]\n  IO6:    [U1.IO2_H10, J3.7]\n  IO7:    [U1.IO2_J10, J3.8]\n  LED_A1: [R6.2, D1.A]\n  LED_A2: [R7.2, D2.A]\n  LED1:   [D1.K, U1.IO1_K2]\n  LED2:   [D2.K, U1.IO1_K3]\n",
+  "stats": {
+   "parts": 22,
+   "width": 43.0,
+   "layers": 4,
+   "height": 36.0,
+   "vias": 38,
+   "track": 388.2,
+   "drc": 0,
+   "unconnected": 0,
+   "erc": 0,
+   "basic": 8,
+   "extended": 1,
+   "seconds": 44
+  },
+  "views": {
+   "iso": {
+    "src": "assets/img/max2-cpld-iso.webp",
+    "w": 1400,
+    "h": 1091
+   },
+   "top": {
+    "src": "assets/img/max2-cpld-top.webp",
+    "w": 1400,
+    "h": 1179
+   },
+   "bottom": {
+    "src": "assets/img/max2-cpld-bottom.webp",
+    "w": 1400,
+    "h": 1169
+   },
+   "3d": {
+    "src": "assets/glb/max2-cpld.glb"
+   },
+   "sch": {
+    "src": "assets/img/max2-cpld-sch.webp",
+    "w": 1800,
+    "h": 1247
+   }
+  },
+  "fab": "assets/fab/max2-cpld.zip"
  }
 ];

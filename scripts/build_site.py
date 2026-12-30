@@ -44,6 +44,7 @@ BOARDS = [
     ("ws2812-ring", "Round LED ring", "圆形 LED 灯环"),
     ("hex-led-tile", "Hexagonal LED tile", "六边形 LED 拼块"),
     ("heart-badge", "Heart badge (SVG outline)", "爱心徽章（SVG 板框）"),
+    ("max2-cpld", "MAX II CPLD (BGA fan-out)", "MAX II CPLD（BGA 扇出）"),
 ]
 SUMMARY_ZH = {
     "esp32c3-weather": "ESP32-C3-WROOM-02 + BME280 Wi-Fi 气象站，USB-C 供电并直接通过原生 USB 烧录。",
@@ -60,6 +61,7 @@ SUMMARY_ZH = {
     "ws2812-ring": "50 mm 圆形板上的 12 颗 WS2812B 灯环，中间开 16 mm 圆孔，每颗灯一个去耦电容，排针可级联。",
     "hex-led-tile": "六边形板上的 7 颗 WS2812B，每颗灯一个去耦电容，左右两侧排针可以拼接级联。",
     "heart-badge": "爱心形 LED 徽章：板框直接用 SVG 路径数据画出，12 颗红色 LED 沿边排列，背面 CR2032 电池座，拨动开关供电。",
+    "max2-cpld": "四层板上的 Altera MAX II CPLD（EPM240，1.0 mm 间距 BGA-100）：BGA 自动扇出，8 位 IO 总线做了等长，USB-C 供电，带 JTAG。",
 }
 
 

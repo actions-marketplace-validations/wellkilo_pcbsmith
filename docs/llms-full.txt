@@ -15,6 +15,8 @@ board:
   # outline: {path: "M25 46 C11 36 1 27 1 15 A13 13 0 0 1 25 9 A13 13 0 0 1 49 15 C49 27 39 36 25 46 Z"}
   # cutouts: [{circle: [20, 15, 4]}, {rect: [2, 2, 8, 6]}]   # holes in the board: circle [x, y, r], rect
   #                                  [x0, y0, x1, y1] or polygon [[x, y], ...]; parts and tracks keep clear
+  # fab: jlcpcb                    # board house: jlcpcb (default) | pcbway | oshpark | aisler -- its design
+  #                               # rules, solder mask/finish, BOM/CPL format and ordering steps
   mounting_holes: m3              # optional: four M3 holes in the corners
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
@@ -96,6 +98,10 @@ diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X
   # lengths are matched after routing (serpentines) and checked by KiCad DRC (skew rule).
   # 4-layer boards: width/gap solved for the impedance over the In1 ground plane (gap: 0.15 default);
   # 2-layer boards cannot control impedance (plane 1.5 mm away) -- tight coupling + length matching only.
+
+length_groups:                    # optional: a parallel bus (RGB LCD, SDRAM...) routed to equal length --
+  LCD: {nets: "LCD_*", max_skew: 5}   # names or patterns; serpentines go on the shorter nets after
+                                  # routing and KiCad's DRC re-checks the spread (default max_skew 2.5 mm)
 
 Pin names: `pcbsmith parts show <part>` lists them. Multi-unit symbols (e.g. dual op-amps)
 use unit suffixes: +A, -A, +B, -B. Names with a slash (IO20/RXD) also answer to each half.

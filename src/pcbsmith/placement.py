@@ -120,6 +120,14 @@ def _through_local(c: Component, rot: float) -> Box | None:
         return _court(c, rot)
     holes = [p for p in c.footprint.pads if p.kind in ("thru_hole", "np_thru_hole")]
     if not holes:
+        from .fanout import is_bga
+        if is_bga(c):       # the BGA's fan-out vias go through the board under the balls: keep the back clear
+            balls = [p for p in c.footprint.pads if p.is_copper and p.kind == "smd"]
+            pitch = min((abs(a.x - b.x) + abs(a.y - b.y) for i, a in enumerate(balls) for b in balls[i + 1:]
+                         if 0.2 < abs(a.x - b.x) + abs(a.y - b.y)), default=1.0)
+            m = pitch / 2 + 0.4
+            return local_box((min(p.x for p in balls) - m, min(p.y for p in balls) - m,
+                              max(p.x for p in balls) + m, max(p.y for p in balls) + m), rot, c.bottom)
         return None
     xs0 = [p.x - max(p.w, p.h) / 2 for p in holes]
     ys0 = [p.y - max(p.w, p.h) / 2 for p in holes]

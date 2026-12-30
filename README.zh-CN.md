@@ -41,7 +41,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
   还能**按料号使用任意立创元件**：写 `U1: {lcsc: C2040}` 就会自动导入封装、引脚名和 3D 模型。
 * **双层、四层或六层，双面贴装，方板圆板都行**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
   `side: bottom` 把元件放到背面，`shape: round` 做圆形板、`outline: [[x, y], ...]` 做任意多边形板，也可以直接用**矢量图**做板框（`outline: badge.svg` 或 SVG 路径数据），`cutouts:` 在板内开孔，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
-  等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走）；`length_groups:` 还能把一组并行总线（RGB 屏、SDRAM）用蛇形线做等长，等长结果都由 KiCad 自己的 DRC（skew 规则）复查。
+  等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走）；`length_groups:` 还能把一组并行总线（RGB 屏、SDRAM）用蛇形线做等长，等长结果都由 KiCad 自己的 DRC（skew 规则）复查；BGA 会**自动扇出**（每个内圈焊球一个狗骨头过孔，按球距和板厂能力选过孔尺寸）。
 * **键盘也能做**：`matrix: {rows: 4, cols: 12, ...}` 一行就能把 Cherry MX 轴按 19.05 mm 网格排好，
   每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
   [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 74 行 YAML。
@@ -70,6 +70,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 四层板**：完整地平面，90 Ω 耦合等长 USB 差分对，58×38 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**它的背面**：模组去耦电容、EN 上拉和 CC 电阻都贴在底面 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ch340c-usb-uart-iso.png" width="400"><br>**CH340C USB-C 转串口**：32×21 mm，13 个元件，排针印有引脚名 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/heart-badge-iso.png" width="400"><br>**爱心徽章**：板框直接用 SVG 路径数据画出，12 颗 LED，背面 CR2032 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板**：QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**圆形 LED 灯环**：`shape: round` 加 `cutouts:` 中心开孔，12 颗 WS2812B |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/max2-cpld-iso.png" width="400"><br>**MAX II CPLD**：四层板上的 BGA-100 自动扇出，8 位总线做了等长 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/max2-cpld-bottom.png" width="400"><br>**它的背面**：BGA 下面的狗骨头过孔，去耦电容排在周围 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图**（ESP32-C3 气象站），ERC 通过 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-top.png" width="400"><br>**顶视图**：GND 铺铜避开天线下方，USB-C 贴边 |
 
 ## 快速开始
@@ -84,7 +85,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
 ```bash
 pip install pcbsmith          # Python ≥ 3.10
 pcbsmith setup                # 下载 Freerouting；没装 KiCad 时通过 Docker 获取 KiCad 元件库
-pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（只写 `--example` 会列出全部 17 个）
+pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（只写 `--example` 会列出全部 18 个）
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -225,7 +226,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 
 最多六层。差分对按段并行耦合布线，某一段放不下（空间不够，或两端极性相反需要交叉）时退回到逐根布线 + 等长补偿；
 阻抗是解析公式的估算值。USB 2.0、CAN、RS-485 和中低速 LVDS 没问题，DDR、PCIe、射频匹配网络不行（需要保证阻抗请在嘉立创下单时选阻抗管控）。
-板框支持矩形、圆形和多边形，板内可开圆形、矩形或多边形孔（暂不支持金属化槽孔），也还没有 BGA 扇出。自动布线是很好的起点，电源类和安全相关的设计请人工复核。
+板框支持矩形、圆形和多边形，板内可开圆形、矩形或多边形孔（暂不支持金属化槽孔），BGA 能自动扇出到板厂最小标准过孔能放进焊球间隙的球距（1.0 mm；嘉立创四层及以上 0.8 mm），更细的 BGA 需要盘中孔，pcbsmith 暂不支持。自动布线是很好的起点，电源类和安全相关的设计请人工复核。
 
 ## 路线图
 
@@ -246,7 +247,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 设计检查：ERC 发现不了的问题（CC 电阻、去耦、上拉、没人供电的电源网络……）
 - [x] 网页版也能布线：页面内运行的网格布线器（作为 Freerouting 之外的预览）
 - [x] 支持更多工厂：嘉立创之外还有 PCBWay、OSH Park、AISLER（`board.fab`）
-- [ ] BGA 扇出，并行总线（SDRAM、RGB 屏）的等长组
+- [x] BGA 扇出，以及并行总线（SDRAM、RGB 屏）的等长组
 
 ## 开源协议
 

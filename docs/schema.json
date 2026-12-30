@@ -99,6 +99,15 @@
      "type": "string",
      "maxLength": 40
     },
+    "fab": {
+     "type": "string",
+     "enum": [
+      "jlcpcb",
+      "pcbway",
+      "oshpark",
+      "aisler"
+     ]
+    },
     "cutouts": {
      "type": "array",
      "items": {
@@ -464,6 +473,31 @@
     },
     "rot": {
      "type": "number"
+    }
+   }
+  },
+  "length_groups": {
+   "type": "object",
+   "description": "bus name -> {nets: [NET...] or 'PATTERN*', max_skew}",
+   "additionalProperties": {
+    "type": [
+     "object",
+     "array",
+     "string"
+    ],
+    "properties": {
+     "nets": {
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "max_skew": {
+      "type": "number"
+     }
     }
    }
   },

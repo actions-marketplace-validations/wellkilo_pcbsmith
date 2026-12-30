@@ -14,6 +14,7 @@ from .board import BoardWriter, write_project, write_rules
 from .diffpair import kicad_offsets, match_groups, match_pairs
 from .dsn import read_ses, track_length, write_dsn
 from .fab import assembly_lines, write_bom, write_cpl, zip_dir
+from .fanout import fan_out
 from .kicad import DrcReport, KiCadCli
 from .kicadlib import KiCadLibrary
 from .pairroute import route_pairs
@@ -107,10 +108,13 @@ ROUTE_PATIENCE = 420   # seconds without a complete route before an auto-sized b
 
 
 def _autoroute(design, out: Path, fr, opt, prerouted: list, pair_routes: list, log, patience=None,
-               margin_um: float = 0.1):
+               margin_um: float = 0.1, fixed: tuple = ((), ())):
     """One Freerouting run (with the coupled pairs as protected wiring, falling back to routing
-    them with everything else). Returns (run, tracks, vias, prerouted actually kept)."""
-    dsn = write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted, margin_um=margin_um)
+    them with everything else). ``fixed`` = (tracks, vias) always kept as protected wiring (the BGA
+    fan-out). Returns (run, tracks, vias, prerouted actually kept)."""
+    fixed_tracks, fixed_vias = list(fixed[0]), list(fixed[1])
+    dsn = write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted + fixed_tracks, margin_um=margin_um,
+                    prerouted_vias=fixed_vias)
     run = fr.route(dsn, out / f"{design.name}.ses", passes=opt.passes, optimize=opt.optimize_routes,
                    patience=patience)
     tracks, vias = [], []
@@ -118,7 +122,8 @@ def _autoroute(design, out: Path, fr, opt, prerouted: list, pair_routes: list, l
         # the autorouter could not finish around the coupled pairs: route this placement again
         # without them (pairs then only get length-matched, as before) before growing the board
         log("autorouting around the coupled pairs failed; routing them with everything else")
-        retry = fr.route(write_dsn(design, out / f"{design.name}.dsn", margin_um=margin_um), out / f"{design.name}.ses",
+        retry = fr.route(write_dsn(design, out / f"{design.name}.dsn", margin_um=margin_um, prerouted=fixed_tracks,
+                                   prerouted_vias=fixed_vias), out / f"{design.name}.ses",
                          passes=opt.passes, optimize=opt.optimize_routes, patience=patience)
         if retry.ok and (not retry.unrouted or not run.ok or retry.unrouted < (run.unrouted or 0)):
             run, prerouted = retry, []
@@ -126,13 +131,16 @@ def _autoroute(design, out: Path, fr, opt, prerouted: list, pair_routes: list, l
                 pr.skipped.append("dropped: the autorouter could not finish the board around the pair")
                 pr.tracks, pr.joints = [], 0
         else:
-            write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted, margin_um=margin_um)
+            write_dsn(design, out / f"{design.name}.dsn", prerouted=prerouted + fixed_tracks, margin_um=margin_um,
+                      prerouted_vias=fixed_vias)
             run = fr.route(out / f"{design.name}.dsn", out / f"{design.name}.ses", passes=opt.passes,
                            optimize=opt.optimize_routes, patience=patience)
     if run.ok:
         ses = read_ses(out / f"{design.name}.ses", design)
         tracks, vias = ses.tracks, ses.vias
-        tracks += [t for t in prerouted if not _has_track(tracks, t)]
+        tracks += [t for t in prerouted + fixed_tracks if not _has_track(tracks, t)]
+        vias += [v for v in fixed_vias if not any(o.net == v.net and abs(o.x - v.x) < 2e-3 and abs(o.y - v.y) < 2e-3
+                                                for o in vias)]
     return run, tracks, vias, prerouted
 
 
@@ -235,6 +243,13 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 log("routing differential pairs side by side")
                 pair_routes = route_pairs(design)
         prerouted = [t for pr in pair_routes for t in pr.tracks]
+        fanouts = fan_out(design)                 # BGA dog-bones: fixed wiring in every attempt
+        for f in fanouts:
+            if f.note and f.note not in report.warnings:
+                report.warnings.append(f.note)
+            elif f.vias:
+                log(f"fanning out {f.ref}: {len(f.vias)} balls to {f.via[0]:g}/{f.via[1]:g} mm vias ({f.pitch:g} mm pitch)")
+        fixed = ([t for f in fanouts for t in f.tracks], [v for f in fanouts for v in f.vias])
         with _stage(report, "route" if attempt == 0 else f"route (retry {attempt})"):
             fr = Freerouting.locate()
             best, bad, nudged = None, [], 0
@@ -248,7 +263,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 # Freerouting is deterministic: the second run gets 15 um more clearance, so it routes
                 # differently instead of repeating the same near miss
                 run, tracks, vias, prerouted = _autoroute(design, out, fr, opt, prerouted, pair_routes, log,
-                                                          patience, margin_um=0.1 if clean_try == 0 else 15.0)
+                                                          patience, margin_um=0.1 if clean_try == 0 else 15.0,
+                                                          fixed=fixed)
                 unrouted = run.unrouted
                 # Freerouting's polygon approximations occasionally leave a track a few hundredths of a
                 # millimetre too close to a via; check right away and route again rather than ship it

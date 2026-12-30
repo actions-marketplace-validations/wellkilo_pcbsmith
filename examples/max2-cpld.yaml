@@ -1,0 +1,65 @@
+# An Altera MAX II CPLD (EPM240, 1.0 mm-pitch BGA-100) on a 4-layer board. pcbsmith fans the BGA out
+# by itself: every inner ball gets a short track to its own via in the gap between four balls (the
+# power and ground balls in the middle reach the In1/In2 planes that way), the back stays free under
+# the balls so the decoupling capacitors sit around them, and Freerouting takes it from there. The
+# eight IO lines to the right-hand header are a length group: matched to within 2 mm after routing.
+# 3.3 V from USB-C; JTAG on the left header (USB-Blaster pinout: 1 TCK, 3 TDO, 5 TMS, 9 TDI, 4 VCC, 2/10 GND).
+name: max2-cpld
+description: MAX II CPLD (EPM240, BGA-100) on 4 layers — automatic BGA fan-out, an 8-bit IO bus matched in length.
+
+board:
+  layers: 4
+  mounting_holes: m3
+  text: MAX II CPLD
+
+parts:
+  J1: {part: usb-c-16p, edge: bottom}
+  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)
+  R2: {part: resistor, value: 5.1k, near: J1}
+  U2: {part: ams1117-3.3}
+  C1: {part: capacitor, value: 10uF, near: U2.VIN}
+  C2: {part: capacitor, value: 22uF, near: U2.VOUT}
+  U1: {symbol: "CPLD_Altera:EPM240F100", value: EPM240F100C5N, lcsc: C1521189}
+  C3: {part: capacitor, value: 100nF, near: U1.E7, side: bottom}   # VCCINT
+  C4: {part: capacitor, value: 100nF, near: U1.F4, side: bottom}   # VCCINT
+  C5: {part: capacitor, value: 100nF, near: U1.E4, side: bottom}   # VCCIO1
+  C6: {part: capacitor, value: 100nF, near: U1.G6, side: bottom}   # VCCIO1
+  C7: {part: capacitor, value: 100nF, near: U1.D4, side: bottom}   # VCCIO2
+  C8: {part: capacitor, value: 100nF, near: U1.F7, side: bottom}   # VCCIO2
+  J2: {part: header, count: 10, rows: 2, edge: left}   # JTAG
+  R3: {part: resistor, value: 10k, near: U1.TMS}        # TMS / TDI pull-ups, TCK pull-down (Altera's advice)
+  R4: {part: resistor, value: 10k, near: U1.TDI}
+  R5: {part: resistor, value: 1k, near: U1.TCK}
+  J3: {part: header, count: 10, rows: 2, edge: right}  # IO0-IO7, 3V3, GND
+  R6: {part: resistor, value: 1k}
+  R7: {part: resistor, value: 1k}
+  D1: {part: led, color: green}                         # active low on IO1_K2 / IO1_K3
+  D2: {part: led, color: green}
+
+length_groups:
+  BUS: {nets: "IO*", max_skew: 2}
+
+nets:
+  VBUS:   [J1.VBUS, U2.VIN, C1.1]
+  3V3:    [U2.VOUT, C2.1, U1.VCCINT, U1.VCCIO1, U1.VCCIO2, C3.1, C4.1, C5.1, C6.1, C7.1, C8.1,
+           R3.1, R4.1, J2.4, J3.9, R6.1, R7.1]
+  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, U1.GNDIO, U1.GNDINT, C3.2, C4.2, C5.2,
+           C6.2, C7.2, C8.2, R5.2, J2.2, J2.10, J3.10]
+  CC1:    [J1.CC1, R1.1]
+  CC2:    [J1.CC2, R2.1]
+  TCK:    [U1.TCK, J2.1, R5.1]
+  TDO:    [U1.TDO, J2.3]
+  TMS:    [U1.TMS, J2.5, R3.2]
+  TDI:    [U1.TDI, J2.9, R4.2]
+  IO0:    [U1.IO2_B10, J3.1]
+  IO1:    [U1.IO2_C10, J3.2]
+  IO2:    [U1.IO2_D10, J3.3]
+  IO3:    [U1.IO2_E10, J3.4]
+  IO4:    [U1.IO2_F10, J3.5]
+  IO5:    [U1.IO2_G10, J3.6]
+  IO6:    [U1.IO2_H10, J3.7]
+  IO7:    [U1.IO2_J10, J3.8]
+  LED_A1: [R6.2, D1.A]
+  LED_A2: [R7.2, D2.A]
+  LED1:   [D1.K, U1.IO1_K2]
+  LED2:   [D2.K, U1.IO1_K3]
