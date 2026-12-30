@@ -188,6 +188,25 @@ def cmd_fab(a) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_jig(a) -> int:
+    from .jig import jig_spec
+    try:
+        text, notes = jig_spec(a.build_dir, a.probe)
+    except (FileNotFoundError, ValueError) as e:
+        _err(f"✗ {e}")
+        return 2
+    name = text.split("name: ", 1)[1].split("\n", 1)[0].strip() if "name: " in text else "jig"
+    out = Path(a.output) if a.output else Path(f"{name}.yaml")
+    if out.exists() and not a.force:
+        _err(f"✗ {out} exists (--force to overwrite)")
+        return 2
+    out.write_text(text, encoding="utf-8")
+    print(f"✓ wrote {out} -- the test fixture's spec; build it with `pcbsmith build {out}`")
+    for n in notes:
+        print(f"  ! {n}")
+    return 0
+
+
 def cmd_signoff(a) -> int:
     from .signoff import sign, verify
     try:
@@ -675,6 +694,15 @@ def build_parser() -> argparse.ArgumentParser:
     fb.add_argument("--kicad", choices=["local", "docker"], help="force kicad-cli mode")
     fb.add_argument("--json", action="store_true")
     fb.set_defaults(func=cmd_fab)
+
+    jg = sub.add_parser("jig", help="write the spec of a pogo-pin test fixture for a board built with test_points: "
+                                    "probes under its test pads, alignment holes, a header to the tester")
+    jg.add_argument("build_dir", help="the folder `pcbsmith build` wrote for the board under test")
+    jg.add_argument("-o", "--output", help="spec to write (default: <name>-jig.yaml)")
+    jg.add_argument("--probe", choices=["p75", "p100"], default="p75",
+                    help="spring probes: p75 (1.02 mm, 1.2 mm holes) or p100 (1.36 mm, 1.5 mm holes)")
+    jg.add_argument("--force", action="store_true")
+    jg.set_defaults(func=cmd_jig)
 
     so = sub.add_parser("signoff", help="accept a reviewed board: every checklist item ticked and the board unchanged "
                                         "(writes <name>-signoff.json); --verify checks an existing sign-off")

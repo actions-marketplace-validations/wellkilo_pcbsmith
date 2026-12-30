@@ -91,3 +91,35 @@ def test_decoupling_caps_first(kicad_lib):
         c = d.components[ref]
         return min(math.hypot(px - pin[0], py - pin[1]) for pts in pad_positions(c).values() for px, py in pts)
     assert dist("C2") <= dist("R2") + 1e-6
+
+
+def _dut(tmp_path, side="Bottom"):
+    import json
+    (tmp_path / "report.json").write_text(json.dumps({
+        "name": "dut", "board": {"width_mm": 40, "height_mm": 30},
+        "outputs": {"testpoints": "dut-testpoints.csv"},
+        "parts": {"placement": {"H1": {"x": 3.5, "y": 3.5, "rot": 0}, "R1": {"x": 9, "y": 9, "rot": 0}}}}))
+    (tmp_path / "dut-testpoints.csv").write_text("Ref,Net,X (mm),Y (mm),Side,Pad (mm)\n"
+                                                 f"TP1,3V3,10.0,20.0,{side},1.5\nTP2,GND,15.0,20.0,{side},1.5\n")
+    return tmp_path
+
+
+def test_jig(kicad_lib, tmp_path):
+    import yaml
+
+    from pcbsmith.jig import jig_spec
+    text, notes = jig_spec(_dut(tmp_path))
+    spec = yaml.safe_load(text)
+    assert spec["name"] == "dut-jig" and spec["board"]["size"] == [40.0, 30.0] and not notes
+    assert spec["parts"]["PG1"]["at"] == [10.0, 10.0] and spec["parts"]["PG1"]["value"] == "3V3"   # same place, y down
+    assert spec["parts"]["H1"] == {"part": "mounting-hole-m3", "at": [3.5, 3.5]}
+    assert spec["nets"]["GND"] == ["PG2.1", "J1.2"]
+    d = load_design(spec, kicad=kicad_lib)                                # a spec pcbsmith takes as it is
+    assert d.components["PG1"].hint.at == (10.0, 10.0)
+    top = jig_spec(_dut(tmp_path / "top", "Top") if (tmp_path / "top").mkdir() is None else None)
+    spec = yaml.safe_load(top[0])
+    assert spec["parts"]["PG1"]["at"] == [30.0, 10.0] and spec["parts"]["H1"]["at"] == [36.5, 3.5]   # mirrored
+    assert any("from above" in n for n in top[1])
+    (tmp_path / "dut-testpoints.csv").unlink()
+    with pytest.raises(FileNotFoundError, match="test_points"):
+        jig_spec(tmp_path)

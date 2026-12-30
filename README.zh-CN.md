@@ -175,7 +175,8 @@ pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画
   IPC-2221B 的电气间隙（150 V 以内 0.6 mm），由 KiCad DRC 检查。
 * **给测试治具留测试点**：`test_points: {nets: [3V3, VBUS, GND, SDA], side: bottom}` 会在每个网络上放一个裸铜测试
   焊盘（不需要贴片，丝印写网络名），并生成 `<name>-testpoints.csv`——给顶针 / 针床测试治具用的坐标；审查清单会检查
-  顶针所需的 2.54 mm 间距，上电调试步骤也会在测试点上测量。
+  顶针所需的 2.54 mm 间距，上电调试步骤也会在测试点上测量。接着 `pcbsmith jig build/my-board` 会直接写出测试治具本身的
+  规格——同样的板框、每个测试点下面一根顶针、对准板子安装孔的定位孔、通向测试设备的排针——可以继续扩展再构建。
 * **小批量试产（EVT）**：先打 5 片、贴 2 片，再按 `<name>-bringup.md` 上电调试：先目检，上电前量各电源轨对地
   电阻，用限流电源第一次上电，量各路电压和测量点，怎么烧录程序。`<name>-polarity.svg` 标出了每个 1 脚、
   阴极和正极，`<name>.step` 可以直接交给做外壳的同事。
@@ -270,6 +271,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 |---|---|
 | `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、STEP、渲染图、审查清单和上电调试步骤、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
 | `pcbsmith fab BUILD_DIR` | 在 KiCad 里改过板子之后：直接从当前的板子做 DRC/ERC、Gerber、BOM、CPL、STEP、渲染图和审查清单，不重新布局布线，并列出在 KiCad 里改了什么 |
+| `pcbsmith jig BUILD_DIR` | 给带 `test_points:` 的板子生成顶针测试治具的规格（测试点下的顶针、定位孔、接测试设备的排针） |
 | `pcbsmith signoff BUILD_DIR --by NAME` | 签核审查过的板子：清单全部勾选且板子没有变化 → `<name>-signoff.json`（`--verify` 用来检查，比如在 CI 里） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
 | `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索（`parts show 库:名称` 可查看任意 KiCad 符号的引脚） |

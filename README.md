@@ -218,6 +218,8 @@ reviewed design. Each build helps the person who signs it off:
 * **Test pads for the fixture**: `test_points: {nets: [3V3, VBUS, GND, SDA], side: bottom}` puts a bare pad on each
   net (nothing to assemble, the silkscreen names the net) and writes `<name>-testpoints.csv` — positions for a
   pogo-pin / bed-of-nails test fixture; the review checks the 2.54 mm pogo spacing, the bring-up plan probes there.
+  Then `pcbsmith jig build/my-board` writes the fixture's own spec — same outline, a spring probe under every test
+  pad, alignment holes at the board's mounting holes, a header to the tester — ready to extend and build.
 * **First boards**: order 5 and have 2 assembled, then bring them up with `<name>-bringup.md` — what to
   inspect, rail-to-GND resistance before power, a current-limited first power-up, the rail voltages and
   where to probe them, how to program it. `<name>-polarity.svg` marks every pin 1, cathode and +, and
@@ -373,6 +375,7 @@ catches what ERC cannot:
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, STEP, renders, the review checklist and bring-up plan, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
 | `pcbsmith fab BUILD_DIR` | after editing the board in KiCad: DRC/ERC, Gerbers, BOM, CPL, STEP, renders and the review from the board as it is — nothing placed or routed again; lists what changed in KiCad |
+| `pcbsmith jig BUILD_DIR` | the spec of a pogo-pin test fixture for a board with `test_points:` (probes under its pads, alignment holes, a header to the tester) |
 | `pcbsmith signoff BUILD_DIR --by NAME` | accept a reviewed board: every checklist item ticked and the board unchanged → `<name>-signoff.json` (`--verify` checks it, e.g. in CI) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it; `--watch` redraws it on every save, with a self-reloading preview page) |
 | `pcbsmith import board.kicad_sch` | turn a schematic you drew in KiCad into a spec (parts, footprints, LCSC numbers, nets, `near:` hints for decoupling caps) — then let pcbsmith place and route it |

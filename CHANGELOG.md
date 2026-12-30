@@ -9,6 +9,10 @@
   the net; `<name>-testpoints.csv` gives each pad's net and position in the placement file's frame for the fixture
   (also from `pcbsmith fab`). The review lists them and flags pads closer than 2.54 mm (standard 100-mil pogo pins),
   and the bring-up plan measures the rails at them.
+- **`pcbsmith jig BUILD_DIR`** writes the spec of that board's pogo-pin test fixture: the same outline, a spring
+  probe (P75 or P100, soldered into plated holes) under every test pad, alignment holes where the board's mounting
+  holes are, and a header that brings every probed net to the tester -- a normal spec to extend (MCU, relays) and
+  build. Pads on the back make a bed of nails underneath; pads on the front a fixture pressing from above (mirrored).
 
 ### Boards
 - **Decoupling capacitors placed first**: of the parts hinted `near:` an IC pin, capacitors between a rail and ground
