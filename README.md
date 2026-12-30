@@ -177,7 +177,8 @@ reviewed design. Each build helps the person who signs it off:
 * **A checklist made for the board** — `build/<name>/<name>-review.html` (and `.md`): what to check in KiCad,
   with what pcbsmith found and measured — the power tree (source → regulator → rail, loads and capacitors),
   every pull-up/down and its value, the reset/enable/boot circuits, the distance from each power pin to
-  its capacitor, the current the power copper carries, crystal and antenna areas, every polarised part,
+  its capacitor, each LED's current, each LDO's heat, the crystal's load capacitors, ESD and reverse-polarity
+  protection at the connectors, the current the power copper carries, crystal and antenna areas, every polarised part,
   holes and connector positions, pin maps of parts that did not come from pcbsmith's checked library,
   LCSC-imported footprints and the parts to compare in the fab's SMT preview. Tick each item, then:
 
@@ -185,6 +186,8 @@ reviewed design. Each build helps the person who signs it off:
   pcbsmith signoff build/my-board --by "Ada Lovelace"   # all ticked + board unchanged → my-board-signoff.json
   pcbsmith signoff build/my-board --verify              # e.g. in CI, before ordering
   ```
+
+  `pcbsmith check board.yaml --review` shows what needs attention from the placement alone, in a second.
 
   The sign-off belongs to one board: a fingerprint of its KiCad board and schematic. Rebuilding an unchanged
   spec keeps it; moving a part, a track or a value starts a fresh checklist.

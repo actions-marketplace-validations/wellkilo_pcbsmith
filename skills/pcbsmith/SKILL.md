@@ -71,7 +71,9 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
      col_pins}` writes the switches (`switch-mx`, 19.05 mm grid), a diode per key and the row/column
      nets; `encoder-ec11` for a knob, `atmega32u4-au` for QMK; give `board.size`. See
      examples/macropad-32u4.yaml and examples/ortho-4x12.yaml.
-4. **Validate fast**: `pcbsmith check board.yaml --json`. Fix *every* error; each one says what to do.
+4. **Validate fast**: `pcbsmith check board.yaml --review --json`. Fix *every* error; each one says what to do.
+   `review.attention` lists what the production review flags from the placement (LED currents, LDO heat, missing
+   ESD / reverse-polarity protection, far decoupling, crystal load caps): fix those in the spec before building.
 5. **Build**: `pcbsmith build board.yaml --json` (15-60 s for simple boards, a few minutes for
    dense QFN boards; add `--effort fast` while iterating). Then read the JSON:
    - `ok: true` → done. Otherwise apply `advice` and the `drc.errors_detail` items, rebuild.
