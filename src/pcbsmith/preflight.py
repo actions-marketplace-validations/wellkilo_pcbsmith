@@ -104,7 +104,10 @@ def preflight(build_dir: str | Path, quantity: int = 5, live: bool = True) -> Pr
 
     design = None
     spec = (rep.get("tool") or {}).get("spec")
-    if spec and Path(spec).is_file():
+    if not spec or not Path(spec).is_file():
+        pf.add("check", "Spec not found", (f"{spec} is not there" if spec else "the build did not record its spec") +
+               " -- parts in stock, packages, the version pin and two-sided assembly are not checked")
+    else:
         try:
             from .spec import load_design
             design = load_design(spec)

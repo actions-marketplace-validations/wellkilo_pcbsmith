@@ -348,3 +348,5 @@ def test_preflight(kicad_lib, tmp_path):
     pf = preflight(tmp_path, live=False)
     titles = {c.title: c.status for c in pf.checks}
     assert not pf.ok and titles["Board changed since the build"] == "stop" and titles["Not signed off"] == "stop"
+    spec_path.unlink()                                                # the build folder moved elsewhere
+    assert {c.title: c.status for c in preflight(tmp_path, live=False).checks}["Spec not found"] == "check"
