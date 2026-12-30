@@ -85,9 +85,6 @@ pcbsmith init --example usb-c-led      # copies an example spec here (`--example
 pcbsmith build usb-c-led.yaml
 ```
 
-> This README follows `main`. Until 0.3.0 is on PyPI, `pip install git+https://github.com/wellkilo/pcbsmith`
-> gets you everything described here (keyboards, round boards, `init --example`, `import`, ...).
-
 Or with nothing but Docker (KiCad 10, Freerouting and pcbsmith in one image):
 
 ```bash
@@ -187,7 +184,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 ## Use it from your AI agent
 
 **Claude Code plugin** — the skill and the MCP server in one step (the server runs with
-[uv](https://docs.astral.sh/uv/), from this repository until 0.3.0 is on PyPI):
+[uv](https://docs.astral.sh/uv/): `uvx pcbsmith mcp`):
 
 ```text
 /plugin install pcbsmith --marketplace wellkilo/pcbsmith

@@ -23,8 +23,6 @@
     "pcbsmith": {
       "command": "uvx",
       "args": [
-        "--from",
-        "git+https://github.com/wellkilo/pcbsmith",
         "pcbsmith",
         "mcp"
       ]

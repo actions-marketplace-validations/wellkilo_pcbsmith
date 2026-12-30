@@ -84,9 +84,6 @@ pcbsmith init --example usb-c-led      # 把示例规格复制到当前目录（
 pcbsmith build usb-c-led.yaml
 ```
 
-> 本文档对应 `main` 分支。0.3.0 发布到 PyPI 之前，可以用 `pip install git+https://github.com/wellkilo/pcbsmith`
-> 安装最新版本（键盘、圆形板、`init --example`、`import` 等功能都在里面）。
-
 环境要求：**KiCad 9/10** 或 **Docker**（pcbsmith 会使用官方 `kicad/kicad` 镜像，其他都不用装）。
 Freerouting 会自动下载，不需要 Java。
 
@@ -125,7 +122,7 @@ docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbs
 
 ## 在 AI Agent 里使用
 
-**Claude Code 插件**：技能和 MCP 服务器一步装好（服务器通过 [uv](https://docs.astral.sh/uv/) 运行，0.3.0 发布到 PyPI 之前直接用本仓库的代码）：
+**Claude Code 插件**：技能和 MCP 服务器一步装好（服务器通过 [uv](https://docs.astral.sh/uv/) 运行：`uvx pcbsmith mcp`）：
 
 ```text
 /plugin install pcbsmith --marketplace wellkilo/pcbsmith

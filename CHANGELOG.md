@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — unreleased
+## 0.3.0 — 2026-12-29
 
 **Highlights**
 - **Route it in the browser**: the playground places *and routes* a board in the page and downloads it
