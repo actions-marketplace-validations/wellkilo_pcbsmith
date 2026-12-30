@@ -560,7 +560,8 @@ def cmd_stock(a) -> int:
             for row in csv.DictReader(f):
                 code = (row.get("LCSC Part #") or row.get("LCSC") or "").strip()
                 if code:
-                    lines.append((code, [r.strip() for r in row.get("Designator", "").split(",")], row.get("Comment", "")))
+                    lines.append((code, [r.strip() for r in row.get("Designator", "").split(",")], row.get("Comment", ""),
+                                  row.get("Footprint", "")))
     else:
         from .fab import TWO_SIDED_NOTE, assembly_lines, bottom_assembly
         from .kicadlib import KiCadLibrary
@@ -571,7 +572,7 @@ def cmd_stock(a) -> int:
             for x in e.errors:
                 _err(f"✗ {x}")
             return 2
-        lines = [(ln.lcsc, ln.refs, ln.value) for ln in assembly_lines(d)[0]]
+        lines = [(ln.lcsc, ln.refs, ln.value, ln.footprint) for ln in assembly_lines(d)[0]]
     res = check_stock(lines, quantity=a.quantity)
     if not a.source.endswith(".csv") and (under := bottom_assembly(d)):
         res["two_sided"] = f"{', '.join(under)} {TWO_SIDED_NOTE}"

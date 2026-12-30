@@ -100,7 +100,7 @@ TOOLS = [
                        "the extended-part loading fees. A part short of stock comes with in-stock stand-ins (the "
                        "same model, or a resistor/capacitor of the same value and package rated at least as well) "
                        "and an extended resistor/capacitor with its basic equivalent: suggest them to the user, "
-                       "then set `lcsc:` on the part. Run before telling the user the board is orderable.",
+                       "then set `lcsc:` on the part. A package that does not match the footprint is a problem to fix. Run before telling the user the board is orderable.",
         "inputSchema": {"type": "object", "properties": {
             "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"},
             "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},
@@ -334,7 +334,7 @@ def call_tool(name: str, args: dict) -> list[dict]:
             d = load_design(_spec_source(str(args["spec"])), kicad=KiCadLibrary())
         except DesignError as e:
             return [_text({"ok": False, "errors": e.errors})]
-        lines = [(ln.lcsc, ln.refs, ln.value) for ln in assembly_lines(d)[0]]
+        lines = [(ln.lcsc, ln.refs, ln.value, ln.footprint) for ln in assembly_lines(d)[0]]
         res = check_stock(lines, quantity=int(args.get("quantity", 5)))
         if under := bottom_assembly(d):
             res["two_sided"] = f"{', '.join(under)} {TWO_SIDED_NOTE}"

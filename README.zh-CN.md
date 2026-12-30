@@ -292,7 +292,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 | `pcbsmith parts lcsc C2040` | 实时查询立创/嘉立创：型号、封装、基础/扩展库、库存 |
 | `pcbsmith parts import C2040` | 按料号导入任意立创元件（封装、引脚名、3D 模型），之后写 `{lcsc: C2040}` 即可使用 |
 | `pcbsmith import board.kicad_sch` | 把你在 KiCad 里画好的原理图转成规格（元件、封装、立创编号、网络，去耦电容自动加 `near:`），再交给 pcbsmith 布局布线 |
-| `pcbsmith stock SPEC -q 10` | 下单前实时检查整份 BOM 的嘉立创库存和基础/扩展库，按当天价格估算 10 块板的元件费和扩展库换料费；缺货元件给出有库存的替代料，扩展库阻容给出基础库的等效料 |
+| `pcbsmith stock SPEC -q 10` | 下单前实时检查整份 BOM 的嘉立创库存和基础/扩展库，按当天价格估算 10 块板的元件费和扩展库换料费；缺货元件给出有库存的替代料，扩展库阻容给出基础库的等效料，并核对每个料号的封装和 PCB 封装是否一致 |
 | `pcbsmith init` / `schema` / `doctor` / `setup` / `mcp` | 生成模板（`init --example 名称` 复制一个示例）、格式说明、环境检查、安装依赖、MCP 服务器 |
 
 ## 当前限制

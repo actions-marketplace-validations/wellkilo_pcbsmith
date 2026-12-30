@@ -66,3 +66,24 @@ def test_stand_ins(monkeypatch):
     other = {**same, "lcsc": "C11", "package": "SOT-89"}
     monkeypatch.setattr(lcsc, "search_jlc", lambda kw, limit=10: [reg, same, other])
     assert [a["lcsc"] for a in lcsc.alternatives(reg, need=5)] == ["C10"]
+
+
+def test_package_matches_footprint(monkeypatch):
+    """The package LCSC lists against the footprint on the board: only clear disagreements count."""
+    ok = [("LQFN-56(7x7)", "Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm"),
+          ("SOT-223", "Package_TO_SOT_SMD:SOT-223-3_TabPin2"), ("SOT-23-6L", "Package_TO_SOT_SMD:SOT-23-6"),
+          ("SOP-16", "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"), ("SOT-25-5", "Package_TO_SOT_SMD:SOT-23-5"),
+          ("SMD", "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"), ("0603", "Capacitor_SMD:C_0603_1608Metric"),
+          ("SMA(DO-214AC)", "Diode_SMD:D_SMA"), ("SOT-23-3L", "Package_TO_SOT_SMD:SOT-23"), ("", "R_0603")]
+    for pkg, fp in ok:
+        assert lcsc.package_mismatch(pkg, fp) is None, (pkg, fp)
+    assert lcsc.package_mismatch("0805", "Capacitor_SMD:C_0603_1608Metric") == "chip size 0805 vs 0603"
+    assert lcsc.package_mismatch("SOP-8", "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm") == "8 vs 16 pins"
+    assert lcsc.package_mismatch("SOT-23", "Package_TO_SOT_SMD:SOT-23-5") == "3 vs 5 pins"
+    assert "body" in lcsc.package_mismatch("LQFN-56(7x7)", "Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm")
+    part = {"lcsc": "C1", "model": "X", "package": "0805", "jlc_library": "basic", "jlc_stock": 10**6}
+    monkeypatch.setattr(lcsc, "search_jlc", lambda kw, limit=10: [part] if kw == "C1" else [])
+    res = lcsc.check_stock([("C1", ["C4"], "10uF", "Capacitor_SMD:C_0603_1608Metric")], quantity=5)
+    assert not res["ok"] and res["lines"][0]["package_mismatch"] == "chip size 0805 vs 0603"
+    assert "LCSC lists it as 0805, the footprint is C_0603_1608Metric" in res["problems"][0]
+    assert lcsc.check_stock([("C1", ["C4"], "10uF")], quantity=5)["ok"]          # no footprint: nothing to compare

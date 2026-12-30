@@ -55,6 +55,10 @@
   and points out the basic equivalent of an extended resistor or capacitor (no loading fee). Suggestions to confirm,
   never swapped silently.
 
+- **Footprint against the part number**: `pcbsmith stock` compares the package LCSC lists for every part with the
+  footprint on the board and flags clear disagreements -- a 0805 part number on a 0603 footprint, SOP-8 on an
+  SOIC-16, a 7x7 mm QFN on an 8x8 mm one -- as a wrong part number or a wrong footprint. The curated library passes
+  (scripts/verify_curated_parts.py checks it too).
 - **Two-sided assembly costs more**: when parts would be placed on both sides, the report says so -- JLCPCB does that
   only with Standard PCBA (a stencil and setup per side, several times the Economic one-side price) -- and how to
   avoid it (move them on top, or `dnp` to fit them by hand). Test pads and through-hole parts do not count.

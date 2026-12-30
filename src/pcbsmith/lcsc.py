@@ -6,7 +6,7 @@ import json
 import re
 import urllib.request
 
-__all__ = ["alternatives", "check_stock", "lookup", "search_jlc", "unit_price"]
+__all__ = ["alternatives", "check_stock", "lookup", "package_mismatch", "search_jlc", "unit_price"]
 
 _JLC = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
 _LCSC = "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={code}"
@@ -156,6 +156,52 @@ def alternatives(hit: dict, need: int = 1, basic_only: bool = False, limit: int 
              "description": (r.get("description") or "")[:120]} for r in out[:limit]]
 
 
+_CHIP_CODE = re.compile(r"(?<!\d)(0201|0402|0603|0805|1206|1210|1812|2010|2512)(?!\d)")
+_FAMILY = (r"SOT-?23|SOT-?25|SOT-?26|SC-?70|SC-?88|SOT-?363|SOT-?563|SOP|SOIC|TSSOP|HTSSOP|SSOP|MSOP|QSOP|ESOP|"
+           r"HSOP|DIP|PDIP|QFN|VQFN|WQFN|UQFN|LQFN|DFN|WSON|VSON|SON|LQFP|TQFP|QFP|LGA|BGA|TFBGA|UFBGA|WLCSP")
+_PINS = re.compile(rf"(?<![A-Z])({_FAMILY})-(\d+)", re.I)
+_SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)")
+
+
+def _pins_of(text: str) -> int | None:
+    m = _PINS.search(text)
+    if m:
+        fam = m.group(1).upper().replace("-", "")
+        n = int(m.group(2))
+        if fam in ("SOT23",) and n == 23:          # "SOT-23" itself, no count
+            return None
+        return n
+    return None
+
+
+def package_mismatch(package: str | None, footprint: str) -> str | None:
+    """A clear disagreement between the package LCSC lists for a part and the footprint on the board:
+    chip size codes (0603 vs 0805), pin counts (SOP-16 vs SOIC-8) or body sizes (7x7 vs 8x8). None
+    when they agree or there is not enough to compare -- only what is written on both sides counts."""
+    if not package or not footprint:
+        return None
+    pkg = package.upper()
+    fp = footprint.split(":")[-1].upper()
+    a, b = _CHIP_CODE.findall(pkg), _CHIP_CODE.findall(fp)
+    if a and b and a[0] != b[0] and not _PINS.search(pkg):
+        return f"chip size {a[0]} vs {b[0]}"
+    pa = _pins_of(pkg.replace("SOT-23-3L", "SOT-23-3"))
+    pb = _pins_of(fp)
+    if pa is None and re.match(r"SOT-?23\b(?!-)", pkg):
+        pa = 3
+    if pb is None and re.match(r"SOT-?23(?![-\d])", fp):
+        pb = 3
+    if pa and pb and pa != pb:
+        return f"{pa} vs {pb} pins"
+    sa, sb = _SIZE.search(pkg), _SIZE.search(fp.split("_P")[0])
+    if sa and sb and _PINS.search(pkg) and _PINS.search(fp):
+        da = sorted(float(v) for v in sa.groups())
+        db = sorted(float(v) for v in sb.groups())
+        if any(abs(x - y) > 0.25 for x, y in zip(da, db)):
+            return f"body {sa.group(0)} vs {sb.group(0)} mm"
+    return None
+
+
 def _say_alt(alts: list[dict]) -> str:
     return ", ".join(f"{a['lcsc']} ({a['jlc_library']}, {a['jlc_stock']:,} in stock)" for a in alts)
 
@@ -164,8 +210,10 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
     """Live JLCPCB availability for (lcsc, refs, value) lines; ``quantity`` = boards to assemble."""
     import concurrent.futures as cf
 
+    lines = [tuple(ln) + ("",) * (4 - len(ln)) for ln in lines]      # (lcsc, refs, value, footprint)
+
     def one(line):
-        code, refs, value = line
+        code, refs, value, _fp = line
         try:
             hits = [h for h in search_jlc(code, 5) if h["lcsc"] == code]
             return line, (hits[0] if hits else None), None
@@ -177,7 +225,7 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
         results = list(ex.map(one, lines))
 
     def alts(item):
-        (code, refs, value), hit, err = item
+        (code, refs, value, _fp), hit, err = item
         if err or hit is None:
             return []
         need = len(refs) * quantity
@@ -188,7 +236,7 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
         return []
     with cf.ThreadPoolExecutor(4) as ex:
         stand_ins = list(ex.map(alts, results))
-    for ((code, refs, value), hit, err), alt in zip(results, stand_ins):
+    for ((code, refs, value, footprint), hit, err), alt in zip(results, stand_ins):
         need = len(refs) * quantity
         row = {"lcsc": code, "refs": refs, "value": value, "needed": need}
         if err:
@@ -208,6 +256,11 @@ def check_stock(lines: list[tuple[str, list[str], str]], quantity: int = 5) -> d
                 row.update({"buy": buy, "unit_usd": round(price, 4), "cost_usd": round(buy * price, 2)})
             if alt:
                 row["alternatives"] = alt
+            if (bad := package_mismatch(hit.get("package"), footprint)):
+                row["package_mismatch"] = bad
+                problems.append(f"{code} ({value}, {', '.join(refs)}): LCSC lists it as {hit.get('package')}, the "
+                                f"footprint is {footprint.split(':')[-1]} ({bad}) -- a wrong part number or a wrong "
+                                f"footprint")
             if stock < need:
                 row["status"] = "OUT OF STOCK" if stock == 0 else "LOW STOCK"
                 problems.append(f"{code} ({value}, {', '.join(refs)}): only {stock} in stock, need {need}"
