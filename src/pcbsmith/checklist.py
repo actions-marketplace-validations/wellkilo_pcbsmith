@@ -376,12 +376,18 @@ def _decoupling(x: _Ctx) -> tuple[list[str], str]:
         k = x.kind(c.ref)
         if k in _SIMPLE | {"connector", "battery", "switch", "crystal", "diode", "testpoint", "encoder"}:
             continue
+        if k == "protection" or _ESD.search(f"{c.part.description} {c.part.value} {c.part.key}"):
+            continue                       # an ESD array's VBUS pin is a clamp reference, not a supply
         module = k == "module" or "module" in (c.part.description or "").lower()
         near, far = (6.0, 12.0) if module else (3.0, 8.0)
+        cx0, cy0, cx1, cy1 = c.footprint.courtyard
         for pad in dict.fromkeys(x.pads_of.get(c.ref, [])):
             net = x.net(c.ref, pad)
             if not x.supply(net) or not is_power_pin(c, pad):
                 continue
+            fp = next((q for q in c.footprint.pads if q.number == pad and q.is_copper), None)
+            inner = fp is not None and min(fp.x - cx0, cx1 - fp.x, fp.y - cy0, cy1 - fp.y) > 1.6
+            pad_near, pad_far = (near + 3.0, far + 3.0) if inner and not module else (near, far)
             caps = x.caps_to_ground(net)
             if not caps:
                 lines.append(f"{x.label(c, pad)} {net}: no capacitor to GND on the net  ⚠")
@@ -401,7 +407,7 @@ def _decoupling(x: _Ctx) -> tuple[list[str], str]:
             if best is None:
                 continue
             dd, cc = best
-            st = "ok" if dd <= near else ("check" if dd <= far else "warn")
+            st = "ok" if dd <= pad_near else ("check" if dd <= pad_far else "warn")   # BGA balls: from the edge
             mark = {"ok": "✓", "check": "· farther than usual", "warn": "⚠ far"}[st]
             lab = x.label(c, pad)
             if lab.endswith(f"pad {pad}") is False and sum(1 for q in x.pads_of[c.ref] if x.label(c, q) == lab) > 1:

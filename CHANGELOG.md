@@ -58,6 +58,10 @@
   only with Standard PCBA (a stencil and setup per side, several times the Economic one-side price) -- and how to
   avoid it (move them on top, or `dnp` to fit them by hand). Test pads and through-hole parts do not count.
 
+- The review's decoupling distances are fairer: an ESD array's VBUS pin (a clamp reference) is not asked for a
+  capacitor, and a BGA's inner balls are measured with 3 mm more allowance (their capacitors sit at the edge or
+  underneath). `pcbsmith doctor` says whether OpenSCAD is there for `pcbsmith case --stl`.
+
 ### Robustness
 - A spec of the wrong shape anywhere -- `parts:` or `nets:` that are not mappings, a net that is a number, a header
   `count: near`, a ring with a broken `ref_start`, `cutouts` that is not a list -- is an error that says what to

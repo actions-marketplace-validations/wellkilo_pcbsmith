@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -34,6 +35,9 @@ def doctor() -> dict[str, dict]:
     exe, rootless = _docker_info()
     out["docker"] = {"ok": True, "detail": (f"{exe} ({'rootless' if rootless else 'rootful'})" if exe else
                                             "not installed (only needed when KiCad is not installed)")}
+    scad = shutil.which("openscad")
+    out["openscad"] = {"ok": True, "detail": scad or (f"its Docker image ({'pulled on first use' if exe else 'needs Docker'})"
+                                                      f" -- only for `pcbsmith case --stl`")}
     return out
 
 
