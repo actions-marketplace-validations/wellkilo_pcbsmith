@@ -411,6 +411,66 @@ def _decoupling(x: _Ctx) -> tuple[list[str], str]:
     return lines, worst
 
 
+_USB_DATA_PIN = re.compile(r"^(D[+-]\d?|DP\d?|DN\d?|DM\d?|D_?[PN]\d?|USB_?D[PMN+-])$", re.I)
+_ESD = re.compile(r"(\besd\b|\btvs\b|usblc|prtr5v|srv05|tpd\de|ip42\d\d|esd\d|rclamp|transient|suppress)", re.I)
+
+
+def _protection(x: _Ctx) -> tuple[list[str], list[str]]:
+    """(lines, refs short of it): ESD protection on USB data lines at a connector, and reverse-polarity
+    protection where a non-USB connector or a battery feeds a rail directly."""
+    lines, short = [], []
+
+    def protects(n: str) -> bool:
+        return any(x.kind(r) == "protection" or _ESD.search(f"{x.comps[r].part.description} {x.comps[r].part.value} "
+                                                             f"{x.comps[r].part.key}") for r, _ in x.nets[n].pins)
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) != "connector":
+            continue
+        data = sorted({n for name, pads in c.part.pins.items() if _USB_DATA_PIN.match(name)
+                       for p in pads if (n := x.net(c.ref, p))})
+        if data:
+            bare = [n for n in data if not protects(n)]
+            if bare:
+                lines.append(f"{c.ref} {c.part.value}: no ESD protection on {', '.join(bare)} -- a TVS array at the "
+                             f"connector (USBLC6-2SC6, LCSC C7519) keeps discharges off the chip")
+                short.append(c.ref)
+            else:
+                lines.append(f"{c.ref} {c.part.value}: ESD protection on {', '.join(data)} ✓")
+    usb = re.compile(r"usb", re.I)
+
+    def is_usb(c: Component) -> bool:
+        return bool(usb.search(f"{c.part.value} {c.part.description} {c.footprint.name}"))
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        k = x.kind(c.ref)
+        if k not in ("connector", "battery") or is_usb(c):
+            continue                              # USB is keyed: it cannot be plugged in reversed
+        battery = k == "battery" or bool(re.search(r"(JST|PH-|_PH_|S2B-PH|B2B-PH|BAT)", f"{c.part.value} "
+                                                    f"{c.footprint.name}", re.I))
+        for n in sorted({x.net(c.ref, p) for p in x.pads_of.get(c.ref, [])} - {None}):
+            if not x.supply(n):
+                continue
+            pins = x.nets[n].pins
+            loads = sorted({r for r, p in pins if r != c.ref and x.kind(r) not in _SIMPLE | {"connector"} and
+                            is_power_pin(x.comps[r], p) and not _is_output(x.comps[r], p)})
+            regulated = any(_is_output(x.comps[r], p) for r, p in pins if x.kind(r) not in _SIMPLE)
+            usb_fed = any(x.kind(r) == "connector" and is_usb(x.comps[r]) for r, _ in pins)
+            guard = [r for r, _ in pins if x.kind(r) in ("diode", "mosfet", "transistor", "protection", "fuse")]
+            header = bool(re.search(r"(PinHeader|PinSocket|header)", f"{c.footprint.name} {c.part.key}", re.I))
+            if guard or not (battery or loads) or (header and not battery and (regulated or usb_fed)):
+                continue                          # a rail brought out on a header, or already protected
+            if battery and (loads or regulated):
+                lines.append(f"{c.ref} {c.part.value} (battery) on {n}: LiPo packs on JST-PH come wired either way "
+                             f"round -- check the pack against {c.ref}'s + pin, or add reverse protection (a P-MOSFET) "
+                             f"if packs may vary")
+                short.append(c.ref)
+            elif loads:
+                lines.append(f"{c.ref} {c.part.value} feeds {n} directly ({', '.join(loads)}): a supply connected the "
+                             f"wrong way round reaches them -- a series Schottky (SS34, LCSC C8678) or a P-MOSFET "
+                             f"protects them, if the connector can be reversed")
+                short.append(c.ref)
+    return lines, short
+
+
 def _pin_maps(x: _Ctx) -> list[Item]:
     items = []
     for c in sorted(x.comps.values(), key=lambda c: c.ref):
@@ -880,6 +940,12 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
         items.append(Item("sch.decoupling", "schematic", "Decoupling capacitors",
                           "Every power pin has its capacitor on the same net, close to the pin (100 nF within ~3 mm, "
                           "bulk capacitors near the regulator / module).", worst, dec))
+    prot, short = _protection(x)
+    if prot:
+        items.append(Item("sch.protection", "schematic", "Protection at the connectors",
+                          "What reaches the board from outside is protected where it needs to be: ESD diodes on data "
+                          "lines that a person plugs in, reverse-polarity protection on supplies and batteries that "
+                          "can be connected the wrong way round (a keyed connector does not need it).", "check", prot))
     items += _pin_maps(x)
     for i, w in enumerate(w for w in design.warnings if w.startswith("review:")):
         items.append(Item(f"sch.finding.{i + 1}", "schematic", "Design review finding", w[len("review:"):].strip(),

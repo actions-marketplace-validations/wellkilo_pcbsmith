@@ -14,6 +14,11 @@
   holes are, and a header that brings every probed net to the tester -- a normal spec to extend (MCU, relays) and
   build. Pads on the back make a bed of nails underneath; pads on the front a fixture pressing from above (mirrored).
 
+- **Protection at the connectors** in the review: USB data lines at a connector without an ESD array (USBLC6-2SC6
+  suggested), and supplies that a non-USB connector feeds straight into a chip without reverse-polarity protection
+  (screw terminals, barrel jacks, headers) -- a header that only brings a regulated rail out is left alone. A JST-PH
+  battery connector gets the LiPo pack polarity warning (packs come wired either way round).
+
 ### Boards
 - **Decoupling capacitors placed first**: of the parts hinted `near:` an IC pin, capacitors between a rail and ground
   now take their spots before same-size series resistors and pull-ups. Across the 18 examples, power pins with their

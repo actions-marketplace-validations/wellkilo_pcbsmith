@@ -166,3 +166,30 @@ def test_spec_version_pin(kicad_lib):
     assert "0.4" in check_tool_pin("0.4", "0.5.0") and check_tool_pin("0.5.1", "0.5.2")
     with pytest.raises(DesignError, match="pins pcbsmith 0.1"):
         load_design({**GOOD, "pcbsmith": "0.1"}, kicad=kicad_lib)
+
+
+def test_protection(kicad_lib):
+    usb = copy.deepcopy(GOOD)
+    usb["parts"]["J1"] = {"part": "usb-c-16p", "edge": "left"}
+    usb["parts"]["U3"] = {"part": "bme280"}
+    usb["nets"]["USB_DP"] = ["J1.DP"]
+    usb["nets"]["USB_DN"] = ["J1.DN"]
+    usb["nets"]["USB_DP"].append("U3.SDO")            # stand-in chip pins, so the nets reach a part
+    usb["nets"]["USB_DN"].append("U3.CSB")
+    usb["nets"]["GND"].append("U3.GND")
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, usb)).items}
+    assert any("no ESD protection on USB_DN, USB_DP" in x for x in items["sch.protection"].details)
+    usb["parts"]["U4"] = {"part": "usblc6-2sc6"}
+    usb["nets"]["USB_DP"].append("U4.IO1")
+    usb["nets"]["USB_DN"].append("U4.IO2")
+    usb["nets"]["GND"].append("U4.GND")
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, usb)).items}
+    assert any("ESD protection on USB_DN, USB_DP ✓" in x for x in items["sch.protection"].details)
+    term = copy.deepcopy(GOOD)                         # a screw terminal straight onto the LDO input
+    term["parts"]["J3"] = {"part": "terminal-2p-5mm", "edge": "right"}
+    term["nets"]["VBUS"].append("J3.1")
+    term["nets"]["GND"].append("J3.2")
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, term)).items}
+    lines = items["sch.protection"].details
+    assert any(x.startswith("J3 ") and "feeds VBUS directly (U1)" in x for x in lines)
+    assert not any(x.startswith("J2 ") for x in lines)  # the I2C header on the LDO's 3V3 brings it out
