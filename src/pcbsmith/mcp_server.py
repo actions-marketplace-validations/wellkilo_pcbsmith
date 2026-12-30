@@ -130,6 +130,17 @@ TOOLS = [
             "required": ["build_dir"]},
     },
     {
+        "name": "pcbsmith_case",
+        "description": "A 3D-printable enclosure for a built board: measures every part from its KiCad 3D model "
+                       "and writes <name>-case.scad (OpenSCAD) -- openings for connectors at the edge, standoffs at "
+                       "the mounting holes, a lid with holes over buttons and LEDs. Returns the outside size and "
+                       "what it did; tell the user to check the fit with one test print.",
+        "inputSchema": {"type": "object", "properties": {
+            "build_dir": {"type": "string", "description": "the build folder (build/<name>)"},
+            "stl": {"type": "boolean", "default": False, "description": "also export STL (needs OpenSCAD)"}},
+            "required": ["build_dir"]},
+    },
+    {
         "name": "pcbsmith_diff",
         "description": "What changed between two revisions of a board (build folders or .kicad_pcb files): parts "
                        "added, removed or changed, parts moved, the connections that changed net by net, size, "
@@ -295,6 +306,12 @@ def call_tool(name: str, args: dict) -> list[dict]:
         d = asdict(rep)
         d["parts"].pop("placement", None)
         return [_text(d)]
+    if name == "pcbsmith_case":
+        from .case import write_case
+        try:
+            return [_text({"ok": True, **write_case(str(args["build_dir"]), stl=bool(args.get("stl")))})]
+        except (FileNotFoundError, ValueError, RuntimeError) as e:
+            return [_text({"ok": False, "errors": [str(e)]})]
     if name == "pcbsmith_diff":
         from .boarddiff import diff_boards
         try:

@@ -239,6 +239,14 @@ reviewed design. Each build helps the person who signs it off:
   inspect, rail-to-GND resistance before power, a current-limited first power-up, the rail voltages and
   where to probe them, how to program it. `<name>-polarity.svg` marks every pin 1, cathode and +, and
   `<name>.step` goes to whoever designs the enclosure.
+* **A case to print**: `pcbsmith case build/my-board --stl` measures every part from its KiCad 3D model and writes
+  a parametric OpenSCAD enclosure — openings in the wall for the connectors at the edge (closed above them by tabs
+  on the lid), screw standoffs at the mounting holes or posts where nothing is under the board, a lid that drops
+  into a rebate in the walls with holes over the buttons and LEDs and slots over pin headers, and posts that hold
+  the board down. Wall, clearances and holes are variables at the top of the file; `--stl` exports base and lid
+  with OpenSCAD (local, or its Docker image).
+
+  <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="420" alt="The case pcbsmith case writes for the ESP32-C3 weather board: the base with an opening for the USB-C connector and the lid with holes over the buttons and the LED">
 
 ## Gallery
 
@@ -310,7 +318,7 @@ Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
 `pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
 edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture), `pcbsmith_diff` (what changed
-between two revisions).
+between two revisions), `pcbsmith_case` (a 3D-printable enclosure).
 
 **Any agent with a shell** — the CLI is the API: `pcbsmith schema`, `pcbsmith check spec.yaml --json`,
 `pcbsmith build spec.yaml --json`.
@@ -391,6 +399,7 @@ catches what ERC cannot:
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, STEP, renders, the review checklist and bring-up plan, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
 | `pcbsmith fab BUILD_DIR` | after editing the board in KiCad: DRC/ERC, Gerbers, BOM, CPL, STEP, renders and the review from the board as it is — nothing placed or routed again; lists what changed in KiCad |
+| `pcbsmith case BUILD_DIR` | a 3D-printable enclosure (OpenSCAD; `--stl` for base and lid) from the parts' KiCad 3D models: openings for edge connectors, standoffs, a lid with holes for buttons and LEDs |
 | `pcbsmith jig BUILD_DIR` | the spec of a pogo-pin test fixture for a board with `test_points:` (probes under its pads, alignment holes, a header to the tester) |
 | `pcbsmith diff OLD NEW` | what changed between two revisions (build folders or `.kicad_pcb`): parts added/removed/changed, moves, connections net by net, size, routing, DRC and review counts |
 | `pcbsmith signoff BUILD_DIR --by NAME` | accept a reviewed board: every checklist item ticked and the board unchanged → `<name>-signoff.json` (`--verify` checks it, e.g. in CI) |
@@ -483,6 +492,7 @@ reviewed and signed off before it is ordered (see [From draft to production](#fr
 - [x] test pads and a pogo-pin test fixture (`test_points:`, `pcbsmith jig`)
 - [x] the review checks protection, LED currents, LDO heat, crystal load caps, I2C addresses and programming access
 - [x] what changed between two revisions (`pcbsmith diff`), stand-ins for parts that are out of stock
+- [x] a 3D-printable case from the parts' 3D models (`pcbsmith case`)
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

@@ -186,6 +186,12 @@ pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画
 * **小批量试产（EVT）**：先打 5 片、贴 2 片，再按 `<name>-bringup.md` 上电调试：先目检，上电前量各电源轨对地
   电阻，用限流电源第一次上电，量各路电压和测量点，怎么烧录程序。`<name>-polarity.svg` 标出了每个 1 脚、
   阴极和正极，`<name>.step` 可以直接交给做外壳的同事。
+* **能直接打印的外壳**：`pcbsmith case build/my-board --stl` 按每个元件的 KiCad 3D 模型量出尺寸，生成参数化的
+  OpenSCAD 外壳——板边接插件在侧壁上开口（盖子上的凸块把开口上方封住）、安装孔处做螺丝柱（没有安装孔就在板子
+  下方空白处做支撑柱）、盖子卡进侧壁顶部的止口，按键和 LED 上方开孔、排针上方开槽，还有把板子压住的压柱。壁厚、
+  间隙和开孔都是文件开头的变量；`--stl` 用 OpenSCAD（本机或它的 Docker 镜像）导出底壳和盖子。
+
+  <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="420" alt="pcbsmith case 为 ESP32-C3 气象站板生成的外壳：底壳为 USB-C 开口，盖子在按键和 LED 上方开孔">
 
 ## 在 AI Agent 里使用
 
@@ -277,6 +283,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 |---|---|
 | `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、STEP、渲染图、审查清单和上电调试步骤、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
 | `pcbsmith fab BUILD_DIR` | 在 KiCad 里改过板子之后：直接从当前的板子做 DRC/ERC、Gerber、BOM、CPL、STEP、渲染图和审查清单，不重新布局布线，并列出在 KiCad 里改了什么 |
+| `pcbsmith case BUILD_DIR` | 按元件的 KiCad 3D 模型生成可 3D 打印的外壳（OpenSCAD；`--stl` 导出底壳和盖子）：板边接插件开口、螺丝柱、按键和 LED 开孔的盖子 |
 | `pcbsmith jig BUILD_DIR` | 给带 `test_points:` 的板子生成顶针测试治具的规格（测试点下的顶针、定位孔、接测试设备的排针） |
 | `pcbsmith diff OLD NEW` | 比较两个版本（构建目录或 `.kicad_pcb`）：增删改的元件、移动、逐个网络的连接变化、尺寸、布线、DRC 和审查数量 |
 | `pcbsmith signoff BUILD_DIR --by NAME` | 签核审查过的板子：清单全部勾选且板子没有变化 → `<name>-signoff.json`（`--verify` 用来检查，比如在 CI 里） |
@@ -320,6 +327,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 测试点和顶针测试治具（`test_points:`、`pcbsmith jig`）
 - [x] 审查清单检查接口保护、LED 电流、LDO 发热、晶振负载电容、I2C 地址和固件烧录方式
 - [x] 比较两个版本改了什么（`pcbsmith diff`），缺货元件给出有库存的替代料
+- [x] 按元件 3D 模型生成可打印的外壳（`pcbsmith case`）
 
 ## 开源协议
 

@@ -3,6 +3,14 @@
 ## 0.7.0 — unreleased
 
 ### Production
+- **`pcbsmith case BUILD_DIR`: a case to print.** Every part is measured from its real KiCad 3D model (the board's
+  GLB export, one node per reference) and the board gets a parametric OpenSCAD enclosure: openings in the wall for
+  connectors at the edge (and anything that overhangs it), closed above them by tabs on the lid; screw standoffs at
+  the mounting holes, or support posts where nothing is under the board; a lid that drops into a rebate at the top of
+  the walls, with holes over push buttons, light holes over LEDs, slots over vertical pin headers and posts that hold
+  the board down. Heights follow the tallest part above and the deepest below; wall, gap, clearance and every hole
+  are variables at the top of the file. `--stl` exports base and lid with OpenSCAD (local or its Docker image); MCP
+  tool `pcbsmith_case`.
 - **Test pads**: `test_points: [3V3, VBUS, GND, SDA]` (or `{nets: [...], side: bottom, size: 1.5}`) puts a bare test
   pad on each net -- for the probes of the bring-up and the pogo pins of a production test fixture; on the back they
   suit a bed of nails. Nothing to buy or assemble (left out of the BOM and the placement file); the silkscreen names
@@ -74,7 +82,7 @@
 - **`pcbsmith check --review`** runs the production review on the placement in about a second (scope and the items
   that need attention: LED currents, LDO heat, protection, decoupling...), and the MCP check tool always returns it --
   an agent can fix those before the slow build.
-- MCP tools `pcbsmith_jig` and `pcbsmith_diff` (13 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
+- MCP tools `pcbsmith_jig`, `pcbsmith_diff` and `pcbsmith_case` (14 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.
 
 ### Boards

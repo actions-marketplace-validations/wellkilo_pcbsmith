@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 
+from pcbsmith.case import write_case
 from pcbsmith.mcp_server import serve
 from pcbsmith.pipeline import BuildOptions, build
 
@@ -24,6 +25,10 @@ def test_build_tiny_board(kicad_lib, have_backend, tmp_out):
     assert (tmp_out / rep.outputs["render_top"]).stat().st_size > 10_000
     assert (tmp_out / rep.outputs["assembly_pdf"]).read_bytes()[:5] == b"%PDF-"
     assert json.loads((tmp_out / "report.json").read_text())["ok"] is True
+    case = write_case(tmp_out)                              # the enclosure, from KiCad's GLB of the board
+    assert case["openings"] == [] and case["lid_slots"] == ["J1"] and case["lid_holes"] == ["D1"]
+    assert "module lid()" in (tmp_out / "tiny-case.scad").read_text(encoding="utf-8")
+    assert not list(tmp_out.glob("*.glb"))
 
 
 def test_mcp_protocol(kicad_lib):

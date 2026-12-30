@@ -207,6 +207,36 @@ def cmd_jig(a) -> int:
     return 0
 
 
+def cmd_case(a) -> int:
+    from .case import CaseOptions, write_case
+    opt = CaseOptions(wall=a.wall, gap=a.gap, clearance=a.clearance)
+    try:
+        res = write_case(a.build_dir, out=a.output, options=opt, stl=a.stl,
+                         log=None if a.json else (lambda m: print(f"  {m}", file=sys.stderr)))
+    except (FileNotFoundError, ValueError, RuntimeError) as e:
+        if a.json:
+            _print_json({"ok": False, "problems": [str(e)]})
+        else:
+            _err(f"✗ {e}")
+        return 2
+    if a.json:
+        _print_json({"ok": True, **res})
+        return 0
+    w, h, z = res["outside_mm"]
+    print(f"✓ wrote {res['scad']} -- {w:g} × {h:g} × {z:g} mm outside, {res['inside_height_mm']:g} mm inside")
+    print(f"  openings in the wall: {', '.join(res['openings']) or 'none'}; holes in the lid: "
+          f"{', '.join(res['lid_holes'] + res['lid_slots']) or 'none'}")
+    print(f"  board held by {res['mounting_holes']} screw standoff(s), {res['supports']} support post(s) and "
+          f"{res['holddowns']} hold-down post(s) in the lid")
+    for f in res["stl"]:
+        print(f"✓ wrote {f}")
+    for n in res["notes"]:
+        print(f"  ! {n}")
+    if not a.stl:
+        print("  open it in OpenSCAD (the variables at the top adjust it), or run again with --stl")
+    return 0
+
+
 def cmd_diff(a) -> int:
     from .boarddiff import diff_boards
     try:
@@ -743,6 +773,19 @@ def build_parser() -> argparse.ArgumentParser:
                     help="spring probes: p75 (1.02 mm, 1.2 mm holes) or p100 (1.36 mm, 1.5 mm holes)")
     jg.add_argument("--force", action="store_true")
     jg.set_defaults(func=cmd_jig)
+
+    cs = sub.add_parser("case", help="a 3D-printable enclosure for a built board (OpenSCAD, from the parts' "
+                                     "KiCad 3D models): openings for edge connectors, standoffs, a lid")
+    cs.add_argument("build_dir", help="the folder `pcbsmith build` wrote, or a .kicad_pcb")
+    cs.add_argument("-o", "--output", help="the .scad to write (default: <name>-case.scad next to the board)")
+    cs.add_argument("--stl", action="store_true", help="also write <name>-case-base.stl and -lid.stl (needs "
+                                                        "OpenSCAD, or Docker for its image)")
+    cs.add_argument("--wall", type=float, default=2.0, help="wall thickness, mm (default 2)")
+    cs.add_argument("--gap", type=float, default=0.5, help="board edge to the inner wall, mm (default 0.5)")
+    cs.add_argument("--clearance", type=float, default=1.0,
+                    help="space above the tallest part and below the deepest, mm (default 1)")
+    cs.add_argument("--json", action="store_true")
+    cs.set_defaults(func=cmd_case)
 
     df = sub.add_parser("diff", help="what changed between two revisions of a board: parts, positions, "
                                      "connections, outline, routing (build folders or .kicad_pcb files)")
