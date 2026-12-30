@@ -46,7 +46,7 @@ KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_ne
              "diff_pairs", "matrix", "ring", "length_groups"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
-               "outline", "cutouts", "fab"}
+               "outline", "cutouts", "fab", "order_number"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -96,6 +96,7 @@ class BoardSpec:
     shape: str = "rect"                   # "rect", "round" (circle, diameter = width) or "polygon"
     outline: list = field(default_factory=list)   # polygon corners (mm, board coordinates)
     text: str = ""                        # a line of silkscreen text (board name, version...)
+    order_number: str = ""                # "top"/"bottom": JLCPCB's order-number mark on that silkscreen
     cutouts: list = field(default_factory=list)   # ("circle", (cx, cy, r)) / ("polygon", [(x, y), ...])
     fab: str = "jlcpcb"                   # board house: rules, finish, BOM/CPL format (fabs.py)
     routing_slack_applied: bool = False   # internal: auto-size search already done
@@ -667,6 +668,16 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         board.text = str(b["text"]).strip()
         if len(board.text) > 40:
             errors.append("board.text: one short line (up to 40 characters), e.g. 'MACROPAD rev1'")
+    on = b.get("order_number")
+    if on not in (None, False):
+        side = "bottom" if on is True else str(on).lower()
+        if side not in ("top", "bottom"):
+            errors.append("board.order_number: true (bottom silkscreen), top or bottom -- where JLCPCB prints "
+                          "its order number")
+        elif fab.key != "jlcpcb":
+            warnings.append(f"board.order_number: a JLCPCB option ({fab.name} prints no order number); ignored")
+        else:
+            board.order_number = side
     color = str(b.get("color", fab.default_color)).lower()
     if color not in BOARD_COLORS:
         errors.append(f"board.color: one of {', '.join(BOARD_COLORS)} (solder mask colours), got {color!r}")

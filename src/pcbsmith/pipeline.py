@@ -249,6 +249,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                             "layers": design.board.layers, "fab": design.board.fab, "color": design.board.color,
                             "thickness_mm": design.board.thickness, "placement_hpwl_mm": pres.hpwl,
                             "auto_sized": auto_sized, "attempts": attempt + 1}
+            if design.board.order_number:
+                report.board["order_number"] = design.board.order_number
         write_project(design, out / f"{design.name}.kicad_pro")
         if not opt.route:
             break
@@ -643,9 +645,13 @@ def render_markdown(r: BuildReport) -> str:
               "Automated checks (DRC, ERC, routing completeness) do not prove the circuit is right: work through the "
               "production review above and sign it off before ordering, and order a prototype batch first (5 boards, "
               "2 of them assembled).", ""]
-    lines += [f"{i}. {step.format(**fields)}" for i, step in enumerate(fab.order, 1)]
+    steps = [step.format(**fields) for step in fab.order]
+    if b.get("order_number") and fab.key == "jlcpcb":
+        steps.insert(1, f"Under *Mark on PCB* pick *Order Number (Specify Position)*: the number goes over "
+                        f"`JLCJLCJLCJLC` on the {b['order_number']} silkscreen.")
+    lines += [f"{i}. {step}" for i, step in enumerate(steps, 1)]
     if fab.key != "jlcpcb" and b.get("layers", 2) > 2:
-        lines.append(f"{len(fab.order) + 1}. The impedance figures assume JLCPCB's stackup: ask {fab.name} for theirs "
+        lines.append(f"{len(steps) + 1}. The impedance figures assume JLCPCB's stackup: ask {fab.name} for theirs "
                      f"before relying on them.")
     lines.append("")
     return "\n".join(lines)

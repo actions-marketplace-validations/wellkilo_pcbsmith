@@ -276,6 +276,40 @@ def test_board_text(kicad_lib):
         load_design({**spec, "board": {"text": "x" * 60}}, kicad=kicad_lib)
 
 
+def test_order_number_mark(kicad_lib):
+    """board.order_number: JLCJLCJLCJLC on the chosen silkscreen, clear of the board text; other fabs
+    print no order number, so the option is dropped with a warning."""
+    import re
+
+    import pytest
+
+    from pcbsmith.board import ORDER_MARK, BoardWriter
+    from pcbsmith.sexpr import dumps
+    from pcbsmith.silk import pin_label_box
+    from pcbsmith.spec import DesignError
+    spec = {"name": "jlc", "board": {"size": [40, 30], "text": "HELLO rev1", "order_number": True},
+            "parts": {"R1": {"part": "resistor", "value": "1k"}, "D1": {"part": "led"},
+                      "J1": {"part": "header", "count": 2, "edge": "left"}},
+            "nets": {"VIN": ["J1.1", "R1.1"], "LED": ["R1.2", "D1.A"], "GND": ["D1.K", "J1.2"]}}
+    d = load_design(spec, kicad=kicad_lib)
+    assert d.board.order_number == "bottom"
+    place(d)
+    w = BoardWriter(d)
+    assert w.order_mark is not None and w.order_mark.text == ORDER_MARK and w.order_mark.bottom
+    text = dumps(w.board_node())
+    assert re.search(r'\(gr_text "JLCJLCJLCJLC".*?\(layer "B\.SilkS"\).*?\(justify mirror\)', text, re.S)
+    top = load_design({**spec, "board": {**spec["board"], "order_number": "top"}}, kicad=kicad_lib)
+    place(top)
+    w = BoardWriter(top)
+    a, b = pin_label_box(w.order_mark), pin_label_box(w.board_text)
+    assert not w.order_mark.bottom
+    assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], "the mark overlaps the board text"
+    with pytest.raises(DesignError, match="order_number"):
+        load_design({**spec, "board": {"order_number": "left"}}, kicad=kicad_lib)
+    other = load_design({**spec, "board": {**spec["board"], "fab": "pcbway"}}, kicad=kicad_lib)
+    assert other.board.order_number == "" and any("order_number" in w for w in other.warnings)
+
+
 def test_polygon_board(kicad_lib):
     from pcbsmith.board import BoardWriter
     from pcbsmith.geometry import box_in_polygon

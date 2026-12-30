@@ -27,6 +27,8 @@ board:
   ground_pour: true               # GND copper pour on the outer layers (default true)
   pin_labels: true                # net names on the silkscreen next to header/terminal pins (default true)
   # text: "MACROPAD rev1"         # a line of silkscreen text, put in free space near an edge
+  # order_number: true            # JLCPCB: mark where its order number goes (JLCJLCJLCJLC on the bottom
+                                  # silkscreen, or `top`); pick "Order Number (Specify Position)"
   color: green                    # solder mask: green, black, blue, red, purple, yellow, white (renders;
                                   # pick the same colour when ordering)
   margin: 0.8                     # keep-out from the board edge for parts (mm)
@@ -200,6 +202,8 @@ def spec_json_schema() -> dict:
                                                                "description": "SVG path data in mm"}},
                      "required": ["path"]}]},
                 "text": {"type": "string", "maxLength": 40},
+                "order_number": {"oneOf": [{"type": "boolean"}, {"type": "string", "enum": ["top", "bottom"]}],
+                                 "description": "JLCPCB: mark where its order number goes (JLCJLCJLCJLC)"},
                 "fab": {"type": "string", "enum": ["jlcpcb", "pcbway", "oshpark", "aisler"]},
                 "cutouts": {"type": "array", "items": {"type": "object", "properties": {
                     "circle": {"type": "array", "items": num, "minItems": 3, "maxItems": 3},

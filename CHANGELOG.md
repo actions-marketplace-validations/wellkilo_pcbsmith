@@ -39,6 +39,10 @@
   next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still
   49 × 36 mm, DRC/ERC clean, the USB pair matched.
 
+- **Where JLCPCB's order number goes**: `board: {order_number: true}` puts `JLCJLCJLCJLC` on the bottom silkscreen
+  (`top` for the front) in a free spot -- clear of pads, parts, labels and the board text -- and the ordering steps say
+  to pick *Order Number (Specify Position)*, so the number lands there and not across the front.
+
 ### Agents and web
 - **`pcbsmith check --review`** runs the production review on the placement in about a second (scope and the items
   that need attention: LED currents, LDO heat, protection, decoupling...), and the MCP check tool always returns it --

@@ -66,7 +66,8 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
      `shape: round`, any polygon with `outline: [[x, y], ...]` (mm, y down), any drawing with
      `outline: shape.svg` or `outline: {path: "M0 0 H40 ... Z"}` (SVG path data in mm: arcs and
      Beziers welcome); holes with `cutouts: [{circle: [x, y, r]}, {rect: [x0, y0, x1, y1]}]`. Header pins are labelled
-     with their net names automatically.
+     with their net names automatically. Ordering from JLCPCB: `board: {order_number: true}` reserves a spot on
+     the bottom silkscreen (`top` for the front) for the order number JLCPCB prints on every board.
    - Keyboards / macropads: `matrix: {rows, cols, at: [x, y] of the top-left key centre, row_pins,
      col_pins}` writes the switches (`switch-mx`, 19.05 mm grid), a diode per key and the row/column
      nets; `encoder-ec11` for a knob, `atmega32u4-au` for QMK; give `board.size`. See

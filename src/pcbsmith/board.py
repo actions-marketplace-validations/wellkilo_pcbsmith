@@ -23,6 +23,7 @@ from .version import __version__
 __all__ = ["Track", "Via", "BoardWriter", "ORIGIN", "write_project", "board_to_kicad", "kicad_to_board"]
 
 ORIGIN = (100.0, 100.0)          # board top-left corner in KiCad page coordinates (mm)
+ORDER_MARK = "JLCJLCJLCJLC"      # JLCPCB prints its order number over this text ("Specify Position")
 FORMAT_VERSION = {10: 20260206, 9: 20241229}
 
 LAYERS_2 = [
@@ -154,6 +155,13 @@ class BoardWriter:
         self.board_text = layout_board_text(self.design, self.silk, self.pin_labels) if placed else None
         if self.design.board.text and placed and self.board_text is None:
             self.notes.append(f"board.text {self.design.board.text!r}: no free spot on the top silkscreen")
+        side = self.design.board.order_number
+        self.order_mark = layout_board_text(self.design, self.silk, self.pin_labels, text=ORDER_MARK,
+                                            bottom=side == "bottom", avoid=(self.board_text,)) \
+            if placed and side else None
+        if side and placed and self.order_mark is None:
+            self.notes.append(f"board.order_number: no free spot for {ORDER_MARK} on the {side} silkscreen "
+                              f"(JLCPCB will print the order number where it finds room)")
 
     # ------------------------------------------------------------------ nets
     def _net_node(self, name: str | None) -> list | None:
@@ -439,7 +447,8 @@ class BoardWriter:
     def pin_label_nodes(self) -> list[list]:
         """Connector pin net names and the board text (silk.py) as board texts on the silkscreen."""
         out = []
-        for i, lab in enumerate(self.pin_labels + ([self.board_text] if self.board_text else [])):
+        extra = [lab for lab in (self.board_text, self.order_mark) if lab]
+        for i, lab in enumerate(self.pin_labels + extra):
             x, y = board_to_kicad(lab.x, lab.y)
             thick = max(0.12, lab.size * 0.15, self.design.fab.min_text_thickness)
             eff = ["effects", ["font", ["size", lab.size, lab.size], ["thickness", _r(thick)]]]

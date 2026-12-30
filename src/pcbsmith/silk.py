@@ -226,10 +226,11 @@ def layout_pin_labels(design: Design, refs: dict[str, SilkLabel] | None = None) 
     return out
 
 
-def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[PinLabel]) -> PinLabel | None:
-    """Room for `board.text` on the top silkscreen: along the bottom or top edge, then the sides and
-    corners -- the first spot clear of pads, parts and the labels already placed."""
-    text = design.board.text
+def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[PinLabel], text: str | None = None,
+                      bottom: bool = False, avoid: tuple = ()) -> PinLabel | None:
+    """Room for `board.text` (or ``text``) on the top (or ``bottom``) silkscreen: along the bottom or top
+    edge, then the sides and corners -- the first spot clear of pads, parts and the labels already placed."""
+    text = design.board.text if text is None else text
     if not text or not all(c.placed for c in design.components.values()):
         return None
     W, H = design.board.width, design.board.height
@@ -237,20 +238,22 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
     blocked: list[Box] = []
     tilted: list[list[tuple[float, float]]] = []     # courtyards of parts turned off the 90-degree grid
     for c in comps:
-        if not c.bottom or c.both_sides:
+        here = c.bottom == bottom                         # a part on the side the text goes on
+        if here or c.both_sides:
             if abs(c.rot % 90) > 1e-6:                   # LED rings: their bounding boxes would block too much
                 tilted += _court_quads(c, 0.2)
             else:
                 blocked += [inflate(b, 0.2) for b in _courts(c)]
         for p in c.footprint.pads:
-            if p.is_copper and (p.kind == "thru_hole" or not c.bottom):
+            if p.is_copper and (p.kind == "thru_hole" or here):
                 px, py = to_board(p.x, p.y, c.x, c.y, c.rot, c.bottom)
                 blocked.append((px - p.w / 2 - 0.3, py - p.h / 2 - 0.3, px + p.w / 2 + 0.3, py + p.h / 2 + 0.3))
         lab = refs.get(c.ref)
-        if lab is not None and not lab.hidden and not c.bottom:
+        if lab is not None and not lab.hidden and here:
             dx, dy = rotate(lab.local_x, lab.local_y, c.rot)
-            blocked.append(inflate(_text_box(c.x + dx, c.y + dy, c.ref, lab.size), 0.3))
-    blocked += [pin_label_box(lab) for lab in pins if not lab.bottom]
+            blocked.append(inflate(_text_box(c.x + dx, c.y + dy, label_text(c), lab.size), 0.3))
+    blocked += [pin_label_box(lab) for lab in pins if lab.bottom == bottom]
+    blocked += [pin_label_box(lab) for lab in avoid if lab is not None and lab.bottom == bottom]
     rnd = _round(design, 1.0)
     for size in (1.5, 1.2, 1.0):
         tl = text_width(text, size)
@@ -277,7 +280,7 @@ def layout_board_text(design: Design, refs: dict[str, SilkLabel], pins: list[Pin
             quad = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])]
             if any(convex_overlap(quad, q) for q in tilted):
                 continue
-            return PinLabel(text, round(x, 4), round(y, 4), 0.0, size)
+            return PinLabel(text, round(x, 4), round(y, 4), 0.0, size, bottom=bottom)
     return None
 
 

@@ -74,7 +74,8 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   `board: {fab: oshpark}` (their limits drive the router, the KiCad DRC, mask colour, finish, BOM/CPL
   format and ordering steps) — edge connectors facing outwards, antenna keep-outs respected, fine-pitch
   (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed, readable silkscreen with every header pin
-  labelled, BOM and pick-and-place files, live JLCPCB stock check and parts cost before you order.
+  labelled, BOM and pick-and-place files, JLCPCB's order number printed where you want it
+  (`board: {order_number: true}`), live JLCPCB stock check and parts cost before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
   (DRC with schematic parity), Gerbers — that you can open, tweak and own. And the other way round:
   `pcbsmith import board.kicad_sch` turns a schematic you drew in KiCad into a spec to place and route.
