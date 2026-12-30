@@ -29,11 +29,12 @@ from .kicadlib import Footprint, KiCadLibrary
 from .parts import PartError, PartLibrary, ResolvedPart
 
 __all__ = ["Design", "Component", "Net", "Rules", "BoardSpec", "Hint", "DesignError", "load_design",
-           "load_spec_dict", "POWER_NET_RE", "check_tool_pin"]
+           "load_spec_dict", "POWER_NET_RE", "check_tool_pin", "current_width", "hv_clearance"]
 
 POWER_NET_RE = re.compile(
     r"^(\+?\d+V\d*|\+?\d+V\d+|V\d+V\d*|GND|AGND|DGND|PGND|GNDA|GNDD|VCC|VDD|VSS|VEE|VBUS|VIN|VOUT|VSYS|VBAT|BAT\+?|"
-    r"[+]?3V3|[+]?5V|[+]?12V|[+]?24V|[+]?1V8|[+]?1V1|VPP|VREF|PWR.*|POWER.*|V_.*|VCC_.*|VDD_.*|.*_VCC|.*_VDD)$",
+    r"[+]?3V3|[+]?5V|[+]?12V|[+]?24V|[+]?1V8|[+]?1V1|VPP|VREF|PWR.*|POWER.*|V_.*|VCC_.*|VDD_.*|.*_VCC|.*_VDD|"
+    r"VIN_.*|VBAT_.*|VBUS_.*|VM|VMOT.*|.*_\+?\d+V\d*)$",
     re.IGNORECASE)
 GROUND_NET_RE = re.compile(r"^(GND|AGND|DGND|PGND|GNDA|GNDD|VSS|0V|GROUND)$", re.IGNORECASE)
 REF_RE = re.compile(r"^[A-Za-z]+[0-9]+$")
@@ -41,7 +42,7 @@ EDGES = ("left", "right", "top", "bottom")
 BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
-             "pcbsmith",
+             "pcbsmith", "currents", "voltages",
              "diff_pairs", "matrix", "ring", "length_groups"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
@@ -150,6 +151,10 @@ class Net:
     pins: list[tuple[str, str]]      # (ref, pad number) -- one entry per pad number
     klass: str = "Default"           # Default | Power | Fine
     supply: bool = False             # a power rail (named like one or listed in power_nets)
+    current: float | None = None     # amps it carries (`currents:`)
+    voltage: float | None = None     # volts (`voltages:`, or read from the name: VIN_48V)
+    width: float | None = None       # track width sized for `current` (mm), instead of the class width
+    clearance: float | None = None   # copper clearance for `voltage` (IPC-2221B), above the board's
 
     @property
     def is_ground(self) -> bool:
@@ -411,6 +416,73 @@ def _parse_length_groups(raw, nets: dict, pairs: list, errors: list[str]) -> lis
             continue
         out.append(LengthGroup(str(gname), names, skew))
     return out
+
+
+# IPC-2221B table 6-1, B2: bare external conductors, sea level to 3050 m (volts up to -> mm)
+IPC_B2 = ((15, 0.1), (30, 0.1), (50, 0.6), (100, 0.6), (150, 0.6), (170, 1.25), (250, 1.25), (300, 1.25),
+          (500, 2.5))
+
+
+def hv_clearance(volts: float) -> float:
+    """Copper-to-copper spacing IPC-2221B asks for bare outer conductors at ``volts``."""
+    for top, c in IPC_B2:
+        if volts <= top:
+            return c
+    return round(2.5 + (volts - 500) * 0.005, 2)
+
+
+def current_width(amps: float, rise: float = 10.0, copper_um: float = 35.0) -> float:
+    """IPC-2221 outer-layer track width (mm) for ``amps`` at a ``rise`` °C temperature rise."""
+    area_mil2 = (amps / (0.048 * rise ** 0.44)) ** (1 / 0.725)
+    return area_mil2 / (copper_um / 25.4) * 0.0254
+
+
+def _currents_and_voltages(data: dict, nets: dict, rules: Rules, errors: list[str], warnings: list[str]) -> None:
+    """`currents: {VMOT: 3}` sizes a net's tracks (IPC-2221, +10 °C, 1 oz outer); `voltages: {HV: 48}` (or a
+    name like VIN_48V) gives nets above 30 V the IPC-2221B clearance for their copper."""
+    from .scope import net_voltage
+    for key, apply in (("currents", "current"), ("voltages", "voltage")):
+        raw = data.get(key)
+        if raw is None:
+            continue
+        if not isinstance(raw, dict):
+            errors.append(f"{key}: map net names to {'amps' if key == 'currents' else 'volts'}, e.g. "
+                          f"{{{'VMOT: 3' if key == 'currents' else 'HV: 48'}}}")
+            continue
+        for name, v in raw.items():
+            name = str(name)
+            if name not in nets:
+                close = [n for n in nets if n.upper() == name.upper()]
+                errors.append(f"{key}: {name!r} is not a net of this design" + (f" (did you mean {close[0]!r}?)"
+                                                                               if close else ""))
+                continue
+            x = _num(v, f"{key}.{name}", errors)
+            if x is None:
+                continue
+            if apply == "current" and not 0 < x <= 20:
+                errors.append(f"currents.{name}: {v!r} A -- give 0.01-20 A; more needs a copper pour or a bus bar "
+                              f"laid out by hand")
+                continue
+            if apply == "voltage" and not 0 < x <= 1000:
+                errors.append(f"voltages.{name}: {v!r} V -- give the highest voltage on the net (0-1000 V)")
+                continue
+            setattr(nets[name], apply, x)
+    for net in nets.values():
+        if net.current is not None and not net.is_ground:
+            need = current_width(net.current)
+            base = rules.power_track if net.klass == "Power" else rules.track
+            w = max(base, math.ceil(need / 0.05 - 1e-9) * 0.05)
+            if w > 3.0:
+                warnings.append(f"currents.{net.name}: {net.current:g} A needs {need:.1f} mm on 1 oz copper; pcbsmith "
+                                f"routes 3 mm -- widen it into a pour in KiCad or order 2 oz copper")
+                w = 3.0
+            net.width = round(w, 3)
+        elif net.current is not None:
+            warnings.append(f"currents.{net.name}: the ground pour carries it -- check the pour has no narrow necks")
+        if net.voltage is None:
+            net.voltage = net_voltage(net.name)
+        if net.voltage is not None and net.voltage > 30 and not net.is_ground:
+            net.clearance = max(rules.clearance, hv_clearance(net.voltage))
 
 
 def check_tool_pin(pin, running: str | None = None) -> str | None:
@@ -795,16 +867,21 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         supply = bool(net_name in power_names or POWER_NET_RE.match(net_name))
         nets[net_name] = Net(name=net_name, pins=pins, klass="Power" if supply else "Default", supply=supply)
 
+    _currents_and_voltages(data, nets, rules, errors, warnings)
+
     # fine-pitch pads: a net whose pads cannot take its class width (track would violate clearance to the
     # neighbouring pad) is demoted -- Power -> Default width, or to the thin "Fine" class (QFN/TSSOP pins)
     limits = _pad_track_limits(components, pad_owner, rules.clearance)
-    demoted = []
+    demoted, necked = [], []
     for net in nets.values():
         if net.is_ground:
             continue
         lim = min((limits.get(k, 99.0) for k in net.pins), default=99.0)
-        width = rules.power_track if net.klass == "Power" else rules.track
+        width = net.width or (rules.power_track if net.klass == "Power" else rules.track)
         if lim + 1e-9 >= width:
+            continue
+        if net.width is not None:          # sized for its current: keep it, the router necks down at the pads
+            necked.append(f"{net.name} ({width:g} mm, {max(lim, rules.min_track):.2f} mm at the pads)")
             continue
         if net.klass == "Power" and lim + 1e-9 >= rules.track:
             net.klass = "Default"
@@ -821,6 +898,9 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     diff_pairs = _parse_diff_pairs(data.get("diff_pairs", "auto"), nets, errors, warnings)
     _size_diff_pairs(diff_pairs, board, rules, nets, components, pad_owner, warnings)
     length_groups = _parse_length_groups(data.get("length_groups"), nets, diff_pairs, errors)
+    if necked:
+        warnings.append(f"currents: {', '.join(necked)} -- these tracks narrow to fit fine-pitch pads; keep those "
+                        f"necks short (the review checks the copper)")
     demoted = [d for d in demoted if nets[d.split("->")[0]].klass != "Diff"]   # pairs have their own class
     if demoted:
         warnings.append(f"fine-pitch pads: narrower tracks for {', '.join(demoted)} "

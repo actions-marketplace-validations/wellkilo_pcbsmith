@@ -173,6 +173,7 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
 
     networks: list = []
     default_nets, power_nets, fine_nets, diff_nets = [], [], [], []
+    custom: dict[tuple[float, float, bool], list] = {}     # (width, clearance, outer only) -> nets
     for name, net in sorted(d.nets.items()):
         pins = net_pins.get(name, [])
         if len(pins) < 2:
@@ -180,6 +181,14 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
         if net.is_ground and not route_ground:
             continue
         networks.append(["net", _name(name), ["pins"] + [_name(p) for p in pins]])
+        if (net.width is not None or net.clearance is not None) and net.klass != "Diff":
+            # sized for a current (`currents:`) or spaced for a voltage (`voltages:`): a class of its own
+            w = net.width if net.width is not None else {"Power": r.power_track, "Fine": r.fine_track}.get(net.klass,
+                                                                                                         r.track)
+            c = _um(net.clearance) + margin_um if net.clearance is not None else \
+                (_um(r.fine_clearance) + margin_um if net.klass == "Fine" else clearance)
+            custom.setdefault((w, c, net.current is not None and len(copper) > 2), []).append(_name(name))
+            continue
         {"Power": power_nets, "Fine": fine_nets, "Diff": diff_nets}.get(net.klass, default_nets).append(_name(name))
 
     def klass(cname, nets, width, clr=clearance, layers=None):
@@ -193,6 +202,9 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
         classes.append(klass("Power", power_nets, r.power_track))
     if fine_nets:
         classes.append(klass("Fine", fine_nets, r.fine_track, _um(r.fine_clearance) + margin_um))
+    for i, ((w, c, outer_only), nets_) in enumerate(sorted(custom.items()), 1):
+        # a current-sized net stays on the outer layers: an inner layer carries half the current at the same width
+        classes.append(klass(f"Sized{i}", nets_, w, c, ["F.Cu", "B.Cu"] if outer_only else None))
     if diff_nets:   # the pair's own gap; against other classes the larger clearance wins.
         # On 4 layers pairs stay on the outer layers, right above/below a plane (impedance as sized).
         outer = ["F.Cu", "B.Cu"] if len(copper) > 2 else None

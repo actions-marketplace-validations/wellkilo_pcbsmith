@@ -15,6 +15,24 @@
   "description": {
    "type": "string"
   },
+  "currents": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 20
+   },
+   "description": "amps per net: tracks sized for it (IPC-2221, +10 C, 1 oz outer)"
+  },
+  "voltages": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 1000
+   },
+   "description": "volts per net: above 30 V its copper keeps the IPC-2221B clearance"
+  },
   "pcbsmith": {
    "type": [
     "string",

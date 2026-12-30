@@ -656,9 +656,12 @@ def write_project(design: Design, path: str | Path) -> Path:
     r = design.rules
     fab = design.fab
     path = Path(path)
-    power = sorted(n.name for n in design.nets.values() if n.klass == "Power")
-    fine = sorted(n.name for n in design.nets.values() if n.klass == "Fine")
+    sized = sorted((n for n in design.nets.values() if n.width is not None and n.klass != "Diff"), key=lambda n: n.name)
+    power = sorted(n.name for n in design.nets.values() if n.klass == "Power" and n.width is None)
+    fine = sorted(n.name for n in design.nets.values() if n.klass == "Fine" and n.width is None)
     diff = sorted(n.name for n in design.nets.values() if n.klass == "Diff")
+    widths = sorted({n.width for n in sized})
+    sized_class = {w: f"Current {w:g} mm" for w in widths}
 
     def netclass(name, track, priority, clearance=None):
         return {"bus_width": 12, "clearance": clearance if clearance is not None else r.clearance,
@@ -717,13 +720,16 @@ def write_project(design: Design, path: str | Path) -> Path:
         "net_settings": {
             "classes": [netclass("Default", r.track, 2147483647), netclass("Power", r.power_track, 0),
                         netclass("Fine", r.fine_track, 1, r.fine_clearance)] +
-                       ([netclass("Diff", r.diff_track, 2, r.diff_gap)] if diff else []),
+                       ([netclass("Diff", r.diff_track, 2, r.diff_gap)] if diff else []) +
+                       # nets sized for their current (`currents:`): KiCad's router keeps the width when edited
+                       [netclass(sized_class[w], w, 3 + i) for i, w in enumerate(widths)],
             "meta": {"version": 5},
             "net_colors": None,
             "netclass_assignments": None,
             "netclass_patterns": [{"netclass": "Power", "pattern": n} for n in power] +
                                  [{"netclass": "Fine", "pattern": n} for n in fine] +
-                                 [{"netclass": "Diff", "pattern": n} for n in diff],
+                                 [{"netclass": "Diff", "pattern": n} for n in diff] +
+                                 [{"netclass": sized_class[n.width], "pattern": n.name} for n in sized],
         },
         "pcbnew": {"page_layout_descr_file": ""},
         "sheets": [],
@@ -741,7 +747,9 @@ def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path |
     pairs = design.diff_pairs if pairs is None else pairs
     path = Path(path)
     r = design.rules
-    if not pairs and not r.hdi and not design.length_groups:
+    hv = sorted((n for n in design.nets.values() if n.clearance and n.clearance > r.clearance + 1e-9),
+                key=lambda n: n.name)
+    if not pairs and not r.hdi and not design.length_groups and not hv:
         if path.exists():
             path.unlink()
         return None
@@ -754,6 +762,13 @@ def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path |
         cond = " || ".join(f"A.NetName == '{n}'" for n in g.nets)
         lines += [f'(rule "length group {g.name}: skew"', f'  (condition "{cond}")',
                   f"  (constraint skew (max {g.max_skew:g}mm)))"]
+    for n in hv:   # IPC-2221B for bare conductors; a part's own pads keep the spacing of its package
+        lines += [f'(rule "{n.voltage:g} V net {n.name}: copper"',
+                  f"  (condition \"A.NetName == '{n.name}' && A.Type != 'Pad'\")",
+                  f"  (constraint clearance (min {n.clearance:g}mm)))",
+                  f'(rule "{n.voltage:g} V net {n.name}: pads to other copper"',
+                  f"  (condition \"A.NetName == '{n.name}' && A.Type == 'Pad' && B.Type != 'Pad'\")",
+                  f"  (constraint clearance (min {n.clearance:g}mm)))"]
     if r.hdi:
         (mpad, mhole), (bpad, bhole) = r.micro_via, r.buried_via
         lines += ['(rule "HDI laser microvias"', "  (condition \"A.Type == 'Via' && A.Via_Type == 'Micro'\")",

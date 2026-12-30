@@ -438,41 +438,67 @@ def _pin_maps(x: _Ctx) -> list[Item]:
 
 # ----------------------------------------------------------------------------- layout
 
-def _currents(x: _Ctx) -> list[str]:
+def _currents(x: _Ctx) -> tuple[list[str], str]:
+    """Lines per power net -- its current if declared, the width it runs at (short necks at fine-pitch pads
+    apart), what that and its vias carry -- and the worst status."""
     d, r = x.d, x.d.rules
     planes = {}
     for layer, n in d.plane_nets().items():
         planes.setdefault(n, []).append(layer)
-    lines = []
+    lines, worst = [], "check"
     if not x.tracks:
         lines.append(f"power nets {r.power_track:g} mm wide ≈ {track_current(r.power_track):.1f} A, signals "
                      f"{r.track:g} mm ≈ {track_current(r.track):.1f} A (IPC-2221, outer layer, 1 oz, +10 °C)")
-        return lines
+        for n in sorted(d.nets):
+            net = d.nets[n]
+            if net.current is not None:
+                lines.append(f"{n}: {net.current:g} A declared -- routed {net.width or r.power_track:g} mm wide")
+        return lines, worst
     for n in sorted(x.nets):
         net = x.nets[n]
-        if not net.supply or (net.is_ground and d.board.ground_pour):
+        if not (net.supply or net.current is not None) or (net.is_ground and d.board.ground_pour):
             continue
         ts = [t for t in x.tracks if t.net == n and len(t.points) >= 2]
         vs = [v for v in x.vias if v.net == n]
         if not ts and n not in planes:
             continue
-        parts = []
+        parts, bad = [], False
         if ts:
-            w = min(t.width for t in ts)
-            layer = next(t.layer for t in ts if t.width == w)
-            inner = layer.startswith("In")
-            amps = track_current(w, inner=inner)
-            neck = " (necked down at fine-pitch pads)" if w < r.power_track - 1e-6 and w <= r.fine_track + 1e-6 else ""
-            parts.append(f"narrowest {w:g} mm on {layer} ≈ {amps:.1f} A{neck}")
+            nominal = net.width or (r.power_track if net.klass == "Power" else
+                                    r.fine_track if net.klass == "Fine" else r.track)
+            pads_xy = [q for ref, pad in net.pins if (q := x.pad_xy(x.comps[ref], pad))]
+
+            def neck(t, nominal=nominal, pads_xy=pads_xy) -> bool:   # thinner than its class, at its own pads
+                return t.width < nominal - 1e-6 and any(min(_dist(t.points[0], q), _dist(t.points[-1], q)) <= 1.5
+                                                        for q in pads_xy)
+            seg = [(t.width, t.layer, sum(_dist(a, b) for a, b in zip(t.points, t.points[1:])), neck(t)) for t in ts]
+            main = [s for s in seg if not s[3]] or seg
+            w, layer = min(main, key=lambda s: s[0])[:2]
+            amps = track_current(w, inner=layer.startswith("In"))
+            head = f"{net.current:g} A declared; " if net.current is not None else ""
+            parts.append(f"{head}runs ≥ {w:g} mm on {layer} ≈ {amps:.1f} A")
+            necks = [s for s in seg if s[3]]
+            if necks:
+                parts.append(f"necks to {min(s[0] for s in necks):g} mm over {sum(s[2] for s in necks):.1f} mm at pads")
+            if net.current is not None and amps + 1e-6 < net.current:
+                parts[-1] += "  ⚠ too narrow"
+                bad = True
         if n in planes:
             parts.append(f"poured on {', '.join(planes[n])}")
         if vs:
             via = min(vs, key=lambda v: v.drill)
             per = track_current(math.pi * via.drill, copper_um=25.0, inner=True)   # barrel ~ inner conductor
             parts.append(f"{len(vs)} via(s) ≈ {per:.1f} A each")
-        lines.append(f"{n}: " + "; ".join(parts))
-    lines.append("(IPC-2221 estimates: 1 oz copper, +10 °C; double-check paths that carry more than ~0.5 A)")
-    return lines
+            if net.current is not None and per + 1e-6 < net.current:
+                parts[-1] += (f"  ⚠ where the {net.current:g} A path changes layer, use "
+                              f"{math.ceil(net.current / per)} vias side by side")
+                bad = True
+        lines.append(f"{n}: " + "; ".join(parts) + ("" if bad or net.current is None else "  ✓"))
+        if bad:
+            worst = "warn"
+    lines.append("(IPC-2221 estimates: 1 oz copper, +10 °C; declare currents with `currents: {NET: amps}` to size the "
+                 "tracks)")
+    return lines, worst
 
 
 def _crystals(x: _Ctx) -> list[Item]:
@@ -856,10 +882,20 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
         items.append(Item("layout.drc", "layout", "KiCad DRC and ERC",
                           "No errors; warnings read and understood (silkscreen clipped by pads is usually harmless).",
                           "ok" if clean else "warn", lines))
+    cur_lines, cur_status = _currents(x)
     items.append(Item("layout.current", "layout", "Copper for the current",
                       "Tracks and vias of every power path carry its current (motor, LED strings, chargers, the input "
-                      "connector) -- widen them in KiCad or raise `rules.power_track` where they do not.", "check",
-                      _currents(x)))
+                      "connector) -- declare it (`currents:`) or widen the copper in KiCad where they do not.",
+                      cur_status, cur_lines))
+    hv = sorted((n for n in design.nets.values() if n.clearance and n.clearance > design.rules.clearance + 1e-9),
+                key=lambda n: n.name)
+    if hv:
+        items.append(Item(
+            "layout.hv", "layout", "High-voltage spacing",
+            "The copper of these nets keeps the IPC-2221B clearance for bare outer conductors (KiCad's DRC checks it); "
+            "the pads of one part keep its package's spacing -- check those parts are rated for the voltage. Mains or "
+            "anything above 60 V also needs creepage per IEC 62368-1, slots and an engineer.", "check",
+            [f"{n.name}: {n.voltage:g} V → {n.clearance:g} mm to other copper" for n in hv]))
     items += _crystals(x)
     items += _antennas(x)
     pol = _polarity(x)

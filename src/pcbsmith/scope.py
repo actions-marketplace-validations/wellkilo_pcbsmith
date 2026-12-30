@@ -44,7 +44,8 @@ class Scope:
     def summary(self) -> str:
         if self.fit == "standard":
             return f"standard {self.kind}: the kind of board pcbsmith is made for"
-        names = ", ".join(dict.fromkeys(f.title.lower() for f in self.flags))
+        names = ", ".join(dict.fromkeys(f.title[:1].lower() + f.title[1:] if f.title[1:2].islower() else f.title
+                                        for f in self.flags))
         if self.fit == "caution":
             return f"{self.kind} with parts an engineer should check: {names}"
         return f"needs an expert layout review ({names}): treat pcbsmith's output as a starting point"
@@ -196,7 +197,8 @@ def assess(design: Design) -> Scope:
 
     # --- hazardous / high voltage -----------------------------------------------------------
     mains_nets = sorted(n for n in nets if _MAINS_NET.match(n))
-    volts = {n: v for n in nets if (v := net_voltage(n)) is not None}
+    volts = {n: v for n, net in nets.items() if (v := (net.voltage if net.voltage is not None else net_voltage(n)))
+             is not None}
     hv = sorted((n for n, v in volts.items() if v > 60), key=lambda n: -volts[n])
     mains_parts = sorted(c.ref for c in comps.values() if _MAINS_PART.search(_text(c)))
     if mains_nets or hv or mains_parts:
@@ -211,9 +213,10 @@ def assess(design: Design) -> Scope:
     if mid:
         flags.append(Flag(
             "high_voltage", "caution", "30-60 V nets",
-            f"{', '.join(mid[:4])}: above 30 V IPC-2221B asks for 0.6 mm between bare outer conductors; "
-            f"pcbsmith's clearance is {design.rules.clearance:g} mm. Raise `rules.clearance` or check those nets "
-            f"by hand in KiCad.", mid))
+            f"{', '.join(mid[:4])}: above 30 V IPC-2221B asks for 0.6 mm between bare outer conductors -- pcbsmith "
+            f"keeps that around their copper and KiCad's DRC checks it. Check that the parts on these nets are rated "
+            f"for the voltage and their pins spaced for it (a net named without its voltage: `voltages: {{NET: 48}}`).",
+            mid))
     relays = sorted(c.ref for c in comps.values() if _RELAY.search(_text(c)) and c.ref not in mains_parts)
     if relays:
         flags.append(Flag(

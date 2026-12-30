@@ -294,6 +294,15 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 1_500_0
     classes = {k: (widths[k] / 2, clears.get(k, r.clearance)) for k in widths}
     # "Neck": a normal net thinned to the Fine width right at a fine-pitch pad (as Freerouting does)
     classes["Neck"] = (r.fine_track / 2, r.clearance)
+    # nets sized for a current or spaced for a voltage (`currents:` / `voltages:`) get a class of their own
+    for n in design.nets.values():
+        if (n.width is not None or n.clearance is not None) and n.klass != "Diff":
+            base_w, base_c = classes.get(n.klass, classes["Default"])
+            classes["net:" + n.name] = ((n.width / 2) if n.width is not None else base_w,
+                                        n.clearance if n.clearance is not None else base_c)
+
+    def klass_of(name: str) -> str:
+        return _klass(design, classes, name)
     result = QuickRoute(grid=g)
 
     # nets to route: not ground (poured), not an inner plane's net
@@ -332,7 +341,7 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 1_500_0
                 lays = [0, 1]
             else:
                 lays = [1 if (c.bottom == ("F.Cu" in p.copper_layers())) else 0]
-            klass = design.nets[net].klass if net else "Default"
+            klass = klass_of(net) if net else "Default"
             clr = classes.get(klass, classes["Default"])[1]
             for li in lays:
                 all_pads.append((li, nid, shape, clr))
@@ -389,6 +398,11 @@ def quick_route(design: Design, budget_s: float = 25.0, max_cells: int = 1_500_0
     return best
 
 
+def _klass(design, classes: dict, name: str) -> str:
+    """The class a net routes with: its own (sized / spaced, ``net:NAME``) or its kind's."""
+    return "net:" + name if "net:" + name in classes else design.nets[name].klass
+
+
 def _c(entries) -> tuple[float, float]:
     s = entries[0][1]
     return (sum(x for x, _ in s.pts) / len(s.pts), sum(y for _, y in s.pts) / len(s.pts))
@@ -433,11 +447,11 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
                 out.failed += [f"{name}: out of time" for _ in connections(name)]
             continue
         nid = net_id[name]
-        klass = design.nets[name].klass
+        klass = _klass(design, classes, name)
         hw, clr = classes.get(klass, classes["Default"])
         halo = grid.halo.get(klass, grid.halo["Default"])
         nhw = classes["Neck"][0]
-        neckable = klass in ("Default", "Power", "Diff") and nhw < hw
+        neckable = (klass in ("Default", "Power", "Diff") or klass.startswith("net:")) and nhw < hw
         copper = grid.copper
         tree: set[tuple[int, int]] = set()            # (layer, cell) of this net's routed copper
         net_neck: set[int] = set()                    # where this net has gone thin so far
@@ -478,7 +492,7 @@ def _route_pass(design, g, classes, order, net_id, pads, all_pads, connections, 
     # does the rest), as on the real board
     for name in fanout:
         nid = net_id[name]
-        klass = design.nets[name].klass
+        klass = _klass(design, classes, name)
         hw, clr = classes.get(klass, classes["Default"])
         nhw = classes["Neck"][0]
         for (ref, num, _i), entries in pads.items():

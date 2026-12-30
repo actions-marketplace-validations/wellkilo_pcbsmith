@@ -17,6 +17,8 @@ parts:
   J4: {part: header, count: 9, edge: bottom}             # logic
 
 power_nets: [MOTA1, MOTA2, MOTB1, MOTB2]
+# amps: the tracks are sized for them (IPC-2221, +10 °C) and the review checks the copper and the vias
+currents: {VM: 2.4, MOTA1: 1.2, MOTA2: 1.2, MOTB1: 1.2, MOTB2: 1.2}
 
 nets:
   VM:    [J1.1, U1.VM1, U1.VM2, U1.VM3, C1.1, C2.1]

@@ -79,6 +79,13 @@ nets:                             # net name -> list of REF.PIN
   # names matching GND/VCC/VDD/VBUS/3V3/5V/VIN/VOUT/VBAT... get power track widths;
   # list extra ones in `power_nets: [MOTOR_V]`
 
+currents: {VM: 2.4, MOTA1: 1.2}   # optional: amps a net carries -> its tracks are sized for it (IPC-2221,
+                                  # +10 °C, 1 oz outer copper: 1 A 0.3 mm, 3 A 1.4 mm) and kept on the outer layers;
+                                  # they neck down only right at fine-pitch pads. The review checks widths and vias.
+voltages: {HV: 48}                # optional: volts on a net whose name does not say it (VIN_48V does). Above 30 V
+                                  # its copper keeps the IPC-2221B clearance (31-150 V 0.6 mm, -300 V 1.25 mm,
+                                  # -500 V 2.5 mm), checked by KiCad's DRC
+
 matrix:                           # optional: a key-switch matrix (keyboards, macropads) in a few lines
   rows: 3                         # -> SW1..SW9 (switch-mx) on a grid, a diode per key placed next to it
   cols: 3                         #    (D1..D9, diode-1n4148w), nets COL0.., ROW0.. and K1..
@@ -159,6 +166,12 @@ def spec_json_schema() -> dict:
         "properties": {
             "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
             "description": {"type": "string"},
+            "currents": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0,
+                                                                    "maximum": 20},
+                         "description": "amps per net: tracks sized for it (IPC-2221, +10 C, 1 oz outer)"},
+            "voltages": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0,
+                                                                    "maximum": 1000},
+                         "description": "volts per net: above 30 V its copper keeps the IPC-2221B clearance"},
             "pcbsmith": {"type": ["string", "number"], "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
                          "description": "pcbsmith version this board was reviewed with: \"0.5\" (any 0.5.x) or "
                                         "\"0.5.1\" (exactly)"},

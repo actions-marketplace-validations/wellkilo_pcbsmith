@@ -49,6 +49,10 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
      `diff_pairs: {USB: {nets: [USB_DP, USB_DN], max_skew: 0.15}}` to tighten it, and check
      `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
+   - Power paths that carry more than ~0.5 A (motors, LED strings, chargers, the input): declare them,
+     `currents: {VM: 2.4, MOTA1: 1.2}` — the tracks are sized for it and the review checks widths and vias.
+     Nets above 30 V: put the voltage in the name (`VIN_48V`) or `voltages: {HV: 48}` — their copper keeps the
+     IPC-2221B clearance.
    - BGAs (1.0 mm pitch; 0.8 mm on 4+ layers at JLCPCB) are fanned out automatically -- use 4 layers and
      put their decoupling capacitors on the back (`side: bottom`); placement keeps the via field clear.
    - Parallel buses (RGB LCD, SDRAM, camera data): `length_groups: {LCD: {nets: "LCD_*", max_skew: 5}}`

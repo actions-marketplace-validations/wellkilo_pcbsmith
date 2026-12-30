@@ -3,6 +3,17 @@
 ## 0.6.0 — unreleased
 
 ### Production
+- **`currents:`** -- `currents: {VM: 2.4, MOTA1: 1.2}` sizes those nets' tracks for the current (IPC-2221, +10 °C,
+  1 oz outer copper: 1 A → 0.35 mm, 3 A → 1.4 mm; above 3 mm it says to pour or order 2 oz), keeps them on the outer
+  layers of 4/6-layer boards and lets them narrow only right at fine-pitch pads (Freerouting necks down there; the
+  browser router too). KiCad gets a net class per width, so its router keeps it when the board is edited. The review
+  checks each path against its current: the width it runs at (necks at the pads reported apart) and its vias -- one
+  0.3 mm via carries ~0.9 A, and it says how many to put side by side. The motor-driver example declares its currents.
+- **High-voltage clearance**: nets above 30 V -- from the name (`VIN_48V`, `+48V`) or `voltages: {HV: 48}` -- keep the
+  IPC-2221B clearance for bare outer conductors around their copper (31-150 V 0.6 mm, up to 300 V 1.25 mm, 500 V
+  2.5 mm): in the router, and in KiCad's DRC through custom rules (a part's own pads keep its package spacing). The
+  review lists them; the scope check still asks for an engineer above 60 V.
+- Supply nets named with a voltage suffix (`VIN_48V`, `VBAT_12V`) and motor supplies (`VM`, `VMOT`) are power nets.
 - **`pcbsmith fab BUILD_DIR`**: after the review, boards are often fixed in KiCad (a part nudged, a track widened,
   a value changed). Building the spec again would place and route from scratch and lose that, so `fab` takes the
   KiCad board and schematic as they are and does the rest: ERC, DRC (zones refilled in memory, the file is not
