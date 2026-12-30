@@ -63,6 +63,15 @@ def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
                    "failed": q.failed[:12]}
         notes += [f"not routed in the browser: {f}" for f in q.failed[:12]]
     lines, skipped = assembly_lines(d)
+    from .checklist import build_sheet, polarity_marks
+    try:                               # the production review, as the CLI writes it (minus DRC / files)
+        review = build_sheet(d, tracks, vias).to_dict()
+    except Exception as e:  # noqa: BLE001 -- never lose the board because of the checklist
+        review = {"error": f"{type(e).__name__}: {e}"}
+    bom = [{"refs": ln.refs, "qty": len(ln.refs), "value": ln.value, "footprint": ln.footprint, "lcsc": ln.lcsc,
+            "jlc": ln.jlc} for ln in lines]
+    bom += [{"refs": [ref], "qty": 1, "value": d.components[ref].value, "footprint": d.components[ref].footprint.name,
+             "lcsc": "", "jlc": None, "note": why} for ref, why in skipped]
     with tempfile.TemporaryDirectory() as tmp:
         pro = write_project(d, Path(tmp) / f"{d.name}.kicad_pro").read_text()
     stats = {
@@ -77,7 +86,8 @@ def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
     }
     return json.dumps({
         "ok": True, "name": d.name, "errors": [], "warnings": d.warnings + notes, "stats": stats,
-        "svg": board_svg(d, tracks=tracks or None, vias=vias, rats=rats),
+        "svg": board_svg(d, tracks=tracks or None, vias=vias, rats=rats, marks=polarity_marks(d)),
+        "review": review, "bom": bom,
         "kicad_pcb": dumps(BoardWriter(d, tracks=tracks, vias=vias).board_node()) + "\n", "kicad_pro": pro,
     })
 

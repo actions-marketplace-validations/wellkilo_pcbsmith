@@ -44,11 +44,9 @@
   <main id="main" class="pg">
     <div class="wrap">
       <div class="pg-head">
-        <div>
-          <p class="kicker" data-i18n="pg.kicker">Playground</p>
-          <h1 data-i18n="pg.title">Place a board in your browser</h1>
-          <p class="sub" data-i18n="pg.sub">pcbsmith runs right here (Python in WebAssembly): it checks your spec, places every part and can route a preview of the board on a grid. Freerouting, KiCad DRC and the files for JLCPCB need the CLI — one pip install away.</p>
-        </div>
+        <p class="kicker" data-i18n="pg.kicker">Playground</p>
+        <h1 data-i18n="pg.title">Place a board in your browser</h1>
+        <p class="sub" data-i18n="pg.sub">pcbsmith runs right here, in WebAssembly: it checks your spec, places every part, routes a preview and lists what an engineer should review. Freerouting, KiCad DRC and the files to order come with the CLI.</p>
       </div>
 
       <section class="describe" id="describe" aria-label="describe a board">
@@ -56,8 +54,14 @@
           <h2 data-i18n="d.title">Describe it — an AI writes the spec</h2>
           <span class="describe-badge" data-i18n="d.badge">bring a key from any provider, or none · runs in this page</span>
         </div>
-        <textarea id="prompt" class="describe-prompt" rows="2" spellcheck="true" data-i18n-ph="d.placeholder"
-          placeholder="e.g. a USB-C powered ESP32-C3 board with a BME280 sensor, two buttons and a status LED"></textarea>
+        <div class="describe-main">
+          <textarea id="prompt" class="describe-prompt" rows="2" spellcheck="true" data-i18n-ph="d.placeholder"
+            placeholder="e.g. a USB-C powered ESP32-C3 board with a BME280 sensor, two buttons and a status LED"></textarea>
+          <div class="describe-go">
+            <button class="btn btn-primary" id="gen" type="button"><span data-i18n="d.go">Design it</span> <kbd>Ctrl ⏎</kbd></button>
+            <button class="btn btn-ghost btn-sm" id="stopgen" type="button" hidden data-i18n="d.stop">Stop</button>
+          </div>
+        </div>
         <div class="describe-chips">
           <button type="button" class="chip-prompt" data-prompt="A USB-C powered ESP32-C3 board with a BME280 temperature/humidity sensor on I2C, a reset and a boot button, a status LED and a 4-pin header for I2C.">ESP32-C3 + BME280</button>
           <button type="button" class="chip-prompt" data-prompt="A single-cell LiPo charger: USB-C input, MCP73831 at 500 mA, a charge LED, a JST-PH battery connector and a 2-pin output header.">LiPo charger</button>
@@ -76,28 +80,29 @@
             <datalist id="model-list"></datalist></label>
           <label class="describe-field" id="baseurl-field" hidden><span data-i18n="d.base">Server URL</span>
             <input id="baseurl" class="describe-base" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"></label>
-        </div>
-        <div class="describe-row">
           <input id="apikey" class="describe-key" type="password" autocomplete="off" spellcheck="false"
             placeholder="API key (stays in this browser)" aria-label="API key">
           <label class="describe-remember"><input type="checkbox" id="remember"> <span data-i18n="d.remember">remember on this device</span></label>
           <button class="btn btn-ghost btn-sm" id="forget" type="button" data-i18n="d.forget">Forget key</button>
           <a class="describe-keylink" id="keylink" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" data-i18n="d.getkey">Get a key ↗</a>
-          <button class="btn btn-primary btn-sm" id="gen" type="button"><span data-i18n="d.go">Design it</span> <kbd>Ctrl ⏎</kbd></button>
-          <button class="btn btn-ghost btn-sm" id="stopgen" type="button" hidden data-i18n="d.stop">Stop</button>
         </div>
-        <p class="describe-note" data-i18n="d.note">Your key goes only to the provider you pick — there is no pcbsmith server. It stays in this page's memory (in this browser only if you tick "remember"; "Forget key" deletes it). Every script here comes from this site, Python runs in an isolated worker that never sees the key, and the page's Content-Security-Policy lets it connect only to the providers listed. Tip: use a separate key with a spending limit.</p>
-        <details class="describe-nokey">
-          <summary data-i18n="d.nokey">No API key? Use any chatbot (ChatGPT, Claude, Kimi, Doubao, DeepSeek, ...)</summary>
-          <ol>
-            <li><span data-i18n="d.nokey1">Write the description above, then copy the prompt into the chatbot.</span>
-              <button class="btn btn-ghost btn-sm" id="copyprompt" type="button" data-i18n="d.copyprompt">Copy the prompt</button></li>
-            <li><span data-i18n="d.nokey2">Paste its whole answer here:</span>
-              <textarea id="paste" class="describe-paste" rows="3" spellcheck="false" aria-label="chatbot answer"></textarea>
-              <button class="btn btn-ghost btn-sm" id="usepaste" type="button" data-i18n="d.usepaste">Check and place it</button>
-              <button class="btn btn-ghost btn-sm" id="copyfix" type="button" hidden data-i18n="d.copyfix">Copy the fix-up message</button></li>
-          </ol>
-        </details>
+        <div class="describe-more">
+          <details class="describe-nokey">
+            <summary data-i18n="d.nokey">No API key? Use any chatbot (ChatGPT, Claude, Kimi, Doubao, DeepSeek, ...)</summary>
+            <ol>
+              <li><span data-i18n="d.nokey1">Write the description above, then copy the prompt into the chatbot.</span>
+                <button class="btn btn-ghost btn-sm" id="copyprompt" type="button" data-i18n="d.copyprompt">Copy the prompt</button></li>
+              <li><span data-i18n="d.nokey2">Paste its whole answer here:</span>
+                <textarea id="paste" class="describe-paste" rows="3" spellcheck="false" aria-label="chatbot answer"></textarea>
+                <button class="btn btn-ghost btn-sm" id="usepaste" type="button" data-i18n="d.usepaste">Check and place it</button>
+                <button class="btn btn-ghost btn-sm" id="copyfix" type="button" hidden data-i18n="d.copyfix">Copy the fix-up message</button></li>
+            </ol>
+          </details>
+          <details class="describe-safety">
+            <summary data-i18n="d.safety">How your key is kept safe</summary>
+            <p class="describe-note" data-i18n="d.note">Your key goes only to the provider you pick — there is no pcbsmith server. It stays in this page's memory (in this browser only if you tick "remember"; "Forget key" deletes it). Every script here comes from this site, Python runs in an isolated worker that never sees the key, and the page's Content-Security-Policy lets it connect only to the providers listed. Tip: use a separate key with a spending limit.</p>
+          </details>
+        </div>
         <ol class="agent-log" id="agent-log" aria-live="polite"></ol>
       </section>
 
@@ -113,26 +118,50 @@
               <button class="btn btn-ghost btn-sm" id="route" type="button" disabled data-i18n="pg.route">Route it</button>
             </div>
           </div>
-          <textarea id="spec" class="pg-text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="pcbsmith spec (YAML)"></textarea>
+          <div class="pg-code">
+            <pre class="pg-gutter" id="gutter" aria-hidden="true"></pre>
+            <div class="pg-edit">
+              <pre class="pg-hl" aria-hidden="true"><code id="spec-hl"></code></pre>
+              <textarea id="spec" class="pg-text" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="pcbsmith spec (YAML)"></textarea>
+            </div>
+          </div>
         </section>
 
         <section class="pg-out" aria-live="polite">
           <div class="pg-status" id="status"><span class="spinner"></span><span id="status-text" data-i18n="pg.loading">Loading Python and pcbsmith (about 12 MB, cached afterwards)…</span></div>
           <div class="pg-stats" id="stats" hidden></div>
-          <div class="pg-board" id="board" hidden></div>
-          <div class="pg-legend" id="legend" hidden>
-            <span><i class="sw sw-top"></i><span data-i18n="pg.lg.top">top pads</span></span>
-            <span><i class="sw sw-back"></i><span data-i18n="pg.lg.back">back-side pads / tracks</span></span>
-            <span><i class="sw sw-rat"></i><span data-i18n="pg.lg.rat">ratsnest (to route)</span></span>
-            <span><i class="sw sw-pair"></i><span data-i18n="pg.lg.pair">differential pair</span></span>
-            <span><i class="sw sw-ko"></i><span data-i18n="pg.lg.ko">keep-out</span></span>
+          <div class="pg-tabs" id="tabs" role="tablist" hidden>
+            <button type="button" role="tab" class="on" data-tab="board"><span data-i18n="tab.board">Board</span></button>
+            <button type="button" role="tab" data-tab="review"><span data-i18n="tab.review">Review</span> <span class="badge" id="badge-review"></span></button>
+            <button type="button" role="tab" data-tab="bom"><span data-i18n="tab.bom">BOM</span> <span class="badge" id="badge-bom"></span></button>
+            <button type="button" role="tab" data-tab="notes"><span data-i18n="tab.notes">Notes</span> <span class="badge" id="badge-notes"></span></button>
           </div>
-          <ul class="pg-msgs" id="msgs"></ul>
+          <div class="pg-panel on" data-panel="board">
+            <div class="pg-boardbar" id="boardbar" hidden>
+              <button type="button" class="tool" id="zoom-in" title="Zoom in (or scroll)" aria-label="zoom in">+</button>
+              <button type="button" class="tool" id="zoom-out" title="Zoom out" aria-label="zoom out">−</button>
+              <button type="button" class="tool" id="zoom-fit" data-i18n="pg.fit">Fit</button>
+              <label class="toggle"><input type="checkbox" id="show-marks"> <span data-i18n="pg.marks">pin 1 / polarity</span></label>
+              <label class="toggle"><input type="checkbox" id="show-rats" checked> <span data-i18n="pg.rats">ratsnest</span></label>
+              <span class="pg-hover" id="hover"></span>
+            </div>
+            <div class="pg-board" id="board" hidden></div>
+            <div class="pg-legend" id="legend" hidden>
+              <span><i class="sw sw-top"></i><span data-i18n="pg.lg.top">top pads</span></span>
+              <span><i class="sw sw-back"></i><span data-i18n="pg.lg.back">back-side pads / tracks</span></span>
+              <span><i class="sw sw-rat"></i><span data-i18n="pg.lg.rat">ratsnest (to route)</span></span>
+              <span><i class="sw sw-pair"></i><span data-i18n="pg.lg.pair">differential pair</span></span>
+              <span><i class="sw sw-ko"></i><span data-i18n="pg.lg.ko">keep-out</span></span>
+            </div>
+          </div>
+          <div class="pg-panel" data-panel="review"><div id="review"></div></div>
+          <div class="pg-panel" data-panel="bom"><div id="bom"></div></div>
+          <div class="pg-panel" data-panel="notes"><ul class="pg-msgs" id="msgs"></ul></div>
           <div class="pg-next" id="next" hidden>
             <button class="btn btn-ghost btn-sm" id="dl-pcb" type="button" data-i18n="pg.dl">Download KiCad board (unrouted)</button>
             <button class="btn btn-ghost btn-sm" id="dl-spec" type="button" data-i18n="pg.dlspec">Download spec</button>
             <div class="install pg-install"><span class="prompt">$</span><code id="cmd">pip install pcbsmith &amp;&amp; pcbsmith build board.yaml</code></div>
-            <p class="pg-hint" data-i18n="pg.hint">The build adds autorouting (Freerouting), the schematic with ERC, KiCad DRC, Gerbers, BOM and CPL. Parts imported by LCSC number and the full KiCad library also need the CLI.</p>
+            <p class="pg-hint" data-i18n="pg.hint">The build adds autorouting (Freerouting), the schematic with ERC, KiCad DRC, Gerbers, BOM, CPL, a STEP model and the review checklist to sign off. Parts imported by LCSC number and the full KiCad library also need the CLI.</p>
           </div>
         </section>
       </div>

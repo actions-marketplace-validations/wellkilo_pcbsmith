@@ -80,13 +80,16 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
             pts = " ".join(f"{_f(x)},{_f(y)}" for x, y in (to_board(px, py, c.x, c.y, c.rot, c.bottom) for px, py in poly))
             out.append(f'<polygon points="{pts}" fill="url(#ko)" stroke="#ff6b6b" stroke-opacity="0.5" '
                        f'stroke-width="0.08"/>')
-    # courtyards: back-side parts dashed
+    # courtyards: back-side parts dashed; hovering one names the part
     for c in comps:
+        what = escape(f"{c.ref} {c.part.value}" + (f" ({c.part.lcsc})" if c.part.lcsc else "")
+                      + (" -- back side" if c.bottom else ""))
         for b in c.footprint.rects:
             x0, y0, x1, y1 = translate_box(local_box(b, c.rot, c.bottom), c.x, c.y)
             dash = ' stroke-dasharray="0.4 0.3"' if c.bottom else ""
-            out.append(f'<rect x="{_f(x0)}" y="{_f(y0)}" width="{_f(x1 - x0)}" height="{_f(y1 - y0)}" fill="none" '
-                       f'stroke="#b8e0cf" stroke-opacity="0.45" stroke-width="0.08"{dash}/>')
+            out.append(f'<rect class="part" x="{_f(x0)}" y="{_f(y0)}" width="{_f(x1 - x0)}" height="{_f(y1 - y0)}" '
+                       f'fill="#000" fill-opacity="0" stroke="#b8e0cf" stroke-opacity="0.45" stroke-width="0.08"{dash}>'
+                       f'<title>{what}</title></rect>')
     # tracks (when given)
     for t in tracks or []:
         col = COPPER_TOP if t.layer == "F.Cu" else (COPPER_BACK if t.layer == "B.Cu" else "#8fd19e")
@@ -139,7 +142,7 @@ def board_svg(design: Design, px_per_mm: float = 12.0, tracks: list | None = Non
         op = "0.18" if net.is_ground else ("0.75" if net_name in pair_nets else "0.45")
         for i, j in _mst(pts):
             (ax, ay), (bx, by) = pts[i], pts[j]
-            out.append(f'<line x1="{_f(ax)}" y1="{_f(ay)}" x2="{_f(bx)}" y2="{_f(by)}" stroke="{col}" '
+            out.append(f'<line class="rat" x1="{_f(ax)}" y1="{_f(ay)}" x2="{_f(bx)}" y2="{_f(by)}" stroke="{col}" '
                        f'stroke-opacity="{op}" stroke-width="0.06"/>')
     # reference designators
     for c in comps:

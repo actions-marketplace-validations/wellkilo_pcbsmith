@@ -42,6 +42,13 @@
 - The build record (`report.json` → `tool`) names the toolchain: pcbsmith, kicad-cli and the KiCad image digest,
   Freerouting's version and a hash of its executable, and a hash of the spec's content.
 
+### Web
+- **Playground, reworked**: the editor highlights the spec and numbers its lines; the board sits beside it and stays
+  in view, with zoom (wheel or buttons), panning, a read-out of the pad or part under the pointer, and switches for
+  pin 1 / polarity marks and the ratsnest. New tabs: **Review** (the same production checklist the CLI writes, with
+  the scope check and the bring-up plan), **BOM** (lines, quantities, LCSC links, basic/extended, parts to fit by
+  hand) and **Notes**. "Describe it" takes half the room (the no-key flow and the key-safety notes fold away).
+
 ## 0.4.0 — 2026-12-29
 
 **Highlights**
