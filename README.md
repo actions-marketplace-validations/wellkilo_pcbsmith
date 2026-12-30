@@ -250,7 +250,7 @@ reviewed design. Each build helps the person who signs it off:
   the board down. Wall, clearances and holes are variables at the top of the file; `--stl` exports base and lid
   with OpenSCAD (local, or its Docker image).
 
-  <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="420" alt="The case pcbsmith case writes for the ESP32-C3 weather board: the base with an opening for the USB-C connector and the lid with holes over the buttons and the LED">
+  <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="480" alt="The ESP32-C3 weather board in the case pcbsmith case wrote for it: the base with an opening for the USB-C connector, the lid lifted above it with holes over the buttons and the LED">
 
 ## Gallery
 

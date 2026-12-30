@@ -194,7 +194,7 @@ pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画
   下方空白处做支撑柱）、盖子卡进侧壁顶部的止口，按键和 LED 上方开孔、排针上方开槽，还有把板子压住的压柱。壁厚、
   间隙和开孔都是文件开头的变量；`--stl` 用 OpenSCAD（本机或它的 Docker 镜像）导出底壳和盖子。
 
-  <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="420" alt="pcbsmith case 为 ESP32-C3 气象站板生成的外壳：底壳为 USB-C 开口，盖子在按键和 LED 上方开孔">
+  <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="480" alt="pcbsmith case 为 ESP32-C3 气象站板生成的外壳：底壳为 USB-C 开口，盖子在按键和 LED 上方开孔">
 
 ## 在 AI Agent 里使用
 
