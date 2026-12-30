@@ -585,7 +585,7 @@ def _crystals(x: _Ctx) -> list[Item]:
         sig = [n for n in dict.fromkeys(x.net(c.ref, p) for p in x.pads_of.get(c.ref, [])) if n and not x.ground(n)]
         if not sig:
             continue
-        lines, worst = [], 0.0
+        lines, worst, load_caps = [], 0.0, []
         for n in sig:
             mine = next((p for p in x.pads_of[c.ref] if x.net(c.ref, p) == n), None)
             here = x.pad_xy(c, mine) if mine else None
@@ -601,6 +601,7 @@ def _crystals(x: _Ctx) -> list[Item]:
             caps = x.caps_to_ground(n)
             if caps:
                 lines.append(f"{n}: load cap {', '.join(f'{cc.ref} {cc.part.value}' for cc, _ in caps)}")
+                load_caps.append(caps[0][0])
             if x.tracks:
                 length = sum(_dist(a, b) for t in x.tracks if t.net == n for a, b in zip(t.points, t.points[1:]))
                 lines.append(f"{n}: {length:.1f} mm of track")
@@ -612,6 +613,19 @@ def _crystals(x: _Ctx) -> list[Item]:
         if foreign:
             lines.append("other signals under the crystal: " + ", ".join(foreign))
         status = "warn" if foreign else ("ok" if worst <= 6 else ("check" if worst <= 10 else "warn"))
+        cl = _crystal_load(c)
+        vals = [_farads(cc.part.value) for cc in load_caps]
+        if cl and len(vals) == 2 and all(vals):
+            eff = vals[0] * vals[1] / (vals[0] + vals[1]) * 1e12 + 4.0      # series pair + ~4 pF stray
+            want = 2 * (cl - 4.0)
+            std = min((10, 12, 15, 18, 22, 27, 33, 39, 47), key=lambda e: abs(e - want))
+            if abs(eff - cl) > 3:
+                lines.append(f"load: {load_caps[0].part.value} + {load_caps[1].part.value} give ~{eff:.0f} pF with ~4 pF "
+                             f"of stray, the crystal wants {cl:g} pF -- {std} pF each would match (the frequency is "
+                             f"pulled otherwise; a large mismatch can stop it starting)  ⚠")
+                status = "check" if status == "ok" else status
+            else:
+                lines.append(f"load: ~{eff:.0f} pF for a {cl:g} pF crystal ✓")
         items.append(Item(f"layout.crystal.{c.ref}", "layout", f"Crystal {c.ref}",
                           "The crystal sits close to its chip with short traces, its load capacitors next to it and "
                           "no other signal running underneath.", status, lines))
@@ -689,6 +703,68 @@ def polarity_marks(design: Design) -> list[tuple[Component, str, str]]:
             first = "1" if "1" in nums else ("A1" if "A1" in nums else nums[0])
             out.append((c, first, "1"))
     return out
+
+
+def _farads(value: str) -> float | None:
+    """'22pF' / '100nF' / '10uF' / '22p' -> farads."""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([pnuµm]?)F?\s*", str(value), re.I)
+    if not m:
+        return None
+    return float(m.group(1)) * {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3, "": 1.0}[m.group(2).lower()]
+
+
+def _crystal_load(c: Component) -> float | None:
+    """The crystal's load capacitance from its description ('12 MHz crystal, 3225, 20 pF load', LCSC '20pF')."""
+    text = f"{c.part.description} {c.part.value}"
+    m = re.search(r"(\d+(?:\.\d+)?)\s?pF(?:\s*load)?", text, re.I)
+    return float(m.group(1)) if m else None
+
+
+_LDO = re.compile(r"(\bldo\b|low[- ]dropout|linear regulator|\bams1117|\blm1117|\bxc62\d\d|\bme62\d\d|\bap2112|"
+                  r"\bht7[0-9]{3}|\brt9013|\bmcp1700|\blp298)", re.I)
+_PKG_W = ((r"SOT-23", 0.4), (r"SOT-89", 0.6), (r"SOT-223", 1.0), (r"TO-252|DPAK", 1.5), (r"TO-263|D2PAK", 2.0),
+          (r"TO-220", 1.5), (r"SOIC|SOP", 0.6), (r"DFN|QFN|SON", 0.6))
+
+
+def _ldo_heat(x: _Ctx) -> tuple[list[str], str]:
+    """Heat in each linear regulator: (Vin - Vout) x the current declared on its output."""
+    from .scope import switching_regulators
+    lines, status = [], "check"
+    switchers = set(switching_regulators(x.d))
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if c.ref in switchers or not _LDO.search(f"{c.part.description} {c.part.value} {c.part.key}"):
+            continue
+        pads = x.pads_of.get(c.ref, [])
+        outs = {x.net(c.ref, p) for p in pads if _is_output(c, p) and x.supply(x.net(c.ref, p))}
+        ins = {x.net(c.ref, p) for p in pads if x.supply(x.net(c.ref, p)) and is_power_pin(c, p) and not _is_output(c, p)}
+        if not outs or not ins:
+            continue
+        nin, nout = sorted(ins)[0], sorted(outs)[0]
+
+        def volts(n: str) -> float | None:
+            net = x.nets[n]
+            v = net.voltage if net.voltage is not None else net_voltage(n)
+            return v if v is not None else (5.0 if "VBUS" in n.upper() else 4.2 if "BAT" in n.upper() else None)
+        vin = volts(nin)
+        m = re.search(r"-(\d+(?:\.\d+)?)\b", c.part.value)
+        vout = volts(nout) or (float(m.group(1)) if m else None)
+        if vin is None or vout is None or vin <= vout:
+            continue
+        drop = vin - vout
+        limit = next((w for pat, w in _PKG_W if re.search(pat, c.footprint.name, re.I)), 0.5)
+        amps = x.nets[nout].current
+        head = f"{c.ref} {c.part.value}: {vin:g} V → {vout:g} V drops {drop:.1f} V, {drop * 0.1:.2f} W per 100 mA"
+        if amps:
+            watts = drop * amps
+            ok = watts <= limit
+            lines.append(f"{head}; at {amps:g} A ({nout}) {watts:.2f} W of the ~{limit:g} W its package sheds"
+                         + ("  ✓" if ok else "  ⚠ too hot: a switching regulator, a lower input voltage or more copper"))
+            if not ok:
+                status = "warn"
+        else:
+            lines.append(f"{head} (its package sheds ~{limit:g} W, so ~{limit / drop * 1000:.0f} mA) -- declare "
+                         f"`currents: {{{nout}: …}}` to check it")
+    return lines, status
 
 
 def _polarity(x: _Ctx) -> list[str]:
@@ -940,6 +1016,11 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
         items.append(Item("sch.decoupling", "schematic", "Decoupling capacitors",
                           "Every power pin has its capacitor on the same net, close to the pin (100 nF within ~3 mm, "
                           "bulk capacitors near the regulator / module).", worst, dec))
+    heat, heat_status = _ldo_heat(x)
+    if heat:
+        items.append(Item("sch.ldo_heat", "schematic", "Linear regulator heat",
+                          "An LDO burns (Vin - Vout) x I as heat: the load current must stay within what its package "
+                          "can shed on this board's copper (SOT-23 ~0.4 W, SOT-223 ~1 W).", heat_status, heat))
     prot, short = _protection(x)
     if prot:
         items.append(Item("sch.protection", "schematic", "Protection at the connectors",

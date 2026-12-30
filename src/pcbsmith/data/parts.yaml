@@ -72,6 +72,7 @@ capacitor:
         "15pF": C1644     # C0G 50V
         "18pF": C1647     # C0G 50V
         "22pF": C1653     # C0G 50V
+        "33pF": C1663     # C0G 50V
         "1nF": C1588      # X7R 50V
         "10nF": C57112    # X7R 50V
         "100nF": C14663   # X7R 50V
@@ -268,7 +269,7 @@ crystal-12mhz:
   jlc: basic
   value: 12MHz
   pins: {X1: "1", X2: "3", GND: ["2", "4"]}
-  notes: Needs two load capacitors to GND (typically 15-22 pF).
+  notes: Needs two load capacitors to GND -- 2 x (20 pF load - ~4 pF stray) = 33 pF each.
 
 ch340c:
   kind: ic

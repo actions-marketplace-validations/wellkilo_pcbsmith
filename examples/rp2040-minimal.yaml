@@ -12,8 +12,8 @@ parts:
   U1: {part: rp2040}
   U2: {part: w25q128, near: U1.QSPI_SCLK}
   Y1: {part: crystal-12mhz, near: U1.XIN}
-  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps
-  C14: {part: capacitor, value: 22pF, near: Y1.X2}
+  C13: {part: capacitor, value: 33pF, near: Y1.X1}   # crystal load caps: 2 x (20 pF - ~4 pF stray)
+  C14: {part: capacitor, value: 33pF, near: Y1.X2}
   R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor
   J1: {part: usb-c-16p, edge: bottom}
   R1: {part: resistor, value: 5.1k, near: J1}

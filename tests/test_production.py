@@ -193,3 +193,24 @@ def test_protection(kicad_lib):
     lines = items["sch.protection"].details
     assert any(x.startswith("J3 ") and "feeds VBUS directly (U1)" in x for x in lines)
     assert not any(x.startswith("J2 ") for x in lines)  # the I2C header on the LDO's 3V3 brings it out
+
+
+def test_ldo_heat_and_crystal_load(kicad_lib):
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, GOOD)).items}
+    heat = items["sch.ldo_heat"]
+    assert heat.status == "check" and "5 V → 3.3 V drops 1.7 V" in heat.details[0] and "currents:" in heat.details[0]
+    hot = copy.deepcopy(GOOD)
+    hot["currents"] = {"3V3": 0.8}                                    # 1.36 W in a SOT-223
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, hot)).items}
+    assert items["sch.ldo_heat"].status == "warn" and "1.36 W" in items["sch.ldo_heat"].details[0]
+
+    xt = copy.deepcopy(GOOD)
+    xt["parts"].update({"Y1": {"part": "crystal-12mhz"}, "C8": {"part": "capacitor", "value": "22pF"},
+                        "C9": {"part": "capacitor", "value": "22pF"}})
+    xt["nets"].update({"XIN": ["Y1.1", "C8.1", "U2.SDO"], "XOUT": ["Y1.3", "C9.1", "U2.CSB"]})
+    xt["nets"]["GND"] += ["C8.2", "C9.2", "Y1.2", "Y1.4"]
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, xt)).items}
+    assert any("33 pF each would match" in x for x in items["layout.crystal.Y1"].details)
+    xt["parts"]["C8"]["value"] = xt["parts"]["C9"]["value"] = "33pF"
+    items = {i.id: i for i in build_sheet(_placed(kicad_lib, xt)).items}
+    assert any(x.startswith("load: ~20 pF for a 20 pF crystal ✓") for x in items["layout.crystal.Y1"].details)

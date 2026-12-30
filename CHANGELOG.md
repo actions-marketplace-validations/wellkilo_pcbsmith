@@ -19,6 +19,12 @@
   (screw terminals, barrel jacks, headers) -- a header that only brings a regulated rail out is left alone. A JST-PH
   battery connector gets the LiPo pack polarity warning (packs come wired either way round).
 
+- **Linear regulator heat** in the review: (Vin - Vout) per 100 mA for every LDO, the current its package can shed
+  (SOT-23 ~0.4 W, SOT-223 ~1 W), and with `currents:` on its output the actual watts -- too hot is flagged.
+- **Crystal load capacitors** in the review: the two caps in series plus ~4 pF of stray against the crystal's load
+  capacitance, with the value that would match. The 12 MHz crystal's note said 15-22 pF for a 20 pF crystal: it now
+  says 33 pF (new basic value, C1663), and the RP2040 example uses them.
+
 ### Agents and web
 - MCP tool `pcbsmith_jig` (12 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.
