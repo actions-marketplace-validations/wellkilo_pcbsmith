@@ -67,6 +67,10 @@
   JTAG, ISP -- whose pins reach a connector, test pads or a USB-UART bridge, and whether they work on a blank chip.
   A board no programmer can reach is flagged (an STM32F103 has no USB bootloader in ROM: without its SWD header or
   UART1 its first firmware cannot go in), and a missing SWD/JTAG header is noted for debugging.
+- **ESP32 strapping pins** in the design review (and so in `pcbsmith check`): an ESP32-C3/C6/H2 whose GPIO8 is not
+  pulled up (it must be high at reset for the download mode and has no pull of its own -- an LED to the rail is not
+  enough), an ESP32-S2/S3 with GPIO46 or GPIO45 pulled high, a classic ESP32 with GPIO12 (flash voltage) or GPIO2
+  pulled high.
 - The review's decoupling distances are fairer: an ESD array's VBUS pin (a clamp reference) is not asked for a
   capacitor, and a BGA's inner balls are measured with 3 mm more allowance (their capacitors sit at the edge or
   underneath). `pcbsmith doctor` says whether OpenSCAD is there for `pcbsmith case --stl`.
@@ -96,8 +100,9 @@
 
 ### Examples
 - `esp32c3-weather` (the flagship) now does what the review asks for: a USBLC6-2SC6 protects the USB data lines right
-  next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still
-  49 × 36 mm, DRC/ERC clean, the USB pair matched.
+  next to the connector, test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture, and a 10k
+  pull-up on IO8 (it drove only the status LED, which left the strapping pin at a level the chip may read as low:
+  the BOOT button could fail to start the download mode) -- still 49 × 36 mm, DRC/ERC clean, the USB pair matched.
 
 ### Agents and web
 - **`pcbsmith check --review`** runs the production review on the placement in about a second (scope and the items

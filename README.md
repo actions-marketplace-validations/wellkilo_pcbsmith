@@ -131,8 +131,8 @@ $ pcbsmith build examples/esp32c3-weather.yaml
   • exporting Gerbers, drill, BOM and CPL
   • rendering previews
   • writing the production review checklist
-✅ esp32c3-weather: 49×36 mm, 20 parts, DRC 0 errors / 0 unconnected, ERC 0 errors, 394.9 mm track, 16 vias
-   ✓ pair USB: 28.962/28.962 mm, skew 0 mm (max 0.5)
+✅ esp32c3-weather: 49×36 mm, 21 parts, DRC 0 errors / 0 unconnected, ERC 0 errors, 407.3 mm track, 22 vias
+   ✓ pair USB: 36.826/36.826 mm, skew 0 mm (max 0.5)
    kicad_pcb      build/esp32c3-weather/esp32c3-weather.kicad_pcb
    kicad_sch      build/esp32c3-weather/esp32c3-weather.kicad_sch
    schematic_pdf  build/esp32c3-weather/esp32c3-weather-schematic.pdf
@@ -145,7 +145,7 @@ $ pcbsmith build examples/esp32c3-weather.yaml
    review_html    build/esp32c3-weather/esp32c3-weather-review.html
    bringup        build/esp32c3-weather/esp32c3-weather-bringup.md
    scope          standard MCU board (ESP32-C3-WROOM-02-N4): the kind of board pcbsmith is made for
-   review         19 items, 0 need attention -- not signed off: open build/esp32c3-weather/esp32c3-weather-review.html
+   review         21 items, 0 need attention -- not signed off: open build/esp32c3-weather/esp32c3-weather-review.html
 ```
 
 <details><summary><b>Ordering at JLCPCB, step by step</b></summary>
@@ -285,7 +285,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`hex-led-tile`](https://github.com/wellkilo/pcbsmith/blob/main/examples/hex-led-tile.yaml) | 17 | 36.1×44 mm | 10 | 0 / 0 errors | 41 s | **hexagonal** `outline:`, tileable |
 | [`heart-badge`](https://github.com/wellkilo/pcbsmith/blob/main/examples/heart-badge.yaml) | 26 | 56×50.3 mm | 6 | 0 / 0 errors | 66 s | **heart** drawn as SVG path data, CR2032 on the back |
 | [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 19 | 0 / 0 errors | 46 s | TB6612FNG, screw terminals, tracks and vias sized for 2.4 A / 1.2 A (`currents:`) |
-| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 20 | 49×36 mm | 16 | 0 / 0 errors | 60 s | module + antenna keep-out, USB ESD protection, test pads on the back |
+| [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 21 | 49×36 mm | 22 | 0 / 0 errors | 49 s | module + antenna keep-out, USB ESD protection, test pads on the back |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 35×30 mm | 18 | 0 / 0 errors | 75 s | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 60 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
 | [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 18 | 0 / 0 errors | 79 s | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |

@@ -350,3 +350,17 @@ def test_preflight(kicad_lib, tmp_path):
     assert not pf.ok and titles["Board changed since the build"] == "stop" and titles["Not signed off"] == "stop"
     spec_path.unlink()                                                # the build folder moved elsewhere
     assert {c.title: c.status for c in preflight(tmp_path, live=False).checks}["Spec not found"] == "check"
+
+
+def test_esp32_strapping_pins(kicad_lib):
+    """GPIO8 of an ESP32-C3 must be high at reset for the download mode: an LED to 3V3 is not a pull-up."""
+    import yaml
+
+    from pcbsmith.review import review
+    spec = yaml.safe_load((ROOT / "examples" / "esp32c3-weather.yaml").read_text(encoding="utf-8"))
+    assert not any("strapping" in w for w in review(load_design(spec, kicad=kicad_lib)))
+    del spec["parts"]["R7"]
+    spec["nets"]["3V3"].remove("R7.1")
+    spec["nets"]["LED_K"].remove("R7.2")
+    warn = [w for w in review(load_design(spec, kicad=kicad_lib)) if "strapping" in w]
+    assert len(warn) == 1 and warn[0].startswith("review: U2.IO8 is a strapping pin")

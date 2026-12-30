@@ -65,6 +65,26 @@ def is_control_pin(name: str) -> bool:
     return bool(_CONTROL_PIN.match(name))
 
 
+# chip family -> strapping pins: (pin name pattern, the level it needs at reset, what goes wrong otherwise)
+_STRAPS = [
+    (r"esp32-?(c3|c5|c6|c61|h2)", [
+        (r"(IO|GPIO)8", "high", "is a strapping pin that must be high at reset for the download mode (BOOT button, "
+                                "USB flashing) and has no pull of its own -- add a 10k pull-up to 3V3 (an LED to the "
+                                "rail is not enough)"),
+    ]),
+    (r"esp32-?s[23]", [
+        (r"(IO|GPIO)46", "low", "is a strapping pin: pulled high, it blocks the download mode -- leave it low or open"),
+        (r"(IO|GPIO)45", "low", "sets the flash voltage at reset: pulled high, a 3.3 V flash will not boot -- leave it "
+                                "low or open"),
+    ]),
+    (r"esp32(?!-?[a-z]\d)", [
+        (r"(IO|GPIO)12|MTDI", "low", "sets the flash voltage at reset: pulled high, a 3.3 V flash module will not boot "
+                                     "-- leave it low or open (or burn the VDD_SDIO eFuse)"),
+        (r"(IO|GPIO)2", "low", "must be low or open at reset for the download mode -- no pull-up on it"),
+    ]),
+]
+
+
 def review(design: Design) -> list[str]:
     nets = design.nets
     comps = design.components
@@ -208,6 +228,23 @@ def review(design: Design) -> list[str]:
     if feeders and gnd is not None and not any(_kind(comps[ref]) in ("connector", "battery") for ref, _ in gnd.pins):
         out.append(f"review: {gnd.name} does not reach any connector or battery ({', '.join(sorted(feeders)[:4])}) "
                    f"-- without a ground return nothing on the board is powered")
+
+    # ESP32 strapping pins: read once at reset, they decide whether the chip can be flashed at all
+    for c in comps.values():
+        text = f"{c.part.key} {c.part.value} {c.part.description}"
+        rules = next((r for fam, r in _STRAPS if re.search(fam, text, re.I)), None)
+        if not rules:
+            continue
+        for pattern, want, why in rules:
+            pads = [p for n, ps in c.part.pins.items() if re.fullmatch(pattern, n, re.I) for p in ps]
+            nets_ = {net_of[(c.ref, p)] for p in pads if (c.ref, p) in net_of}
+            pin = next((n for n, ps in c.part.pins.items() if re.fullmatch(pattern, n, re.I)), pattern)
+            up = any(is_supply(n) or two_terminal_to(n, "resistor", is_supply) for n in nets_)
+            down = any(is_ground(n) or two_terminal_to(n, "resistor", is_ground) for n in nets_)
+            if want == "high" and not up:
+                out.append(f"review: {c.ref}.{pin} {why}")
+            elif want == "low" and up and not down:
+                out.append(f"review: {c.ref}.{pin} {why}")
 
     # LED straight across a supply
     for c in comps.values():

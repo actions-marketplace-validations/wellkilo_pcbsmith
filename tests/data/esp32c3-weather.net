@@ -2,7 +2,7 @@
 	(version "E")
 	(design
 		(source "/data/dh/sips/pcbsmith/build/esp32c3-weather/esp32c3-weather.kicad_sch")
-		(date "2026-12-30T15:05:49")
+		(date "2026-12-30T17:53:06")
 		(tool "Eeschema 10.0.9")
 		(sheet
 			(number "1")
@@ -1125,6 +1125,66 @@
 				(tstamps "/")
 			)
 			(tstamps "bb521351-853b-544b-9c0b-90f89f96b037")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "R7")
+			(value "10k")
+			(footprint "Resistor_SMD:R_0603_1608Metric")
+			(description "Thick-film chip resistor, ±1%, 100 mW")
+			(fields
+				(field
+					(name "LCSC") "C25804")
+				(field
+					(name "Footprint") "Resistor_SMD:R_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Thick-film chip resistor, ±1%, 100 mW")
+			)
+			(libsource
+				(lib "Device")
+				(part "R")
+				(description "Resistor")
+			)
+			(property
+				(name "LCSC")
+				(value "C25804")
+			)
+			(property
+				(name "Sheetname")
+				(value "esp32c3-weather")
+			)
+			(property
+				(name "Sheetfile")
+				(value "esp32c3-weather.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "R res resistor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "R_*")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "82a19a5a-49d0-546d-8c2b-ab595307e608")
 			(units
 				(unit
 					(name "A")
@@ -2525,6 +2585,11 @@
 				(pintype "passive")
 			)
 			(node
+				(ref "R7")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
 				(ref "U2")
 				(pin "7")
 				(pinfunction "IO8_7")
@@ -2698,6 +2763,11 @@
 			)
 			(node
 				(ref "R6")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "R7")
 				(pin "1")
 				(pintype "passive")
 			)
