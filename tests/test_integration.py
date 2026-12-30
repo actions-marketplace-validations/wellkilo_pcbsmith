@@ -15,7 +15,7 @@ from .conftest import tiny_spec
 
 @pytest.mark.kicad
 def test_build_tiny_board(kicad_lib, have_backend, tmp_out):
-    rep = build(tiny_spec(), BuildOptions(out_dir=tmp_out, render_quality="basic"))
+    rep = build(tiny_spec(), BuildOptions(out_dir=tmp_out, render_quality="basic", case=True))
     assert rep.ok, rep.to_json()
     assert rep.routing["unrouted"] == 0 and rep.drc["errors"] == 0 and rep.drc["unconnected"] == 0
     names = zipfile.ZipFile(tmp_out / rep.outputs["gerbers_zip"]).namelist()
@@ -27,6 +27,7 @@ def test_build_tiny_board(kicad_lib, have_backend, tmp_out):
     assert json.loads((tmp_out / "report.json").read_text())["ok"] is True
     case = write_case(tmp_out)                              # the enclosure, from KiCad's GLB of the board
     assert case["openings"] == [] and case["lid_slots"] == ["J1"] and case["lid_holes"] == ["D1"]
+    assert rep.outputs["case_scad"] == "tiny-case.scad"
     assert "module lid()" in (tmp_out / "tiny-case.scad").read_text(encoding="utf-8")
     assert not list(tmp_out.glob("*.glb"))
 

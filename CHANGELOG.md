@@ -10,7 +10,7 @@
   the walls, with holes over push buttons, light holes over LEDs, slots over vertical pin headers and posts that hold
   the board down. Heights follow the tallest part above and the deepest below; wall, gap, clearance and every hole
   are variables at the top of the file. `--stl` exports base and lid with OpenSCAD (local or its Docker image); MCP
-  tool `pcbsmith_case`.
+  tool `pcbsmith_case`; `pcbsmith build --case` writes it with every build.
 - **Test pads**: `test_points: [3V3, VBUS, GND, SDA]` (or `{nets: [...], side: bottom, size: 1.5}`) puts a bare test
   pad on each net -- for the probes of the bring-up and the pogo pins of a production test fixture; on the back they
   suit a bed of nails. Nothing to buy or assemble (left out of the BOM and the placement file); the silkscreen names

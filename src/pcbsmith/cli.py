@@ -61,7 +61,7 @@ def cmd_build(a) -> int:
                         render=not a.no_render, zones=not a.no_pour, passes=a.passes,
                         render_quality=a.quality, kicad_mode=a.kicad, kicad_major=a.kicad_format,
                         schematic=not a.no_schematic, optimize_routes=a.effort != "fast",
-                        step=not a.no_step, review=not a.no_review)
+                        step=not a.no_step, review=not a.no_review, case=a.case)
     log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
     spec = a.spec
     try:
@@ -745,6 +745,8 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--kicad", choices=["local", "docker"], help="force kicad-cli mode")
     b.add_argument("--kicad-format", type=int, choices=[9, 10], help="board file format to write")
     b.add_argument("--no-step", action="store_true", help="skip the STEP model (3D, for the enclosure)")
+    b.add_argument("--case", action="store_true", help="also write a 3D-printable enclosure (<name>-case.scad, "
+                                                       "see `pcbsmith case`)")
     b.add_argument("--no-review", action="store_true",
                    help="skip the production review checklist, polarity map and bring-up plan")
     b.add_argument("--json", action="store_true", help="machine-readable report on stdout")

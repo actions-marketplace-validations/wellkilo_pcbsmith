@@ -46,6 +46,7 @@ class BuildOptions:
     clean: bool = True
     step: bool = True                   # STEP model of the assembled board (enclosure design)
     review: bool = True                 # production review checklist, polarity map, bring-up plan
+    case: bool = False                  # a 3D-printable enclosure (OpenSCAD) from the parts' 3D models
 
 
 @dataclass
@@ -448,6 +449,14 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                         report.warnings.append(f"STEP model: some 3D models are missing from it ({problems[0][:120]})")
                 except RuntimeError as e:
                     report.warnings.append(f"STEP export failed: {str(e)[:160]}")
+            if opt.case:    # a case to print, measured from the parts' 3D models
+                try:
+                    from .case import write_case
+                    res = write_case(board_path)
+                    outputs["case_scad"] = Path(res["scad"]).name
+                    report.warnings += [f"case: {n}" for n in res["notes"]]
+                except (RuntimeError, ValueError, OSError) as e:
+                    report.warnings.append(f"case failed: {str(e)[:160]}")
             try:            # assembly drawing(s): which part goes where, for the parts you solder yourself
                 cli.assembly_pdf(board_path, out / f"{design.name}-assembly.pdf")
                 outputs["assembly_pdf"] = f"{design.name}-assembly.pdf"

@@ -281,7 +281,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 
 | 命令 | 作用 |
 |---|---|
-| `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、STEP、渲染图、审查清单和上电调试步骤、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`） |
+| `pcbsmith build SPEC` | 完整流程，输出 KiCad 原理图和 PCB、原理图 PDF、Gerber 压缩包、BOM、CPL、STEP、渲染图、审查清单和上电调试步骤、`report.json`/`report.md`（加 `--layers 4` 直接改成四层板试试，调试时加 `--effort fast`，加 `--case` 同时生成外壳） |
 | `pcbsmith fab BUILD_DIR` | 在 KiCad 里改过板子之后：直接从当前的板子做 DRC/ERC、Gerber、BOM、CPL、STEP、渲染图和审查清单，不重新布局布线，并列出在 KiCad 里改了什么 |
 | `pcbsmith case BUILD_DIR` | 按元件的 KiCad 3D 模型生成可 3D 打印的外壳（OpenSCAD；`--stl` 导出底壳和盖子）：板边接插件开口、螺丝柱、按键和 LED 开孔的盖子 |
 | `pcbsmith jig BUILD_DIR` | 给带 `test_points:` 的板子生成顶针测试治具的规格（测试点下的顶针、定位孔、接测试设备的排针） |
