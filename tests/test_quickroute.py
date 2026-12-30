@@ -37,3 +37,13 @@ def test_playground_route(kicad_lib: KiCadLibrary):
     assert "(segment" in r["kicad_pcb"] and "<polyline" in r["svg"]
     r0 = json.loads(run(text))
     assert r0["stats"]["routing"] is None and "(segment" not in r0["kicad_pcb"]
+
+
+def test_quick_route_four_layers_fans_out_planes(kicad_lib: KiCadLibrary):
+    """On 4 layers the plane nets are not routed as tracks: each surface pad gets its own via."""
+    d, q = _routed(kicad_lib, "esp32s3-4layer")
+    assert q.failed == [] and set(q.skipped) >= {"GND"}
+    assert q.pour_joined > 10 and q.pour_left == 0
+    gnd_vias = [v for v in q.vias if v.net == "GND"]
+    assert len(gnd_vias) >= 5
+    assert clearance_violations(d, q.tracks, q.vias) == []

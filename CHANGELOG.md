@@ -100,9 +100,9 @@
   neck-down at fine-pitch pads, netclass clearances to pads, tracks and the board edge, an exact clearance
   check at the end) -- a preview of how the board routes, downloadable as a routed KiCad board. On 2 layers
   ground is routed too, last and best effort (the pour joins the rest); on 4/6 layers every surface pad
-  of a plane's net gets its own fan-out via. Boards it routes completely come
-  out DRC-clean in KiCad (checked on the USB-C LED, ESP32-C3, 4-layer ESP32-S3, CH340C, heart and ring examples); the CLI
-  still routes with Freerouting and checks with KiCad DRC.
+  of a plane's net gets its own fan-out via. Boards it routes completely come out DRC-clean in KiCad
+  (checked on the USB-C LED, ESP32-C3, 4-layer ESP32-S3, CH340C, heart and ring examples); the CLI still
+  routes with Freerouting and checks with KiCad DRC.
 - **Playground** (docs/playground): pcbsmith itself runs in the browser (Pyodide) with the KiCad
   footprints/symbols of the curated parts — validation, placement, an SVG preview with ratsnest and
   keep-outs, an unrouted KiCad board to download, shareable links. **Describe it**: type what the
