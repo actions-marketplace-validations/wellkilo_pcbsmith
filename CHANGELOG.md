@@ -9,6 +9,10 @@
   browser router too). KiCad gets a net class per width, so its router keeps it when the board is edited. The review
   checks each path against its current: the width it runs at (necks at the pads reported apart) and its vias -- one
   0.3 mm via carries ~0.9 A, and it says how many to put side by side. The motor-driver example declares its currents.
+- **Parallel vias**: where a net with a declared current changes layer through a via that cannot carry it, more vias
+  go right beside it, joined on both layers by full-width links -- only where every clearance holds, off pads and
+  keep-outs (the motor driver: 6 added, VM now changes layer through 3 vias); a place without room is reported and
+  flagged by the review, which counts vias side by side as one layer change.
 - **High-voltage clearance**: nets above 30 V -- from the name (`VIN_48V`, `+48V`) or `voltages: {HV: 48}` -- keep the
   IPC-2221B clearance for bare outer conductors around their copper (31-150 V 0.6 mm, up to 300 V 1.25 mm, 500 V
   2.5 mm): in the router, and in KiCad's DRC through custom rules (a part's own pads keep its package spacing). The

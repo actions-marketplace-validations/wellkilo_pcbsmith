@@ -13,14 +13,15 @@ from collections import defaultdict
 from .board import Track, Via
 from .spec import Design
 
-__all__ = ["clearance_violations", "nudge_apart"]
+__all__ = ["clearance_violations", "nudge_apart", "parallel_vias"]
 
 
 def _net_clearance(design: Design, net: str) -> float:
     r = design.rules
     n = design.nets.get(net)
     klass = n.klass if n is not None else "Default"
-    return {"Fine": r.fine_clearance, "Diff": r.diff_gap}.get(klass, r.clearance)
+    base = {"Fine": r.fine_clearance, "Diff": r.diff_gap}.get(klass, r.clearance)
+    return max(base, n.clearance) if n is not None and n.clearance else base
 
 
 def _pt_seg(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
@@ -211,3 +212,80 @@ def nudge_apart(design: Design, tracks: list[Track], vias: list[Via], tol: float
         if not progress:
             break
     return start - len(viols)
+
+
+def _inside(design: Design, x: float, y: float, r: float) -> bool:
+    """A via of radius ``r`` at (x, y) keeps the edge clearance, stays off cut-outs and keep-outs."""
+    from .geometry import box_hits_cutout, box_in_polygon, point_in_polygon, to_board
+    b = design.board
+    e = design.rules.edge_clearance + r
+    box = (x - r, y - r, x + r, y + r)
+    if b.shape == "round":
+        if math.hypot(x - b.width / 2, y - b.width / 2) > b.width / 2 - e:
+            return False
+    elif b.shape == "polygon":
+        if not box_in_polygon(box, b.outline, design.rules.edge_clearance):
+            return False
+    elif not (e <= x <= b.width - e and e <= y <= b.height - e):
+        return False
+    if any(box_hits_cutout(box, cut, design.rules.edge_clearance) for cut in b.cutouts):
+        return False
+    for c in design.components.values():
+        for _layers, poly in c.footprint.keepouts:
+            pts = [to_board(px, py, c.x, c.y, c.rot, c.bottom) for px, py in poly]
+            if point_in_polygon(x, y, pts) or any(_pt_seg(x, y, *a, *q) < r for a, q in zip(pts, pts[1:] + pts[:1])):
+                return False
+    return True
+
+
+def parallel_vias(design: Design, tracks: list[Track], vias: list[Via]) -> tuple[int, list[str]]:
+    """Nets with a declared current (`currents:`): where they change layer through a via that cannot
+    carry it (IPC-2221: a 0.3 mm via ~0.9 A), add vias right beside it, joined to it on both layers by
+    short pieces of track -- only where that keeps every clearance and stays off pads. Changes
+    ``tracks`` and ``vias`` in place; returns (vias added, notes for the places with no room)."""
+    from .scope import track_current
+    added, notes = 0, []
+    if not any(n.current for n in design.nets.values()):
+        return 0, []
+    r = design.rules
+    pads = _pad_items(design)
+    base = len(clearance_violations(design, tracks, vias))
+    for net in sorted((n for n in design.nets.values() if n.current and not n.is_ground), key=lambda n: n.name):
+        for v in [v for v in vias if v.net == net.name]:
+            per = track_current(math.pi * v.drill, copper_um=25.0, inner=True)
+            need = math.ceil(net.current / per - 1e-9)
+            near = [o for o in vias if o.net == net.name and math.hypot(o.x - v.x, o.y - v.y) < 2.5 * v.diameter]
+            if len(near) >= need:
+                continue
+            layers = sorted({t.layer for t in tracks if t.net == net.name and len(t.points) >= 2 and
+                             any(math.hypot(p[0] - v.x, p[1] - v.y) < 0.01 for p in (t.points[0], t.points[-1]))})
+            if len(layers) < 2:                 # it joins a pour or a plane, not two tracks: leave it
+                continue
+            w = net.width or r.power_track           # the link between vias is part of the current path
+            for _ in range(need - len(near)):
+                spot = None
+                for dist in (v.diameter + _net_clearance(design, net.name) + 0.05, 1.5 * v.diameter + 0.4):
+                    for k in range(12):
+                        a = math.radians(30 * k)
+                        cx, cy = round(v.x + dist * math.cos(a), 4), round(v.y + dist * math.sin(a), 4)
+                        if not _inside(design, cx, cy, v.diameter / 2):
+                            continue
+                        # never on a pad (solder would wick into the hole), of any net
+                        if any(lay in layers and _pt_seg(cx, cy, *pa, *pb) < v.diameter / 2 + hw + 0.05
+                               for lay, _n, pa, pb, hw, _l, _o in pads):
+                            continue
+                        new_v = Via(net.name, cx, cy, v.diameter, v.drill, v.layers)
+                        stubs = [Track(net.name, lay, w, [(v.x, v.y), (cx, cy)]) for lay in layers]
+                        if len(clearance_violations(design, tracks + stubs, vias + [new_v])) > base:
+                            continue
+                        spot = (new_v, stubs)
+                        break
+                    if spot:
+                        break
+                if spot is None:
+                    notes.append(f"{net.name}: no room for another via beside ({v.x:.1f}, {v.y:.1f})")
+                    break
+                vias.append(spot[0])
+                tracks.extend(spot[1])
+                added += 1
+    return added, notes

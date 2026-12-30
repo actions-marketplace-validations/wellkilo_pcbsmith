@@ -68,3 +68,19 @@ def test_review_checks_the_copper(kicad_lib):
     assert items["layout.hv"].details == ["VIN_48V: 48 V → 0.6 mm to other copper"]
     ok = [Track("VIN_48V", "F.Cu", 0.8, [(j1.x, j1.y), (r1.x, r1.y)])]
     assert {i.id: i for i in build_sheet(d, ok, []).items}["layout.current"].status == "check"
+
+
+def test_parallel_vias(kicad_lib):
+    from pcbsmith.routecheck import clearance_violations, parallel_vias
+    d = load_design({**SPEC, "currents": {"VIN_48V": 2}}, kicad=kicad_lib)
+    place(d)
+    j1, r1 = d.components["J1"], d.components["R1"]
+    mid = ((j1.x + r1.x) / 2, d.board.height / 2)
+    tracks = [Track("VIN_48V", "F.Cu", 0.9, [(j1.x, j1.y), mid]), Track("VIN_48V", "B.Cu", 0.9, [mid, (r1.x, r1.y)])]
+    vias = [Via("VIN_48V", mid[0], mid[1], 0.6, 0.3)]
+    added, notes = parallel_vias(d, tracks, vias)
+    assert added == 2 and not notes and len(vias) == 3          # 2 A over ~0.9 A vias: three side by side
+    assert all(t.width == d.nets["VIN_48V"].width == 0.8 for t in tracks[2:])   # links as wide as the net
+    assert not clearance_violations(d, tracks, vias)
+    items = {i.id: i for i in build_sheet(d, tracks, vias).items}
+    assert any("3+ side by side" in x and "✓" in x for x in items["layout.current"].details)

@@ -397,14 +397,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 47.0,
    "layers": 2,
    "height": 51.0,
-   "vias": 13,
-   "track": 280.7,
+   "vias": 19,
+   "track": 290.9,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 36
+   "seconds": 38
   },
   "views": {
    "iso": {
@@ -415,7 +415,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1306
+    "h": 1305
    },
    "3d": {
     "src": "assets/glb/motor-driver.glb"

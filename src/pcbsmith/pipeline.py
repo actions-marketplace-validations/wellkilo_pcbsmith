@@ -20,7 +20,7 @@ from .kicadlib import KiCadLibrary
 from .pairroute import route_pairs
 from .parts import PartLibrary
 from .placement import add_mounting_holes, place
-from .routecheck import clearance_violations, nudge_apart
+from .routecheck import clearance_violations, nudge_apart, parallel_vias
 from .router import Freerouting
 from .schematic import write_schematic
 from .scope import assess
@@ -344,6 +344,14 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             for g in group_results:
                 if not g.ok:
                     report.warnings.append(f"length group {g.name}: skew {g.skew:.2f} mm > {g.max_skew:g} mm ({g.note})")
+    if tracks and any(n.current for n in design.nets.values()):
+        # a current-carrying net changing layer through one small via: put more beside it where there is room
+        added, notes = parallel_vias(design, tracks, vias)
+        if added:
+            log(f"added {added} via(s) beside the vias of current-carrying nets")
+            report.routing.update({"parallel_vias": added, "vias": len(vias),
+                                   "track_length_mm": round(track_length(tracks), 1)})
+        report.warnings += notes
     # KiCad re-checks the matching: skew rules for every pair the user asked for, and for detected
     # pairs that we managed to match (a detected pair that could not be matched is only a warning)
     write_rules(design, out / f"{design.name}.kicad_dru",

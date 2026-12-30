@@ -488,10 +488,15 @@ def _currents(x: _Ctx) -> tuple[list[str], str]:
         if vs:
             via = min(vs, key=lambda v: v.drill)
             per = track_current(math.pi * via.drill, copper_um=25.0, inner=True)   # barrel ~ inner conductor
-            parts.append(f"{len(vs)} via(s) ≈ {per:.1f} A each")
-            if net.current is not None and per + 1e-6 < net.current:
-                parts[-1] += (f"  ⚠ where the {net.current:g} A path changes layer, use "
-                              f"{math.ceil(net.current / per)} vias side by side")
+            groups = _via_groups(vs)                 # vias side by side share the current
+            weakest = min(len(g) for g in groups)
+            parts.append(f"{len(vs)} via(s) ≈ {per:.1f} A each" +
+                         (f", {weakest}+ side by side at each layer change" if weakest > 1 else ""))
+            if net.current is not None and weakest * per + 1e-6 < net.current:
+                need = math.ceil(net.current / per - 1e-9)
+                short = sum(1 for g in groups if len(g) < need)
+                parts[-1] += (f"  ⚠ where the {net.current:g} A path changes layer, use {need} vias side by side "
+                              f"({short} place(s) have fewer)")
                 bad = True
         lines.append(f"{n}: " + "; ".join(parts) + ("" if bad or net.current is None else "  ✓"))
         if bad:
@@ -499,6 +504,17 @@ def _currents(x: _Ctx) -> tuple[list[str], str]:
     lines.append("(IPC-2221 estimates: 1 oz copper, +10 °C; declare currents with `currents: {NET: amps}` to size the "
                  "tracks)")
     return lines, worst
+
+
+def _via_groups(vias) -> list[list]:
+    """Vias of one net grouped by proximity (within 2.5 diameters): the places where it changes layer."""
+    groups: list[list] = []
+    for v in vias:
+        hit = [g for g in groups if any(math.hypot(o.x - v.x, o.y - v.y) < 2.5 * max(o.diameter, v.diameter)
+                                        for o in g)]
+        merged = [v] + [o for g in hit for o in g]
+        groups = [g for g in groups if g not in hit] + [merged]
+    return groups
 
 
 def _crystals(x: _Ctx) -> list[Item]:

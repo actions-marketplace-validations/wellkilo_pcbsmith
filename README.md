@@ -209,7 +209,8 @@ reviewed design. Each build helps the person who signs it off:
   records the toolchain: pcbsmith, the KiCad image digest, Freerouting's hash and the spec's hash.
 * **Copper for the current, space for the voltage**: `currents: {VM: 2.4, MOTA1: 1.2}` sizes those tracks
   (IPC-2221, +10 °C: 1 A → 0.35 mm, 3 A → 1.4 mm), keeps them on the outer layers and narrows them only right at
-  fine-pitch pads; the review then checks each path's width and vias (one 0.3 mm via carries ~0.9 A). Nets above
+  fine-pitch pads; where such a net changes layer, more vias go side by side (one 0.3 mm via carries ~0.9 A), and
+  the review checks each path's width and vias. Nets above
   30 V — named like `VIN_48V`, or `voltages: {HV: 48}` — keep the IPC-2221B clearance around their copper (0.6 mm
   up to 150 V), enforced by KiCad's DRC.
 * **First boards**: order 5 and have 2 assembled, then bring them up with `<name>-bringup.md` — what to
@@ -249,7 +250,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`ws2812-ring`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ws2812-ring.yaml) | 26 | 50×50 mm | 26 | 0 / 0 errors | 71 s | **round board** with a centre hole, 12 LEDs |
 | [`hex-led-tile`](https://github.com/wellkilo/pcbsmith/blob/main/examples/hex-led-tile.yaml) | 17 | 36.1×44 mm | 10 | 0 / 0 errors | 71 s | **hexagonal** `outline:`, tileable |
 | [`heart-badge`](https://github.com/wellkilo/pcbsmith/blob/main/examples/heart-badge.yaml) | 26 | 56×50.3 mm | 6 | 0 / 0 errors | 58 s | **heart** drawn as SVG path data, CR2032 on the back |
-| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 13 | 0 / 0 errors | 36 s | TB6612FNG, screw terminals, tracks sized for 2.4 A / 1.2 A (`currents:`) |
+| [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 19 | 0 / 0 errors | 38 s | TB6612FNG, screw terminals, tracks and vias sized for 2.4 A / 1.2 A (`currents:`) |
 | [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 19 | 49×36 mm | 15 | 0 / 0 errors | 76 s | module + antenna keep-out |
 | [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 35×30 mm | 20 | 0 / 0 errors | 1.7 min | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 88 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |

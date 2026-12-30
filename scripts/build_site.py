@@ -319,11 +319,17 @@ def fab_zip(key: str, dest: Path) -> Path | None:
         info.external_attr = 0o644 << 16
         z.writestr(info, data)
 
+    entries = [("README.txt", readme.encode())] + [(f.name, f.read_bytes()) for f in files if f.is_file()]
+    if dest.is_file():                       # same files: keep the zip as it is (no churn in git)
+        try:
+            with zipfile.ZipFile(dest) as old:
+                if [(i.filename, old.read(i)) for i in old.infolist()] == entries:
+                    return dest
+        except (zipfile.BadZipFile, OSError):
+            pass
     with zipfile.ZipFile(dest, "w") as z:
-        add(z, "README.txt", readme.encode())
-        for f in files:
-            if f.is_file():
-                add(z, f.name, f.read_bytes())
+        for name, data in entries:
+            add(z, name, data)
     return dest
 
 
