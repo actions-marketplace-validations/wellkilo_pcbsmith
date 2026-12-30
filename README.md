@@ -186,7 +186,8 @@ reviewed design. Each build helps the person who signs it off:
   with what pcbsmith found and measured — the power tree (source → regulator → rail, loads and capacitors),
   every pull-up/down and its value, the reset/enable/boot circuits, the distance from each power pin to
   its capacitor, each LED's current, each LDO's heat, the crystal's load capacitors, ESD and reverse-polarity
-  protection at the connectors, the current the power copper carries, crystal and antenna areas, every polarised part,
+  protection at the connectors, the I2C addresses, how the firmware gets in (USB, UART, SWD, JTAG, ISP),
+  the current the power copper carries, crystal and antenna areas, every polarised part,
   holes and connector positions, pin maps of parts that did not come from pcbsmith's checked library,
   LCSC-imported footprints and the parts to compare in the fab's SMT preview. Tick each item, then:
 

@@ -39,6 +39,11 @@
   next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still
   49 × 36 mm, DRC/ERC clean, the USB pair matched.
 
+- **Getting the firmware in** in the review: for each MCU and CPLD, the routes firmware can take -- USB, UART, SWD,
+  JTAG, ISP -- whose pins reach a connector, test pads or a USB-UART bridge, and whether they work on a blank chip.
+  A board no programmer can reach is flagged (an STM32F103 has no USB bootloader in ROM: without its SWD header or
+  UART1 its first firmware cannot go in), and a missing SWD/JTAG header is noted for debugging.
+
 - **Where JLCPCB's order number goes**: `board: {order_number: true}` puts `JLCJLCJLCJLC` on the bottom silkscreen
   (`top` for the front) in a free spot -- clear of pads, parts, labels and the board text -- and the ordering steps say
   to pick *Order Number (Specify Position)*, so the number lands there and not across the front.

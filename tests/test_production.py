@@ -10,6 +10,8 @@ from pcbsmith.scope import assess, net_voltage, track_current
 from pcbsmith.signoff import sign, verify
 from pcbsmith.spec import load_design
 
+from .conftest import ROOT
+
 GOOD = {
     "name": "prod",
     "parts": {
@@ -263,3 +265,28 @@ def test_i2c_addresses(kicad_lib):
     items = {i.id: i for i in build_sheet(_placed(kicad_lib, two)).items}
     i2c = items["sch.i2c"]
     assert i2c.status == "warn" and any("U3 and U4 all answer to 0x68" in x for x in i2c.details)
+
+
+def test_programming_access(kicad_lib):
+    """Each MCU needs a way in for its first firmware: the STM32F103 has no USB bootloader in ROM, so
+    without its SWD header (or UART1) the board cannot be programmed."""
+    import yaml
+
+    from pcbsmith.checklist import _Ctx, _programming
+    spec = yaml.safe_load((ROOT / "examples" / "stm32f103-usb.yaml").read_text(encoding="utf-8"))
+    lines, stuck = _programming(_Ctx(load_design(spec, kicad=kicad_lib), [], []))
+    assert not stuck and lines[0].startswith("U1 STM32F103C8T6: SWD at J2 ✓; USB at J1 ✓ (once a USB bootloader")
+    spec["nets"]["SWDIO"] = ["U1.SWDIO"]
+    spec["nets"]["SWCLK"] = ["U1.SWCLK"]
+    spec["nets"]["GND"].remove("J2.4")
+    spec["nets"]["3V3"].remove("J2.1")
+    del spec["parts"]["J2"]
+    d = load_design(spec, kicad=kicad_lib)
+    lines, stuck = _programming(_Ctx(d, [], []))
+    assert stuck == ["U1"] and "SWD (SWDIO, SWCLK) or UART (PA9, PA10)" in lines[0], lines
+    place(d)
+    item = {i.id: i for i in build_sheet(d).items}["sch.programming"]
+    assert item.status == "warn"
+    rp = yaml.safe_load((ROOT / "examples" / "rp2040-minimal.yaml").read_text(encoding="utf-8"))
+    lines, stuck = _programming(_Ctx(load_design(rp, kicad=kicad_lib), [], []))
+    assert lines == ["U1 RP2040: USB at J1 ✓; SWD at J2 ✓"]

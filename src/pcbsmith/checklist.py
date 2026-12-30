@@ -472,6 +472,83 @@ def _protection(x: _Ctx) -> tuple[list[str], list[str]]:
     return lines, short
 
 
+# ----------------------------------------------------------------------------- programming access
+
+_USB_M, _USB_P = r"USB_?D[MN-]|D-|DM|DN", r"USB_?D[P+]|D\+|DP"
+_JTAG = {"JTAG": ("TCK", "TMS", "TDI", "TDO")}
+# chip family -> the ways firmware gets in (route -> pin name patterns, all of which must reach the outside),
+# and the routes that work on a blank chip -- a debug port or a ROM bootloader, for some chips of the family only
+_FLASH = [
+    (r"stm32|gd32|ch32v[23]|ch32f", {"SWD": ("SWDIO|PA13", "SWCLK|PA14"), "USB": (_USB_M + "|PA11", _USB_P + "|PA12"),
+                                    "UART": ("PA9(/.*)?", "PA10(/.*)?")},
+     {"SWD": None, "UART": None, "USB": r"stm32(f0[47]|f2|f4|f7|h7|l4|l5|g0b|g0c|g4|u5)|ch32v[23]"}),
+    (r"ch32v00", {"SWIO": ("SWIO|PD1",)}, {"SWIO": None}),
+    (r"atmega\d+u\d", {"USB": (_USB_M, _USB_P), "ISP": ("PB1", "PB2", "PB3", "RESET")}, {"USB": None, "ISP": None}),
+    (r"atmega(8|48|88|168|328)", {"ISP": ("PB3", "PB4", "PB5", "RESET(/.*)?")}, {"ISP": None}),
+    (r"rp2040|rp2350", {"USB": (_USB_M, _USB_P), "SWD": ("SWDIO", "SWCLK")}, {"USB": None, "SWD": None}),
+    (r"esp32", {"USB": (_USB_M, _USB_P), "UART": (r"(U0)?TXD0?|IO\d+/TXD", r"(U0)?RXD0?|IO\d+/RXD")},
+     {"UART": None, "USB": r"esp32-?(s2|s3|c3|c5|c6|h2|p4)"}),
+    (r"\bepm\d|max ?ii|cpld|fpga|ice40|gw[12]n|lfe5", _JTAG, {"JTAG": None}),
+    (r"mcu|microcontroller|cortex|risc-?v", {"SWD": ("SWDIO", "SWCLK"), "UPDI": ("UPDI",), **_JTAG},
+     {"SWD": None, "UPDI": None, "JTAG": None}),
+]
+_BRIDGE = re.compile(r"(usb.{0,12}(uart|serial)|ch34\d|cp210|ft232)", re.I)
+
+
+def _outside(x: _Ctx, net: str, ref: str) -> list[str]:
+    """Connectors, test pads and USB-UART bridges on ``net`` or one series resistor away from it."""
+    nets = [net]
+    for r, p in x.nets[net].pins:
+        if r != ref and x.kind(r) in ("resistor", "ferrite") and len(x.pads_of.get(r, [])) == 2:
+            nets += [n for n in x.other_nets(r, p) if n and n != net and not x.supply(n) and not x.ground(n)]
+    return sorted({r for n in nets for r, _ in x.nets[n].pins if r != ref and (
+        x.kind(r) in ("connector", "testpoint") or _BRIDGE.search(f"{x.comps[r].part.description} "
+                                                                 f"{x.comps[r].part.value}"))})
+
+
+def _programming(x: _Ctx) -> tuple[list[str], list[str]]:
+    """(lines, chips with no way in): for each MCU / CPLD the routes firmware can take -- USB, UART, SWD,
+    JTAG, ISP -- whose pins all reach a connector, test pads or a USB-UART bridge."""
+    lines, stuck = [], []
+    for c in sorted(x.comps.values(), key=lambda c: c.ref):
+        if x.kind(c.ref) not in ("ic", "module", "part"):
+            continue
+        text = f"{c.part.key} {c.part.value} {c.part.description}"
+        fam = next(((routes, blank) for family, routes, blank in _FLASH if re.search(family, text, re.I)), None)
+        if fam is None:
+            continue
+        routes, blank = fam
+        found, missing = [], []
+        for route, patterns in routes.items():
+            groups = [[(n, p) for n, pads in c.part.pins.items() if re.fullmatch(pat, n, re.I) for p in pads]
+                      for pat in patterns]
+            if not all(groups):
+                continue                              # the chip does not have that interface
+            names = [next((n for n, _ in g if not n.isdigit()), g[0][0]) for g in groups]
+            reach = [{r for _, p in g if (n := x.net(c.ref, p)) for r in _outside(x, n, c.ref)} for g in groups]
+            on_blank = route in blank and (blank[route] is None or bool(re.search(blank[route], text, re.I)))
+            if all(reach):
+                found.append((route, sorted(set().union(*reach)), on_blank))
+            else:
+                missing.append((route, names, on_blank))
+        if not found and not missing:
+            continue
+        say = [f"{route} at {', '.join(at)} ✓" + ("" if first else f" (once a {route} bootloader is flashed: the "
+                                                                 f"chip has none in ROM)") for route, at, first in found]
+        if not any(first for *_, first in found):
+            need = [f"{route} ({', '.join(names)})" for route, names, first in missing if first]
+            lines.append(f"⚠ {x.desc(c)}: no way in for the first firmware -- bring "
+                         f"{' or '.join(need) or 'its programming pins'} and GND to a header or test pads"
+                         + (f"; {'; '.join(say)}" if say else ""))
+            stuck.append(c.ref)
+            continue
+        debug = [f"{route} ({', '.join(names)})" for route, names, _ in missing if route in ("SWD", "SWIO", "JTAG")]
+        lines.append(f"{x.desc(c)}: {'; '.join(say)}" + (f"; {', '.join(debug)} not brought out -- test pads or a "
+                                                         f"header let a probe debug it and recover a bad flash"
+                                                         if debug else ""))
+    return lines, stuck
+
+
 def _pin_maps(x: _Ctx) -> list[Item]:
     items = []
     for c in sorted(x.comps.values(), key=lambda c: c.ref):
@@ -1183,6 +1260,12 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
                           "What reaches the board from outside is protected where it needs to be: ESD diodes on data "
                           "lines that a person plugs in, reverse-polarity protection on supplies and batteries that "
                           "can be connected the wrong way round (a keyed connector does not need it).", "check", prot))
+    prog, stuck = _programming(x)
+    if prog:
+        items.append(Item("sch.programming", "schematic", "Getting the firmware in",
+                          "Every chip that runs firmware can get it on a blank board: its ROM bootloader (USB, UART) or "
+                          "a debug port (SWD, JTAG, ISP) reaches a connector, test pads or a USB-UART bridge -- check "
+                          "against the programmer you will use.", "warn" if stuck else "ok", prog))
     items += _pin_maps(x)
     for i, w in enumerate(w for w in design.warnings if w.startswith("review:")):
         items.append(Item(f"sch.finding.{i + 1}", "schematic", "Design review finding", w[len("review:"):].strip(),
