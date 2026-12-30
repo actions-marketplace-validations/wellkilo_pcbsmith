@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>pcbsmith playground — place and route a board in your browser</title>
   <meta name="description" content="Paste a pcbsmith spec (or describe a board and let Claude write it) and get it placed and routed right in your browser: validation, auto-placement, a grid router, a live preview and a KiCad board to download.">
+  <!-- An API key may be typed into this page: run only this site's scripts (Python lives in a worker) and
+       let the page talk only to the model providers it offers. Keep in sync with PROVIDERS in describe.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://api.deepseek.com https://openrouter.ai https://dashscope.aliyuncs.com https://dashscope-intl.aliyuncs.com https://api.moonshot.cn https://api.moonshot.ai https://ark.cn-beijing.volces.com https://api.siliconflow.cn https://api.groq.com https://api.mistral.ai https://api.x.ai https://api.together.xyz http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <link rel="canonical" href="https://wellkilo.github.io/pcbsmith/playground/">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#070d0b">
@@ -50,8 +53,8 @@
 
       <section class="describe" id="describe" aria-label="describe a board">
         <div class="describe-head">
-          <h2 data-i18n="d.title">Describe it — Claude writes the spec</h2>
-          <span class="describe-badge" data-i18n="d.badge">uses your own Anthropic API key · runs in this page</span>
+          <h2 data-i18n="d.title">Describe it — an AI writes the spec</h2>
+          <span class="describe-badge" data-i18n="d.badge">bring a key from any provider, or none · runs in this page</span>
         </div>
         <textarea id="prompt" class="describe-prompt" rows="2" spellcheck="true" data-i18n-ph="d.placeholder"
           placeholder="e.g. a USB-C powered ESP32-C3 board with a BME280 sensor, two buttons and a status LED"></textarea>
@@ -65,13 +68,36 @@
           <button type="button" class="chip-prompt" data-prompt="A round 60 mm black board with 16 WS2812B LEDs in a ring, a 100 nF capacitor per LED, and a 3-pin header (5V, GND, DIN) at the bottom edge.">LED ring</button>
           <button type="button" class="chip-prompt" data-prompt="A heart-shaped red badge about 50 mm wide (draw the outline as SVG path data): 10 red LEDs along the edge, each with a 1k resistor, a CR2032 holder (Keystone 3034) on the back and a slide switch.">Heart badge</button>
         </div>
+        <div class="describe-row describe-settings">
+          <label class="describe-field"><span data-i18n="d.provider">Provider</span>
+            <select id="provider" class="pg-select" aria-label="provider"></select></label>
+          <label class="describe-field"><span data-i18n="d.model">Model</span>
+            <input id="model" class="describe-model" list="model-list" spellcheck="false" autocomplete="off" aria-label="model">
+            <datalist id="model-list"></datalist></label>
+          <label class="describe-field" id="baseurl-field" hidden><span data-i18n="d.base">Server URL</span>
+            <input id="baseurl" class="describe-base" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"></label>
+        </div>
         <div class="describe-row">
           <input id="apikey" class="describe-key" type="password" autocomplete="off" spellcheck="false"
-            data-i18n-ph="d.key" placeholder="Anthropic API key (kept in this browser only)">
-          <label class="describe-remember"><input type="checkbox" id="remember"> <span data-i18n="d.remember">remember</span></label>
+            placeholder="API key (stays in this browser)" aria-label="API key">
+          <label class="describe-remember"><input type="checkbox" id="remember"> <span data-i18n="d.remember">remember on this device</span></label>
+          <button class="btn btn-ghost btn-sm" id="forget" type="button" data-i18n="d.forget">Forget key</button>
+          <a class="describe-keylink" id="keylink" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" data-i18n="d.getkey">Get a key ↗</a>
           <button class="btn btn-primary btn-sm" id="gen" type="button"><span data-i18n="d.go">Design it</span> <kbd>Ctrl ⏎</kbd></button>
           <button class="btn btn-ghost btn-sm" id="stopgen" type="button" hidden data-i18n="d.stop">Stop</button>
         </div>
+        <p class="describe-note" data-i18n="d.note">Your key goes only to the provider you pick — there is no pcbsmith server. It stays in this page's memory (in this browser only if you tick "remember"; "Forget key" deletes it). Every script here comes from this site, Python runs in an isolated worker that never sees the key, and the page's Content-Security-Policy lets it connect only to the providers listed. Tip: use a separate key with a spending limit.</p>
+        <details class="describe-nokey">
+          <summary data-i18n="d.nokey">No API key? Use any chatbot (ChatGPT, Claude, Kimi, Doubao, DeepSeek, ...)</summary>
+          <ol>
+            <li><span data-i18n="d.nokey1">Write the description above, then copy the prompt into the chatbot.</span>
+              <button class="btn btn-ghost btn-sm" id="copyprompt" type="button" data-i18n="d.copyprompt">Copy the prompt</button></li>
+            <li><span data-i18n="d.nokey2">Paste its whole answer here:</span>
+              <textarea id="paste" class="describe-paste" rows="3" spellcheck="false" aria-label="chatbot answer"></textarea>
+              <button class="btn btn-ghost btn-sm" id="usepaste" type="button" data-i18n="d.usepaste">Check and place it</button>
+              <button class="btn btn-ghost btn-sm" id="copyfix" type="button" hidden data-i18n="d.copyfix">Copy the fix-up message</button></li>
+          </ol>
+        </details>
         <ol class="agent-log" id="agent-log" aria-live="polite"></ol>
       </section>
 

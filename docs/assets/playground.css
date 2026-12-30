@@ -69,7 +69,7 @@
   .pg-text { min-height: 380px; }
 }
 
-/* describe it (Claude agent) */
+/* describe it (an AI agent with the visitor's own key, or none) */
 .describe {
   background: linear-gradient(180deg, rgba(61, 220, 151, .07), rgba(14, 26, 22, .9));
   border: 1px solid rgba(61, 220, 151, .28); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 22px;
@@ -94,6 +94,26 @@
   background: rgba(7, 13, 11, .6); color: var(--text); padding: 0 12px; font: 13px var(--mono); outline: 0;
 }
 .describe-remember { color: var(--muted); font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
+.describe-settings { margin-bottom: 10px; }
+.describe-field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.describe-field .pg-select { max-width: 270px; }
+.describe-model, .describe-base {
+  height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(7, 13, 11, .6);
+  color: var(--text); padding: 0 12px; font: 13px var(--mono); outline: 0; width: 240px;
+}
+.describe-model:focus, .describe-base:focus { border-color: rgba(61, 220, 151, .6); }
+.describe-keylink { font-size: 13px; color: var(--muted); }
+.describe-keylink:hover { color: var(--text); }
+.describe-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--dim); }
+.describe-nokey { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+.describe-nokey summary { cursor: pointer; color: var(--text); }
+.describe-nokey ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.describe-nokey li { line-height: 1.6; }
+.describe-paste {
+  display: block; width: 100%; margin: 6px 0; resize: vertical; border-radius: 10px; border: 1px solid var(--line-2);
+  background: rgba(7, 13, 11, .6); color: var(--text); padding: 8px 12px; font: 12.5px/1.5 var(--mono); outline: 0;
+}
+@media (max-width: 640px) { .describe-model, .describe-base, .describe-field .pg-select { width: 100%; max-width: none; } .describe-field { width: 100%; } }
 .agent-log { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 5px; font-size: 13.5px; max-height: 260px; overflow: auto; }
 .agent-log:empty { display: none; }
 .agent-log li { padding: 6px 10px; border-radius: 8px; background: rgba(7, 13, 11, .45); color: #cfe3da; white-space: pre-wrap; }

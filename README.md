@@ -57,10 +57,14 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   the [macropad example](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)
   is 74 lines of YAML.
 * **Try it in the browser**: the [playground](https://wellkilo.github.io/pcbsmith/playground/) runs
-  pcbsmith itself (Python in WebAssembly) — describe a board in plain English and Claude writes the
-  spec (with your own API key), or paste one; see every part placed, **route it right there** (a
-  grid router in the page — a preview; the CLI routes with Freerouting and checks with KiCad DRC) and
-  download the KiCad board.
+  pcbsmith itself (Python in WebAssembly) — describe a board in plain English and an AI writes the
+  spec: **bring a key from any provider** (Anthropic, OpenAI, Gemini, DeepSeek, OpenRouter, Qwen, Kimi,
+  Doubao, Groq, Mistral, ... or a local Ollama / LM Studio) or **no key at all** (copy the prompt into
+  any chatbot, paste its answer back); or paste a spec. See every part placed, **route it right there**
+  (a grid router in the page — a preview; the CLI routes with Freerouting and checks with KiCad DRC) and
+  download the KiCad board. Your key goes only to the provider you pick: no server, page memory unless
+  you tick "remember", only this site's scripts in the page (Python runs in a worker that never sees the
+  key) and a Content-Security-Policy that allows no other connections.
 * **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
   antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
   readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files,

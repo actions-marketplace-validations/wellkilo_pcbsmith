@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 — unreleased
+
+### Web
+- **Describe it with any provider**: besides Anthropic (official SDK), any OpenAI-compatible API --
+  OpenAI, Google Gemini, DeepSeek, OpenRouter, Qwen (DashScope), Kimi (Moonshot), Doubao (Volcengine),
+  SiliconFlow, Groq, Mistral, xAI, Together -- or a local server (Ollama, LM Studio). Each provider's
+  model list is fetched rather than hard-coded; the spec goes back and forth in a yaml block, so any chat
+  model works, with or without function calling.
+- **No key needed**: "copy the prompt" for any chatbot (ChatGPT, Claude.ai, Kimi, Doubao, ...), paste
+  its answer back, get it checked, placed and routed; a fix-up message to paste back when it is not clean.
+- **Key safety**: Python (Pyodide, from a CDN) now runs in a Web Worker that never sees the key -- the
+  page also stays responsive while it places and routes; the Anthropic SDK is served from this site
+  instead of esm.sh, so no third-party script runs next to the key; a Content-Security-Policy limits the
+  page's connections to the listed providers; the key stays in page memory unless "remember on this
+  device" is ticked, and "Forget key" deletes it. A key saved by the previous version is kept remembered.
+
 ## 0.3.0 — 2026-12-29
 
 **Highlights**

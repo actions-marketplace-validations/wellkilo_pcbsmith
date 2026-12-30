@@ -1,4 +1,5 @@
-/* pcbsmith playground: runs pcbsmith in the browser with Pyodide (validation, placement, preview). */
+/* pcbsmith playground: runs pcbsmith in the browser with Pyodide (validation, placement, routing,
+   preview) -- in a Web Worker (assets/pyworker.js), away from the API key field. */
 (function () {
   "use strict";
 
@@ -22,9 +23,14 @@
     "pg.copied": "链接已复制", "pg.loadfail": "加载失败：",
     "st.parts": "元件", "st.board": "板子", "st.nets": "网络", "st.jlc": "嘉立创基础/扩展", "st.back": "背面元件",
     "st.pair": "差分对", "st.time": "用时",
-    "d.title": "用一句话描述电路，Claude 来写规格", "d.badge": "使用你自己的 Anthropic API Key · 只在这个页面里运行",
+    "d.title": "用一句话描述电路，AI 来写规格", "d.badge": "自带任意服务商的 Key，或者不用 Key · 只在这个页面里运行",
     "d.placeholder": "例如：USB-C 供电的 ESP32-C3 板子，带 BME280 温湿度气压传感器、两个按键和一个状态灯",
-    "d.key": "Anthropic API Key（只保存在这个浏览器里）", "d.remember": "记住", "d.go": "开始设计", "d.stop": "停止",
+    "d.provider": "服务商", "d.model": "模型", "d.base": "服务器地址",
+    "d.remember": "在这台设备上记住", "d.forget": "删除 Key", "d.getkey": "获取 Key ↗", "d.go": "开始设计", "d.stop": "停止",
+    "d.note": "Key 只会发给你选的服务商，不经过任何 pcbsmith 服务器（本来就没有服务器）；默认只留在页面内存里，勾选“记住”才存进这个浏览器，点“删除 Key”立即清除。页面脚本全部来自本站，Python 在隔离的 Worker 里运行、拿不到 Key，内容安全策略只允许页面连接列出的服务商。建议给这里单独建一个设了额度上限的 Key。",
+    "d.nokey": "没有 API Key？用任何聊天机器人（ChatGPT、Claude、Kimi、豆包、DeepSeek……）",
+    "d.nokey1": "先在上面写好描述，然后复制提示词，粘贴给聊天机器人。", "d.copyprompt": "复制提示词",
+    "d.nokey2": "把它回复的内容整段粘贴到这里：", "d.usepaste": "检查并摆放", "d.copyfix": "复制修改意见",
   };
   const EN = {
     "pg.ready": "Ready: edit the spec, then press “Place it” (Ctrl+Enter).",
@@ -54,6 +60,7 @@
     document.getElementById("lang").textContent = t("lang.btn");
     setStatus(statusKey, statusState, statusExtra);
     if (lastResult) showResult(lastResult, lastMs);
+    document.dispatchEvent(new Event("pcbsmith-lang"));
   }
   document.getElementById("lang").addEventListener("click", () => {
     lang = lang === "zh" ? "en" : "zh";
@@ -154,19 +161,33 @@
   }
 
   // ------------------------------------------------------------------ pyodide
-  let py = null, runSpec = null, busy = false;
+  // ------------------------------------------------------------------ Python, in a worker
+  // Pyodide and pcbsmith run in assets/pyworker.js: the third-party Python runtime never shares a
+  // context with an API key typed into this page, and the page stays responsive while it works.
+  let worker = null, workerReady = false, busy = false, seq = 0;
+  const pending = new Map();
+  function call(cmd, args) {
+    return new Promise((resolve, reject) => {
+      const id = ++seq;
+      pending.set(id, { resolve, reject });
+      worker.postMessage({ id, cmd, args });
+    });
+  }
+  async function runSpec(text, route = false) {
+    return JSON.parse(await call("run", { spec: text, route }));
+  }
+
   async function place(route = false) {
-    if (!runSpec || busy) return;
+    if (!workerReady || busy) return;
     busy = true; run.disabled = routeBtn.disabled = true;
     setStatus(route ? "pg.routing" : "pg.placing");
-    await new Promise(r => setTimeout(r, 30));          // let the status paint first
     const t0 = performance.now();
     try {
-      const r = JSON.parse(runSpec(spec.value, route));
+      const r = await runSpec(spec.value, route);
       lastResult = r; lastMs = performance.now() - t0;
       showResult(r, lastMs);
     } catch (e) {
-      lastResult = { ok: false, errors: [String(e)] };
+      lastResult = { ok: false, errors: [String(e && e.message || e)] };
       showResult(lastResult, 0);
     } finally {
       busy = false; run.disabled = routeBtn.disabled = false;
@@ -188,80 +209,53 @@
       spec.value = shared || (exHash ? exHash.yaml : manifest.examples[0].yaml);
       if (shared) sel.selectedIndex = -1;
       else if (exHash) sel.value = exHash.key;
-      const base = `https://cdn.jsdelivr.net/pyodide/v${manifest.pyodide}/full/`;
-      await new Promise((ok, bad) => {
-        const s = document.createElement("script");
-        s.src = base + "pyodide.js"; s.onload = ok; s.onerror = () => bad(new Error("pyodide.js"));
-        document.head.appendChild(s);
+      worker = new Worker(new URL("../assets/pyworker.js" + v, location.href));
+      worker.onmessage = e => {
+        const { id, ok, result, error } = e.data;
+        const p = pending.get(id);
+        if (!p) return;
+        pending.delete(id);
+        if (ok) p.resolve(result); else p.reject(new Error(error));
+      };
+      worker.onerror = e => setStatus("pg.loadfail", "err", String(e.message || e));
+      const info = await call("init", {
+        pyodide: manifest.pyodide,
+        wheelUrl: new URL(manifest.wheel + v, location.href).href,
+        libUrl: new URL("kicadlib.json" + v, location.href).href,
       });
-      py = await loadPyodide({ indexURL: base });
-      await py.loadPackage(["pyyaml", "micropip"]);
-      const [lib, whl] = await Promise.all([
-        fetch("kicadlib.json" + v).then(r => r.json()),
-        fetch(manifest.wheel + v).then(r => r.arrayBuffer()),
-      ]);
-      const FS = py.FS;
-      const mk = p => { try { FS.mkdirTree(p); } catch (e) { /* exists */ } };
-      mk("/kicad/footprints"); mk("/kicad/symbols");
-      for (const [id, text] of Object.entries(lib.footprints)) {
-        const [l, n] = id.split(":");
-        mk(`/kicad/footprints/${l}.pretty`);
-        FS.writeFile(`/kicad/footprints/${l}.pretty/${n}.kicad_mod`, text);
-      }
-      for (const [l, text] of Object.entries(lib.symbols)) FS.writeFile(`/kicad/symbols/${l}.kicad_sym`, text);
-      FS.writeFile("/tmp/" + manifest.wheel, new Uint8Array(whl));
-      await py.runPythonAsync(`
-import os, micropip
-os.environ["PCBSMITH_KICAD_SHARE"] = "/kicad"
-await micropip.install("emfs:/tmp/${manifest.wheel}", deps=False)
-from pcbsmith.playground import run
-`);
-      runSpec = py.globals.get("run");
+      workerReady = true;
       run.disabled = routeBtn.disabled = false;
       setStatus("pg.ready", "ok");
+      exposeApi(info);
       place();
-      exposeApi();
     } catch (e) {
       setStatus("pg.loadfail", "err", String(e && e.message || e));
+      window.pcbsmithPlayground.error = String(e && e.message || e);
+      apiResolve(window.pcbsmithPlayground);
     }
   }
 
-  // ------------------------------------------------------------------ API for describe.js (Claude agent)
+  // ------------------------------------------------------------------ API for describe.js (the agent)
   let apiResolve;
   const apiReady = new Promise(r => { apiResolve = r; });
   window.pcbsmithPlayground = {
     ready: apiReady,
     lang: () => lang,
   };
-  function exposeApi() {
-    let catalog, reference;
-    try {
-      catalog = py.runPython("from pcbsmith.playground import catalog; catalog()");
-      reference = py.runPython("from pcbsmith.playground import reference; reference()");
-    } catch (e) {
-      window.pcbsmithPlayground.error = String(e && e.message || e);
-      console.error("pcbsmith playground API:", e);
-      apiResolve(window.pcbsmithPlayground);
-      return;
-    }
+  function exposeApi({ catalog, reference }) {
     const examples = Object.fromEntries(manifest.examples.map(e => [e.key, e.yaml]));
+    async function show(text, route) {   // run pcbsmith on a spec; show it; resolve to the result object
+      const t0 = performance.now();
+      const r = await runSpec(text, route);
+      lastResult = r; lastMs = performance.now() - t0;
+      showResult(r, lastMs);
+      return r;
+    }
     Object.assign(window.pcbsmithPlayground, {
       catalog, reference, examples,
       setSpec(text) { spec.value = text; sel.selectedIndex = -1; },
-      check(text) {                      // run pcbsmith on a spec; show it; return the result object
-        const t0 = performance.now();
-        const r = JSON.parse(runSpec(text));
-        lastResult = r; lastMs = performance.now() - t0;
-        showResult(r, lastMs);
-        return r;
-      },
-      route(text) {                      // the same, routed by the in-page grid router
-        const t0 = performance.now();
-        const r = JSON.parse(runSpec(text, true));
-        lastResult = r; lastMs = performance.now() - t0;
-        showResult(r, lastMs);
-        return r;
-      },
+      check: text => show(text, false),
+      route: text => show(text, true),    // the same, routed by the in-page grid router
       status(text, state = "") {
         statusKey = ""; statusState = state; statusExtra = "";
         $("status").className = "pg-status" + (state ? " " + state : "");

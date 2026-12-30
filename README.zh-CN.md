@@ -46,9 +46,12 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
   每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
   [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 74 行 YAML。
 * **浏览器里直接试**：[在线试用页面](https://wellkilo.github.io/pcbsmith/playground/)直接运行 pcbsmith 本身
-  （Python 编译成 WebAssembly）：用一句话描述电路，Claude 帮你写规格（使用你自己的 API Key），或者直接粘贴规格，
-  就能看到所有元件摆好，**还能直接在网页里布线**（页面内的网格布线器，属于预览；命令行版用 Freerouting 布线并跑 KiCad DRC），
-  最后下载 KiCad 板文件。
+  （Python 编译成 WebAssembly）：用一句话描述电路，AI 帮你写规格——**任何服务商的 Key 都能用**（Anthropic、OpenAI、
+  Gemini、DeepSeek、OpenRouter、通义千问、Kimi、豆包、Groq、Mistral……或者本地的 Ollama / LM Studio），**也可以完全不用 Key**
+  （把提示词复制给任何聊天机器人，再把回复贴回来）；或者直接粘贴规格。就能看到所有元件摆好，**还能直接在网页里布线**
+  （页面内的网格布线器，属于预览；命令行版用 Freerouting 布线并跑 KiCad DRC），最后下载 KiCad 板文件。Key 只会发给你选的
+  服务商：没有服务器，默认只留在页面内存里（勾选“记住”才存进浏览器），页面里只运行本站的脚本（Python 在拿不到 Key 的
+  Worker 里运行），内容安全策略也不允许连接其他地址。
 * **默认可生产**：嘉立创工艺规则、接口自动朝向板边、遵守天线禁布区、自动修正过小的钻孔、排针每个引脚都印上网络名、
   输出嘉立创格式的 BOM 和贴片坐标文件，下单前还能实时查库存、按当天价格估算元件费。
 * **标准产出**：一个普通的 KiCad 10 工程：原理图（附 ERC 结果和 PDF）、与之关联的 PCB（DRC 会检查原理图和
