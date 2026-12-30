@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .checklist import board_fingerprint, parse_ticks
+from .checklist import board_fingerprint, board_fingerprints, parse_ticks
 from .version import __version__
 
 __all__ = ["SignoffResult", "sign", "verify", "read_signoff", "signoff_line"]
@@ -91,7 +91,7 @@ def sign(build_dir: str | Path, by: str, review: str | Path | None = None) -> Si
         return res
     text = md_path.read_text(encoding="utf-8")
     fp, ticks = parse_ticks(text)
-    if fp != current:
+    if fp not in board_fingerprints(_board_files(build_dir, rep)):
         res.problems.append(f"the checklist is for board fingerprint {fp} but the board in {build_dir} is {current}: "
                             f"it changed since the review (rebuilt or edited) -- review the new board")
     open_items = []
@@ -136,7 +136,7 @@ def verify(build_dir: str | Path) -> SignoffResult:
         res.problems.append(f"no {name}-signoff.json: the board was not signed off")
         return res
     res.record = rec
-    if rec.get("fingerprint") != current:
+    if rec.get("fingerprint") not in board_fingerprints(_board_files(build_dir, rep)):
         res.problems.append(f"signed off for board fingerprint {rec.get('fingerprint')}, but the board is now {current}")
         return res
     res.ok, res.path = True, str(build_dir / f"{name}-signoff.json")

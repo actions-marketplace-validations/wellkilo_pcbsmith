@@ -25,7 +25,8 @@ from .review import is_control_pin, is_power_pin, is_source_pin, kind_of, pin_na
 from .scope import Scope, assess, net_voltage, part_current, track_current
 from .spec import Component, Design
 
-__all__ = ["Item", "Sheet", "SECTIONS", "build_sheet", "board_fingerprint", "polarity_marks", "parse_ticks",
+__all__ = ["Item", "Sheet", "SECTIONS", "build_sheet", "board_fingerprint", "board_fingerprints", "polarity_marks",
+           "parse_ticks",
            "review_summary",
            "render_review_md", "render_bringup_md"]
 
@@ -1379,13 +1380,13 @@ _VOLATILE = {"uuid", "tstamp", "tstamps", "filled_polygon", "fill_segments", "ge
              "island", "net_tie_pad_groups"}
 
 
-def _normalise(node):
+def _normalise(node, volatile=frozenset(_VOLATILE | {"date"})):
     if isinstance(node, list):
-        if node and isinstance(node[0], str) and node[0] in _VOLATILE:
+        if node and isinstance(node[0], str) and node[0] in volatile:
             return None
         out = []
         for e in node:
-            n = _normalise(e)
+            n = _normalise(e, volatile)
             if n is not None:
                 out.append(n)
         return out
@@ -1396,16 +1397,26 @@ def _normalise(node):
 
 def board_fingerprint(paths: list[Path]) -> str:
     """A short hash of what the board *is*: the KiCad board and schematic without their UUIDs, zone
-    fills and tool versions -- the same for a rebuild that produced the same board, different as soon
-    as a part, a track or a value moves."""
+    fills, tool versions and title-block dates -- the same for a rebuild that produced the same board
+    (on any day), different as soon as a part, a track or a value moves."""
+    return _fingerprint(paths, b"pcbsmith-board-v2", frozenset(_VOLATILE | {"date"}))
+
+
+def board_fingerprints(paths: list[Path]) -> set[str]:
+    """The fingerprint and its pcbsmith 0.5/0.6 form (which still counted the title-block date), so a
+    review or sign-off recorded by those versions is recognised."""
+    return {board_fingerprint(paths), _fingerprint(paths, b"pcbsmith-board-v1", frozenset(_VOLATILE))}
+
+
+def _fingerprint(paths: list[Path], salt: bytes, volatile: frozenset) -> str:
     from .sexpr import parse
-    h = hashlib.sha256(b"pcbsmith-board-v1")
+    h = hashlib.sha256(salt)
     for p in paths:
         p = Path(p)
         if not p.is_file():
             continue
         try:
-            tree = _normalise(parse(p.read_text(encoding="utf-8")))
+            tree = _normalise(parse(p.read_text(encoding="utf-8")), volatile)
             h.update(repr(tree).encode("utf-8"))
         except Exception:  # noqa: BLE001 -- not an s-expression: hash the bytes
             h.update(p.read_bytes())

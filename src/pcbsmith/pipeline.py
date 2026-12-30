@@ -535,6 +535,7 @@ def _write_review(design: Design, report: BuildReport, out: Path, board_path: Pa
     review survive when the board did not change (same fingerprint)."""
     from .checklist import (
         board_fingerprint,
+        board_fingerprints,
         build_sheet,
         parse_ticks,
         polarity_marks,
@@ -549,6 +550,7 @@ def _write_review(design: Design, report: BuildReport, out: Path, board_path: Pa
     (out / f"{name}-polarity.svg").write_text(svg, encoding="utf-8")
     report.outputs["polarity_svg"] = f"{name}-polarity.svg"
     fp = board_fingerprint([board_path] + ([sch_path] if sch_path else []))
+    same = board_fingerprints([board_path] + ([sch_path] if sch_path else []))   # incl. the 0.5/0.6 form
     rep = asdict(report)
     sheet = build_sheet(design, tracks, vias, report=rep, scope=scope, extra=extra)
     sheet.fingerprint = fp
@@ -556,14 +558,14 @@ def _write_review(design: Design, report: BuildReport, out: Path, board_path: Pa
     ticks: dict[str, bool] = {}
     if md_path.is_file():
         old_fp, old_ticks = parse_ticks(md_path.read_text(encoding="utf-8"))
-        if old_fp == fp:
+        if old_fp in same:
             ticks = old_ticks
         elif old_fp and any(old_ticks.values()):
             report.warnings.append(f"the board changed since the last review (fingerprint {old_fp} -> {fp}): "
                                    f"its checklist starts again")
     md = render_review_md(sheet, __version__, ticks, report.outputs)
     signed = read_signoff(out, name)
-    if signed and signed.get("fingerprint") == fp:
+    if signed and signed.get("fingerprint") in same:
         md = md.replace("_Not signed off yet._", signoff_line(signed))
     elif signed:
         report.warnings.append(f"{name}-signoff.json is for an earlier board (fingerprint {signed.get('fingerprint')}): "

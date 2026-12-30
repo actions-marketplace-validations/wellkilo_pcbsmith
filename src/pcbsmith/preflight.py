@@ -50,7 +50,7 @@ class Preflight:
 
 
 def preflight(build_dir: str | Path, quantity: int = 5, live: bool = True) -> Preflight:
-    from .checklist import board_fingerprint
+    from .checklist import board_fingerprints
     from .signoff import verify
 
     build_dir = Path(build_dir)
@@ -65,8 +65,8 @@ def preflight(build_dir: str | Path, quantity: int = 5, live: bool = True) -> Pr
     # the board as it is now: the one that was built (and reviewed)?
     review = rep.get("review") or {}
     files = [build_dir / out[k] for k in ("kicad_pcb", "kicad_sch") if out.get(k)]
-    now = board_fingerprint(files) if all(f.is_file() for f in files) and files else ""
-    if review.get("fingerprint") and now and review["fingerprint"] != now:
+    now = board_fingerprints(files) if all(f.is_file() for f in files) and files else set()
+    if review.get("fingerprint") and now and review["fingerprint"] not in now:
         pf.add("stop", "Board changed since the build",
                f"run `pcbsmith fab {build_dir}` so the fab files and the review match it")
     so = verify(build_dir)

@@ -117,6 +117,24 @@ def test_fingerprint_ignores_uuids(tmp_path):
     assert board_fingerprint([a]) == board_fingerprint([b]) != board_fingerprint([c])
 
 
+
+def test_fingerprint_ignores_the_date(tmp_path):
+    """A rebuild on another day writes another title-block date: still the same board. A sign-off that
+    pcbsmith 0.6 recorded (its fingerprint counted the date) is still recognised."""
+    from pcbsmith.checklist import _VOLATILE, _fingerprint, board_fingerprints
+    from pcbsmith.signoff import verify
+    a, b = tmp_path / "a" / "x.kicad_pcb", tmp_path / "b" / "x.kicad_pcb"
+    for f, day in ((a, "2026-12-30"), (b, "2027-01-04")):
+        f.parent.mkdir()
+        f.write_text(f'(kicad_pcb (title_block (title "x") (date "{day}") (rev "1")) (footprint "R" (at 1 2)))')
+    assert board_fingerprint([a]) == board_fingerprint([b])
+    old = _fingerprint([a], b"pcbsmith-board-v1", frozenset(_VOLATILE))          # what 0.6 wrote
+    assert old in board_fingerprints([a]) and old not in board_fingerprints([b])
+    (a.parent / "report.json").write_text(json.dumps({"name": "x", "outputs": {"kicad_pcb": a.name}}))
+    (a.parent / "x-signoff.json").write_text(json.dumps({"fingerprint": old, "signed_by": "Ada"}))
+    assert verify(a.parent).ok
+
+
 def test_signoff(tmp_path, kicad_lib):
     sheet = build_sheet(_placed(kicad_lib, GOOD))
     board = tmp_path / "prod.kicad_pcb"

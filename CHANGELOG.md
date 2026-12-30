@@ -108,6 +108,11 @@
 - MCP tools `pcbsmith_jig`, `pcbsmith_diff`, `pcbsmith_case` and `pcbsmith_preflight` (15 tools); the
   playground's Review tab downloads the checklist as Markdown, and test pads work in the browser too.
 
+### Fixes
+- **A rebuild on another day no longer lapses a sign-off.** The board fingerprint counted the title-block date that
+  KiCad files carry, so rebuilding an unchanged spec the next day reset the review's ticks and invalidated the
+  sign-off. It now leaves the date out; reviews and sign-offs recorded by 0.5/0.6 are still recognised.
+
 ### Robustness
 - A spec of the wrong shape anywhere -- `parts:` or `nets:` that are not mappings, a net that is a number, a header
   `count: near`, a ring with a broken `ref_start`, `cutouts` that is not a list -- is an error that says what to
