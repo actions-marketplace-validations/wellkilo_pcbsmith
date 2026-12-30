@@ -10,20 +10,20 @@ window.PCBSMITH_EXAMPLES = [
    "en": "ESP32-C3-WROOM-02 + BME280 Wi-Fi weather station, powered and programmed over USB-C.",
    "zh": "ESP32-C3-WROOM-02 + BME280 Wi-Fi 气象站，USB-C 供电并直接通过原生 USB 烧录。"
   },
-  "spec": "# ESP32-C3 Wi-Fi weather sensor: USB-C (native USB, no UART bridge), 3.3 V LDO,\n# BME280 temperature/humidity/pressure sensor on I2C, reset + boot buttons, status LED.\nname: esp32c3-weather\ndescription: ESP32-C3-WROOM-02 + BME280 Wi-Fi weather station, powered and programmed over USB-C.\n\nboard:\n  mounting_holes: m3\n  corner_radius: 1.5\n\nparts:\n  U2: {part: esp32-c3-wroom-02, edge: top}       # antenna end on the board edge\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}    # USB-C CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U1.VIN}\n  C2: {part: capacitor, value: 22uF, near: U1.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U2.3V3}\n  C6: {part: capacitor, value: 10uF, near: U2.3V3}\n  R3: {part: resistor, value: 10k, near: U2.EN}  # EN pull-up + RC reset delay\n  C4: {part: capacitor, value: 1uF, near: U2.EN}\n  SW1: {part: button-ts1187a}                    # RESET\n  SW2: {part: button-ts1187a}                    # BOOT (IO9 low at reset = download mode)\n  U3: {part: bme280}\n  C5: {part: capacitor, value: 100nF, near: U3}\n  R4: {part: resistor, value: 4.7k}              # I2C pull-ups\n  R5: {part: resistor, value: 4.7k}\n  R6: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                  # status LED on IO8 (active low)\n\nnets:\n  VBUS:   [J1.VBUS, U1.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, C6.2, C4.2, C5.2,\n           U2.GND, U3.GND, U3.SDO, SW1.2, SW2.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U1.VOUT, C2.1, C3.1, C6.1, U2.3V3, R3.1, R4.1, R5.1, U3.VDD, U3.VDDIO, U3.CSB, C5.1, R6.1]\n  EN:     [U2.EN, R3.2, C4.1, SW1.1]\n  BOOT:   [U2.IO9, SW2.1]\n  USB_DP: [J1.DP, U2.USB_DP]\n  USB_DN: [J1.DN, U2.USB_DN]\n  SDA:    [U2.IO4, U3.SDA, R4.2]\n  SCL:    [U2.IO5, U3.SCL, R5.2]\n  LED_A:  [R6.2, D1.A]\n  LED_K:  [D1.K, U2.IO8]\n",
+  "spec": "# ESP32-C3 Wi-Fi weather sensor: USB-C (native USB, no UART bridge), 3.3 V LDO,\n# BME280 temperature/humidity/pressure sensor on I2C, reset + boot buttons, status LED,\n# ESD protection on the USB lines and test pads on the back for a pogo-pin fixture.\nname: esp32c3-weather\ndescription: ESP32-C3-WROOM-02 + BME280 Wi-Fi weather station, powered and programmed over USB-C.\n\nboard:\n  mounting_holes: m3\n  corner_radius: 1.5\n\nparts:\n  U2: {part: esp32-c3-wroom-02, edge: top}       # antenna end on the board edge\n  J1: {part: usb-c-16p, edge: bottom}\n  U4: {part: usblc6-2sc6, near: J1}                  # ESD protection for the USB data lines\n  R1: {part: resistor, value: 5.1k, near: J1}    # USB-C CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U1: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U1.VIN}\n  C2: {part: capacitor, value: 22uF, near: U1.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U2.3V3}\n  C6: {part: capacitor, value: 10uF, near: U2.3V3}\n  R3: {part: resistor, value: 10k, near: U2.EN}  # EN pull-up + RC reset delay\n  C4: {part: capacitor, value: 1uF, near: U2.EN}\n  SW1: {part: button-ts1187a}                    # RESET\n  SW2: {part: button-ts1187a}                    # BOOT (IO9 low at reset = download mode)\n  U3: {part: bme280}\n  C5: {part: capacitor, value: 100nF, near: U3}\n  R4: {part: resistor, value: 4.7k}              # I2C pull-ups\n  R5: {part: resistor, value: 4.7k}\n  R6: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                  # status LED on IO8 (active low)\n\nnets:\n  VBUS:   [J1.VBUS, U1.VIN, C1.1, U4.VBUS]\n  GND:    [U4.GND, J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2, C3.2, C6.2, C4.2, C5.2,\n           U2.GND, U3.GND, U3.SDO, SW1.2, SW2.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U1.VOUT, C2.1, C3.1, C6.1, U2.3V3, R3.1, R4.1, R5.1, U3.VDD, U3.VDDIO, U3.CSB, C5.1, R6.1]\n  EN:     [U2.EN, R3.2, C4.1, SW1.1]\n  BOOT:   [U2.IO9, SW2.1]\n  USB_DP: [J1.DP, U4.IO1, U2.USB_DP]\n  USB_DN: [J1.DN, U4.IO2, U2.USB_DN]\n  SDA:    [U2.IO4, U3.SDA, R4.2]\n  SCL:    [U2.IO5, U3.SCL, R5.2]\n  LED_A:  [R6.2, D1.A]\n  LED_K:  [D1.K, U2.IO8]\n\n# bare pads on the back for the bring-up probes and a pogo-pin test fixture (`pcbsmith jig`)\ntest_points: {nets: [3V3, VBUS, GND, SDA, SCL], side: bottom}\n",
   "stats": {
-   "parts": 19,
+   "parts": 20,
    "width": 49.0,
    "layers": 2,
    "height": 36.0,
-   "vias": 15,
-   "track": 341.9,
+   "vias": 16,
+   "track": 394.9,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
-   "extended": 3,
-   "seconds": 76
+   "extended": 4,
+   "seconds": 60
   },
   "views": {
    "iso": {
@@ -35,6 +35,11 @@ window.PCBSMITH_EXAMPLES = [
     "src": "assets/img/esp32c3-weather-top.webp",
     "w": 1365,
     "h": 1079
+   },
+   "bottom": {
+    "src": "assets/img/esp32c3-weather-bottom.webp",
+    "w": 1400,
+    "h": 1075
    },
    "3d": {
     "src": "assets/glb/esp32c3-weather.glb"
@@ -64,13 +69,13 @@ window.PCBSMITH_EXAMPLES = [
    "layers": 4,
    "height": 38.0,
    "vias": 29,
-   "track": 395.2,
+   "track": 376.8,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 9,
    "extended": 4,
-   "seconds": 88
+   "seconds": 60
   },
   "views": {
    "iso": {
@@ -115,25 +120,25 @@ window.PCBSMITH_EXAMPLES = [
    "width": 35.0,
    "layers": 2,
    "height": 30.0,
-   "vias": 20,
-   "track": 418.4,
+   "vias": 18,
+   "track": 444.4,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 101
+   "seconds": 75
   },
   "views": {
    "iso": {
     "src": "assets/img/stm32f103-usb-iso.webp",
     "w": 1400,
-    "h": 1077
+    "h": 1076
    },
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1155
+    "h": 1154
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -156,26 +161,26 @@ window.PCBSMITH_EXAMPLES = [
    "en": "RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.",
    "zh": "RP2040 + 16 MB QSPI Flash 最小系统板：USB-C、12 MHz 晶振、1.1 V 内核、SWD 和 GPIO 排针。"
   },
-  "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  size: [50, 38]       # auto-sizing works too, but this dense 2-layer board needs a retry or two to route\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 22pF, near: Y1.X1}   # crystal load caps\n  C14: {part: capacitor, value: 22pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\n# USB full-speed (12 Mbit/s): match the connector side tightly; between the 27R resistors and the\n# RP2040 pins a few mm of skew is harmless (and there is no room for serpentines there)\ndiff_pairs:\n  USB_C: {nets: [USB_DP_C, USB_DN_C], max_skew: 0.5}\n  USB:   {nets: [USB_DP, USB_DM], max_skew: 5}\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
+  "spec": "# RP2040 minimal board, following Raspberry Pi's \"Hardware design with RP2040\" minimal design:\n# USB-C (27R series resistors), AMS1117 3.3 V, 16 MB QSPI flash, 12 MHz crystal, 1.1 V core,\n# BOOTSEL + RESET buttons, SWD header, GPIO header and an LED on GPIO25 (like the Pico).\nname: rp2040-minimal\ndescription: RP2040 + W25Q128 minimal dev board with USB-C, SWD and a GPIO header.\n\nboard:\n  size: [50, 38]       # auto-sizing works too, but this dense 2-layer board needs a retry or two to route\n  corner_radius: 1\n\nparts:\n  U1: {part: rp2040}\n  U2: {part: w25q128, near: U1.QSPI_SCLK}\n  Y1: {part: crystal-12mhz, near: U1.XIN}\n  C13: {part: capacitor, value: 33pF, near: Y1.X1}   # crystal load caps: 2 x (20 pF - ~4 pF stray)\n  C14: {part: capacitor, value: 33pF, near: Y1.X2}\n  R6: {part: resistor, value: 1k, near: U1.XOUT}     # XOUT series resistor\n  J1: {part: usb-c-16p, edge: bottom}\n  R1: {part: resistor, value: 5.1k, near: J1}\n  R2: {part: resistor, value: 5.1k, near: J1}\n  R3: {part: resistor, value: 27, near: U1.USB_DP}   # USB series resistors\n  R4: {part: resistor, value: 27, near: U1.USB_DM}\n  U3: {part: ams1117-3.3}\n  C1: {part: capacitor, value: 10uF, near: U3.VIN}\n  C2: {part: capacitor, value: 22uF, near: U3.VOUT}\n  C3: {part: capacitor, value: 100nF, near: U1.1}    # IOVDD decoupling, one per pin\n  C4: {part: capacitor, value: 100nF, near: U1.10}\n  C5: {part: capacitor, value: 100nF, near: U1.22}\n  C6: {part: capacitor, value: 100nF, near: U1.33}\n  C7: {part: capacitor, value: 100nF, near: U1.42}\n  C8: {part: capacitor, value: 100nF, near: U1.49}\n  C9: {part: capacitor, value: 1uF, near: U1.VREG_VIN}\n  C10: {part: capacitor, value: 1uF, near: U1.VREG_VOUT}\n  C11: {part: capacitor, value: 100nF, near: U1.USB_VDD}\n  C12: {part: capacitor, value: 100nF, near: U1.23}  # DVDD\n  C15: {part: capacitor, value: 100nF, near: U2}\n  R5: {part: resistor, value: 10k, near: U1.RUN}     # RUN pull-up\n  SW1: {part: button-ts1187a}                        # RESET\n  R7: {part: resistor, value: 1k, near: U1.QSPI_SS}  # BOOTSEL resistor\n  SW2: {part: button-ts1187a}                        # BOOTSEL\n  R8: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                      # GPIO25 LED\n  J2: {part: header, count: 3, edge: left}           # SWD: SWCLK GND SWDIO\n  J3: {part: header, count: 8, edge: right}          # 3V3 GND GPIO0..5\n\n# USB full-speed (12 Mbit/s): match the connector side tightly; between the 27R resistors and the\n# RP2040 pins a few mm of skew is harmless (and there is no room for serpentines there)\ndiff_pairs:\n  USB_C: {nets: [USB_DP_C, USB_DN_C], max_skew: 0.5}\n  USB:   {nets: [USB_DP, USB_DM], max_skew: 5}\n\nnets:\n  VBUS:   [J1.VBUS, U3.VIN, C1.1]\n  GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U3.GND, C1.2, C2.2, U1.GND, U1.TESTEN, U2.GND,\n           C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2, C10.2, C11.2, C12.2, C13.2, C14.2, C15.2,\n           Y1.GND, SW1.2, SW2.2, D1.K, J2.2, J3.2]\n  CC1:    [J1.CC1, R1.1]\n  CC2:    [J1.CC2, R2.1]\n  3V3:    [U3.VOUT, C2.1, U1.IOVDD, U1.VREG_VIN, U1.USB_VDD, U1.ADC_AVDD, U2.VCC,\n           C3.1, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, C11.1, C15.1, R5.1, J3.1]\n  1V1:    [U1.VREG_VOUT, U1.DVDD, C10.1, C12.1]\n  XIN:    [U1.XIN, Y1.X1, C13.1]\n  XOUT:   [U1.XOUT, R6.1]\n  XO:     [R6.2, Y1.X2, C14.1]\n  QSPI_SS:   [U1.QSPI_SS, U2.CS, R7.1]\n  BOOTSEL:   [R7.2, SW2.1]\n  QSPI_SD0:  [U1.QSPI_SD0, U2.DI]\n  QSPI_SD1:  [U1.QSPI_SD1, U2.DO]\n  QSPI_SD2:  [U1.QSPI_SD2, U2.WP]\n  QSPI_SD3:  [U1.QSPI_SD3, U2.HOLD]\n  QSPI_SCLK: [U1.QSPI_SCLK, U2.CLK]\n  USB_DP_C:  [J1.DP, R3.1]\n  USB_DN_C:  [J1.DN, R4.1]\n  USB_DP:    [R3.2, U1.USB_DP]\n  USB_DM:    [R4.2, U1.USB_DM]\n  RUN:    [U1.RUN, R5.2, SW1.1]\n  SWCLK:  [U1.SWCLK, J2.1]\n  SWDIO:  [U1.SWDIO, J2.3]\n  LED:    [U1.GPIO25, R8.1]\n  LED_A:  [R8.2, D1.A]\n  GPIO0:  [U1.GPIO0, J3.3]\n  GPIO1:  [U1.GPIO1, J3.4]\n  GPIO2:  [U1.GPIO2, J3.5]\n  GPIO3:  [U1.GPIO3, J3.6]\n  GPIO4:  [U1.GPIO4, J3.7]\n  GPIO5:  [U1.GPIO5, J3.8]\n",
   "stats": {
    "parts": 33,
    "width": 50.0,
    "layers": 2,
    "height": 38.0,
-   "vias": 39,
-   "track": 822.3,
+   "vias": 52,
+   "track": 890.2,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 13,
    "extended": 3,
-   "seconds": 374
+   "seconds": 286
   },
   "views": {
    "iso": {
     "src": "assets/img/rp2040-minimal-iso.webp",
     "w": 1400,
-    "h": 1062
+    "h": 1061
    },
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
@@ -216,7 +221,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 7,
    "extended": 2,
-   "seconds": 89
+   "seconds": 59
   },
   "views": {
    "iso": {
@@ -227,7 +232,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 951
+    "h": 950
    },
    "3d": {
     "src": "assets/glb/ch340c-usb-uart.glb"
@@ -263,7 +268,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 6,
    "extended": 1,
-   "seconds": 55
+   "seconds": 43
   },
   "views": {
    "iso": {
@@ -310,7 +315,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 7,
    "extended": 1,
-   "seconds": 64
+   "seconds": 42
   },
   "views": {
    "iso": {
@@ -321,7 +326,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 943
+    "h": 942
    },
    "3d": {
     "src": "assets/glb/ne555-blinker.glb"
@@ -350,14 +355,14 @@ window.PCBSMITH_EXAMPLES = [
    "width": 26.0,
    "layers": 2,
    "height": 35.0,
-   "vias": 9,
-   "track": 149.2,
+   "vias": 8,
+   "track": 145.1,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 5,
    "extended": 3,
-   "seconds": 69
+   "seconds": 34
   },
   "views": {
    "iso": {
@@ -367,7 +372,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/lipo-charger-top.webp",
-    "w": 1198,
+    "w": 1197,
     "h": 1320
    },
    "3d": {
@@ -404,7 +409,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 2,
-   "seconds": 38
+   "seconds": 46
   },
   "views": {
    "iso": {
@@ -415,7 +420,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1305
+    "h": 1306
    },
    "3d": {
     "src": "assets/glb/motor-driver.glb"
@@ -444,24 +449,24 @@ window.PCBSMITH_EXAMPLES = [
    "width": 68.0,
    "layers": 2,
    "height": 92.0,
-   "vias": 24,
-   "track": 874.0,
+   "vias": 18,
+   "track": 870.5,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 175
+   "seconds": 79
   },
   "views": {
    "iso": {
     "src": "assets/img/macropad-32u4-iso.webp",
-    "w": 1363,
+    "w": 1364,
     "h": 1245
    },
    "top": {
     "src": "assets/img/macropad-32u4-top.webp",
-    "w": 1060,
+    "w": 1061,
     "h": 1320
    },
    "3d": {
@@ -491,19 +496,19 @@ window.PCBSMITH_EXAMPLES = [
    "width": 234.0,
    "layers": 2,
    "height": 105.0,
-   "vias": 47,
-   "track": 3455.3,
+   "vias": 41,
+   "track": 3167.1,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 12,
    "extended": 2,
-   "seconds": 202
+   "seconds": 238
   },
   "views": {
    "iso": {
     "src": "assets/img/ortho-4x12-iso.webp",
-    "w": 1272,
+    "w": 1273,
     "h": 871
    },
    "top": {
@@ -545,12 +550,12 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 71
+   "seconds": 45
   },
   "views": {
    "iso": {
     "src": "assets/img/ws2812-ring-iso.webp",
-    "w": 1278,
+    "w": 1277,
     "h": 1090
    },
    "top": {
@@ -592,7 +597,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 1,
-   "seconds": 71
+   "seconds": 41
   },
   "views": {
    "iso": {
@@ -602,7 +607,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/hex-led-tile-top.webp",
-    "w": 1247,
+    "w": 1246,
     "h": 1320
    },
    "3d": {
@@ -639,7 +644,7 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 2,
    "extended": 0,
-   "seconds": 58
+   "seconds": 66
   },
   "views": {
    "iso": {
@@ -655,7 +660,7 @@ window.PCBSMITH_EXAMPLES = [
    "bottom": {
     "src": "assets/img/heart-badge-bottom.webp",
     "w": 1367,
-    "h": 1240
+    "h": 1239
    },
    "3d": {
     "src": "assets/glb/heart-badge.glb"
@@ -691,13 +696,13 @@ window.PCBSMITH_EXAMPLES = [
    "erc": 0,
    "basic": 8,
    "extended": 1,
-   "seconds": 44
+   "seconds": 53
   },
   "views": {
    "iso": {
     "src": "assets/img/max2-cpld-iso.webp",
     "w": 1400,
-    "h": 1091
+    "h": 1089
    },
    "top": {
     "src": "assets/img/max2-cpld-top.webp",
@@ -707,7 +712,7 @@ window.PCBSMITH_EXAMPLES = [
    "bottom": {
     "src": "assets/img/max2-cpld-bottom.webp",
     "w": 1400,
-    "h": 1169
+    "h": 1168
    },
    "3d": {
     "src": "assets/glb/max2-cpld.glb"

@@ -13,7 +13,7 @@
     "hero.title": "描述你的电路，<br><span class=\"grad\">拿到能直接<br>下单的电路板。</span>",
     "hero.lead": "pcbsmith 是面向 AI Agent 的开源 Text-to-PCB 引擎。写一份简短的 YAML 规格（也可以交给 Claude Code、Codex 或任何 MCP 客户端来写），就能得到自动布局、自动布线、DRC 通过的 KiCad 工程，附带原理图、Gerber、BOM 和嘉立创贴片坐标文件。",
     "cta.start": "快速开始", "cta.star": "在 GitHub 上 Star",
-    "hero.drc": "DRC 0 错误", "hero.erc": "ERC 0 错误", "hero.stat": "19 个元件 · 49×36 mm · 47 秒",
+    "hero.drc": "DRC 0 错误", "hero.erc": "ERC 0 错误", "hero.stat": "20 个元件 · 49×36 mm · 60 秒",
     "m.routed": "个示例板 100% 布通，DRC 0 错误", "m.kicad": "个 KiCad 符号，可按引脚名连线",
     "m.lcsc": "个精选元件，嘉立创料号逐个核对", "m.mcp": "个 MCP 工具 + Claude Code Skill",
     "how.kicker": "工作原理", "how.title": "一条命令，从规格到生产文件",
