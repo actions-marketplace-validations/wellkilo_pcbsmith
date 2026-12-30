@@ -29,6 +29,11 @@
   rail, a GPIO (at its chip's supply voltage) or a status output that sinks it drives the LED -- above ~20 mA or
   below the forward voltage is flagged, under 0.5 mA called dim.
 
+### Examples
+- `esp32c3-weather` (the flagship) now does what the review asks for: a USBLC6-2SC6 protects the USB data lines right
+  next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still
+  49 × 36 mm, DRC/ERC clean, the USB pair matched.
+
 ### Agents and web
 - MCP tool `pcbsmith_jig` (12 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.
