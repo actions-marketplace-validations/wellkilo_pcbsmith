@@ -128,3 +128,36 @@ def test_fab_after_an_edit(kicad_lib, have_backend, tmp_path):
     md = (out / "refab-review.md").read_text()
     assert "Changes made in KiCad" in md and "R1 value 1k → 1.5k" in md
     assert "1.5k" in (out / "refab-bom.csv").read_text()
+
+
+def test_board_diff(kicad_lib, tmp_path):
+    """`pcbsmith diff`: what changed between two revisions -- parts, positions, connections, size."""
+    from pcbsmith.boarddiff import diff_boards
+    from pcbsmith.cli import main
+    a_dir, b_dir = tmp_path / "a", tmp_path / "b"
+    a_dir.mkdir()
+    b_dir.mkdir()
+    d = load_design(copy.deepcopy(SPEC), kicad=kicad_lib)
+    place(d)
+    BoardWriter(d).write(a_dir / "refab.kicad_pcb")
+    assert diff_boards(a_dir, a_dir / "refab.kicad_pcb").same
+
+    spec = copy.deepcopy(SPEC)                      # rev B: R1 2.2k, a capacitor more, D1 on its own net
+    spec["parts"]["R1"]["value"] = "2.2k"
+    spec["parts"]["C3"] = {"part": "capacitor", "value": "100nF"}
+    spec["nets"]["3V3"].append("C3.1")
+    spec["nets"]["GND"].append("C3.2")
+    d2 = load_design(spec, kicad=kicad_lib)
+    place(d2)
+    d2.components["J1"].rot = (d2.components["J1"].rot + 180) % 360
+    BoardWriter(d2).write(b_dir / "refab.kicad_pcb")
+    diff = diff_boards(a_dir, b_dir)
+    assert not diff.same
+    assert diff.added == ["C3 (100nF, C_0603_1608Metric, C14663)"] and not diff.removed
+    assert diff.changed[0].startswith("R1: value 1k → 2.2k")
+    assert any(m.startswith("J1: ") and "rotated" in m for m in diff.moved)
+    assert "3V3: +C3.1" in diff.nets and "GND: +C3.2" in diff.nets
+    md = diff.render()
+    assert "## Parts added" in md and "## Connections" in md
+    assert main(["diff", str(a_dir), str(b_dir), "--json"]) == 0
+    assert main(["diff", str(a_dir), str(tmp_path / "nowhere")]) == 2

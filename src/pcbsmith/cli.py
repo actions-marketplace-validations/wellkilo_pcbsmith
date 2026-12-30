@@ -207,6 +207,28 @@ def cmd_jig(a) -> int:
     return 0
 
 
+def cmd_diff(a) -> int:
+    from .boarddiff import diff_boards
+    try:
+        d = diff_boards(a.old, a.new)
+    except (FileNotFoundError, ValueError) as e:
+        if a.json:
+            _print_json({"ok": False, "problems": [str(e)]})
+        else:
+            _err(f"✗ {e}")
+        return 2
+    if a.json:
+        _print_json(d.to_dict())
+    else:
+        text = d.render(limit=10_000 if a.all else 40)
+        if a.output:
+            Path(a.output).write_text(text, encoding="utf-8")
+            print(f"✓ wrote {a.output}")
+        else:
+            print(text.rstrip())
+    return 0
+
+
 def cmd_signoff(a) -> int:
     from .signoff import sign, verify
     try:
@@ -713,6 +735,15 @@ def build_parser() -> argparse.ArgumentParser:
                     help="spring probes: p75 (1.02 mm, 1.2 mm holes) or p100 (1.36 mm, 1.5 mm holes)")
     jg.add_argument("--force", action="store_true")
     jg.set_defaults(func=cmd_jig)
+
+    df = sub.add_parser("diff", help="what changed between two revisions of a board: parts, positions, "
+                                     "connections, outline, routing (build folders or .kicad_pcb files)")
+    df.add_argument("old", help="the earlier board: a build folder, .kicad_pro or .kicad_pcb")
+    df.add_argument("new", help="the later board")
+    df.add_argument("-o", "--output", help="write the comparison as Markdown to this file")
+    df.add_argument("--all", action="store_true", help="list every change (default: 40 per section)")
+    df.add_argument("--json", action="store_true")
+    df.set_defaults(func=cmd_diff)
 
     so = sub.add_parser("signoff", help="accept a reviewed board: every checklist item ticked and the board unchanged "
                                         "(writes <name>-signoff.json); --verify checks an existing sign-off")

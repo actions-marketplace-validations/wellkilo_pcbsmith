@@ -34,6 +34,12 @@
   two parts on one address are flagged (an MPU-6050 and a DS3231 are both 0x68), a floating address pin too, and the
   bring-up plan's I2C scan says which addresses to expect.
 
+- **`pcbsmith diff OLD NEW`**: what changed between two revisions of a board (build folders or `.kicad_pcb` files,
+  so edits made in KiCad count too) -- parts added, removed or changed (value, footprint, LCSC number, fitted), parts
+  moved, rotated or flipped (a board that grew is not every part moving), the connections that changed net by net
+  (a renamed net is one line), size, routing, and the DRC and review counts of both builds. The re-review of rev B
+  starts there; the MCP tool `pcbsmith_diff` gives an agent the same list to tell the user.
+
 ### Examples
 - `esp32c3-weather` (the flagship) now does what the review asks for: a USBLC6-2SC6 protects the USB data lines right
   next to the connector, and test pads on the back (3V3, VBUS, GND, SDA, SCL) take a pogo-pin fixture -- still
@@ -52,7 +58,7 @@
 - **`pcbsmith check --review`** runs the production review on the placement in about a second (scope and the items
   that need attention: LED currents, LDO heat, protection, decoupling...), and the MCP check tool always returns it --
   an agent can fix those before the slow build.
-- MCP tool `pcbsmith_jig` (12 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
+- MCP tools `pcbsmith_jig` and `pcbsmith_diff` (13 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.
 
 ### Boards

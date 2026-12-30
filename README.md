@@ -199,7 +199,9 @@ reviewed design. Each build helps the person who signs it off:
   `pcbsmith check board.yaml --review` shows what needs attention from the placement alone, in a second.
 
   The sign-off belongs to one board: a fingerprint of its KiCad board and schematic. Rebuilding an unchanged
-  spec keeps it; moving a part, a track or a value starts a fresh checklist.
+  spec keeps it; moving a part, a track or a value starts a fresh checklist — and `pcbsmith diff build/rev-a
+  build/rev-b` lists exactly what changed (parts, values, positions, connections net by net, size, routing),
+  so the second review can start there.
 * **Fixed it in KiCad?** Reviews often end with a few edits in KiCad — a part nudged, a track widened. Rebuilding
   from the spec would place and route from scratch and lose them, so instead:
 
@@ -306,7 +308,8 @@ claude mcp add pcbsmith -- pcbsmith mcp
 Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
 `pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
-edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture).
+edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture), `pcbsmith_diff` (what changed
+between two revisions).
 
 **Any agent with a shell** — the CLI is the API: `pcbsmith schema`, `pcbsmith check spec.yaml --json`,
 `pcbsmith build spec.yaml --json`.
@@ -388,6 +391,7 @@ catches what ERC cannot:
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, schematic PDF, Gerbers zip, BOM, CPL, STEP, renders, the review checklist and bring-up plan, `report.json`/`report.md` (`--layers 4` tries the same spec on four layers, `--effort fast` while iterating) |
 | `pcbsmith fab BUILD_DIR` | after editing the board in KiCad: DRC/ERC, Gerbers, BOM, CPL, STEP, renders and the review from the board as it is — nothing placed or routed again; lists what changed in KiCad |
 | `pcbsmith jig BUILD_DIR` | the spec of a pogo-pin test fixture for a board with `test_points:` (probes under its pads, alignment holes, a header to the tester) |
+| `pcbsmith diff OLD NEW` | what changed between two revisions (build folders or `.kicad_pcb`): parts added/removed/changed, moves, connections net by net, size, routing, DRC and review counts |
 | `pcbsmith signoff BUILD_DIR --by NAME` | accept a reviewed board: every checklist item ticked and the board unchanged → `<name>-signoff.json` (`--verify` checks it, e.g. in CI) |
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it; `--watch` redraws it on every save, with a self-reloading preview page) |
 | `pcbsmith import board.kicad_sch` | turn a schematic you drew in KiCad into a spec (parts, footprints, LCSC numbers, nets, `near:` hints for decoupling caps) — then let pcbsmith place and route it |

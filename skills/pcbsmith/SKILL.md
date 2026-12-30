@@ -98,6 +98,9 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    `pcbsmith fab build/<name>` (MCP: `pcbsmith_fab`): DRC/ERC, Gerbers, BOM/CPL and the review from the
    board as it is, with a list of what was changed in KiCad. Suggest carrying lasting changes (values,
    parts) back into the spec.
+10. **A new revision of a reviewed board?** Keep the old build folder (copy it, e.g. `build/<name>-rev1`)
+   before rebuilding, then run `pcbsmith diff build/<name>-rev1 build/<name>` (MCP: `pcbsmith_diff`) and
+   tell the user exactly what changed — parts, values, moves, connections — so the new review starts there.
 
 ## Spec example
 

@@ -126,6 +126,17 @@ TOOLS = [
                       "description": "spring probes: p75 (1.02 mm) or p100 (1.36 mm)"}},
             "required": ["build_dir"]},
     },
+    {
+        "name": "pcbsmith_diff",
+        "description": "What changed between two revisions of a board (build folders or .kicad_pcb files): parts "
+                       "added, removed or changed, parts moved, the connections that changed net by net, size, "
+                       "routing, DRC and review counts. Use it to tell the user exactly what a new revision changes "
+                       "before they review and sign it off again.",
+        "inputSchema": {"type": "object", "properties": {
+            "old": {"type": "string", "description": "the earlier board: build folder or .kicad_pcb"},
+            "new": {"type": "string", "description": "the later board"}},
+            "required": ["old", "new"]},
+    },
 ]
 
 
@@ -281,6 +292,12 @@ def call_tool(name: str, args: dict) -> list[dict]:
         d = asdict(rep)
         d["parts"].pop("placement", None)
         return [_text(d)]
+    if name == "pcbsmith_diff":
+        from .boarddiff import diff_boards
+        try:
+            return [_text(diff_boards(str(args["old"]), str(args["new"])).to_dict())]
+        except (FileNotFoundError, ValueError) as e:
+            return [_text({"ok": False, "errors": [str(e)]})]
     if name == "pcbsmith_jig":
         from .jig import jig_spec
         try:
