@@ -8,7 +8,7 @@
 YAML 规格，pcbsmith 负责布局、布线、KiCad DRC 和全部生产文件。
 
 [![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/pcbsmith.svg?color=3ddc97)](https://pypi.org/project/pcbsmith/)
+[![PyPI](https://img.shields.io/github/v/release/wellkilo/pcbsmith?label=PyPI&color=3ddc97)](https://pypi.org/project/pcbsmith/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![官网](https://img.shields.io/badge/官网-wellkilo.github.io%2Fpcbsmith-3ddc97.svg)](https://wellkilo.github.io/pcbsmith/)

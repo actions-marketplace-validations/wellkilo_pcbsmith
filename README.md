@@ -8,7 +8,7 @@ The open-source text-to-PCB engine for AI agents — Claude Code, Codex, Cursor 
 writes a short YAML spec, pcbsmith does placement, autorouting, KiCad DRC and fab outputs.
 
 [![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/pcbsmith.svg?color=3ddc97)](https://pypi.org/project/pcbsmith/)
+[![PyPI](https://img.shields.io/github/v/release/wellkilo/pcbsmith?label=PyPI&color=3ddc97)](https://pypi.org/project/pcbsmith/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![KiCad 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366.svg)](https://www.kicad.org/)
