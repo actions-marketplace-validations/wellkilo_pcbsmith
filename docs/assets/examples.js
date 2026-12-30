@@ -44,6 +44,9 @@ window.PCBSMITH_EXAMPLES = [
    "3d": {
     "src": "assets/glb/esp32c3-weather.glb"
    },
+   "case": {
+    "src": "assets/glb/esp32c3-weather-case.glb"
+   },
    "sch": {
     "src": "assets/img/esp32c3-weather-sch.webp",
     "w": 1800,
@@ -96,6 +99,9 @@ window.PCBSMITH_EXAMPLES = [
    "3d": {
     "src": "assets/glb/esp32s3-4layer.glb"
    },
+   "case": {
+    "src": "assets/glb/esp32s3-4layer-case.glb"
+   },
    "sch": {
     "src": "assets/img/esp32s3-4layer-sch.webp",
     "w": 1800,
@@ -142,6 +148,9 @@ window.PCBSMITH_EXAMPLES = [
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
+   },
+   "case": {
+    "src": "assets/glb/stm32f103-usb-case.glb"
    },
    "sch": {
     "src": "assets/img/stm32f103-usb-sch.webp",
@@ -190,6 +199,9 @@ window.PCBSMITH_EXAMPLES = [
    "3d": {
     "src": "assets/glb/rp2040-minimal.glb"
    },
+   "case": {
+    "src": "assets/glb/rp2040-minimal-case.glb"
+   },
    "sch": {
     "src": "assets/img/rp2040-minimal-sch.webp",
     "w": 1800,
@@ -232,10 +244,13 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ch340c-usb-uart-top.webp",
     "w": 1400,
-    "h": 950
+    "h": 951
    },
    "3d": {
     "src": "assets/glb/ch340c-usb-uart.glb"
+   },
+   "case": {
+    "src": "assets/glb/ch340c-usb-uart-case.glb"
    },
    "sch": {
     "src": "assets/img/ch340c-usb-uart-sch.webp",
@@ -284,6 +299,9 @@ window.PCBSMITH_EXAMPLES = [
    "3d": {
     "src": "assets/glb/usb-c-led.glb"
    },
+   "case": {
+    "src": "assets/glb/usb-c-led-case.glb"
+   },
    "sch": {
     "src": "assets/img/usb-c-led-sch.webp",
     "w": 1678,
@@ -326,10 +344,13 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/ne555-blinker-top.webp",
     "w": 1400,
-    "h": 942
+    "h": 943
    },
    "3d": {
     "src": "assets/glb/ne555-blinker.glb"
+   },
+   "case": {
+    "src": "assets/glb/ne555-blinker-case.glb"
    },
    "sch": {
     "src": "assets/img/ne555-blinker-sch.webp",
@@ -378,6 +399,9 @@ window.PCBSMITH_EXAMPLES = [
    "3d": {
     "src": "assets/glb/lipo-charger.glb"
    },
+   "case": {
+    "src": "assets/glb/lipo-charger-case.glb"
+   },
    "sch": {
     "src": "assets/img/lipo-charger-sch.webp",
     "w": 1800,
@@ -420,10 +444,13 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/motor-driver-top.webp",
     "w": 1400,
-    "h": 1306
+    "h": 1305
    },
    "3d": {
     "src": "assets/glb/motor-driver.glb"
+   },
+   "case": {
+    "src": "assets/glb/motor-driver-case.glb"
    },
    "sch": {
     "src": "assets/img/motor-driver-sch.webp",
@@ -555,7 +582,7 @@ window.PCBSMITH_EXAMPLES = [
   "views": {
    "iso": {
     "src": "assets/img/ws2812-ring-iso.webp",
-    "w": 1277,
+    "w": 1278,
     "h": 1090
    },
    "top": {
@@ -565,6 +592,9 @@ window.PCBSMITH_EXAMPLES = [
    },
    "3d": {
     "src": "assets/glb/ws2812-ring.glb"
+   },
+   "case": {
+    "src": "assets/glb/ws2812-ring-case.glb"
    },
    "sch": {
     "src": "assets/img/ws2812-ring-sch.webp",
@@ -607,7 +637,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/hex-led-tile-top.webp",
-    "w": 1246,
+    "w": 1247,
     "h": 1320
    },
    "3d": {
@@ -660,7 +690,7 @@ window.PCBSMITH_EXAMPLES = [
    "bottom": {
     "src": "assets/img/heart-badge-bottom.webp",
     "w": 1367,
-    "h": 1239
+    "h": 1240
    },
    "3d": {
     "src": "assets/glb/heart-badge.glb"
@@ -702,7 +732,7 @@ window.PCBSMITH_EXAMPLES = [
    "iso": {
     "src": "assets/img/max2-cpld-iso.webp",
     "w": 1400,
-    "h": 1089
+    "h": 1091
    },
    "top": {
     "src": "assets/img/max2-cpld-top.webp",
@@ -712,7 +742,7 @@ window.PCBSMITH_EXAMPLES = [
    "bottom": {
     "src": "assets/img/max2-cpld-bottom.webp",
     "w": 1400,
-    "h": 1168
+    "h": 1169
    },
    "3d": {
     "src": "assets/glb/max2-cpld.glb"

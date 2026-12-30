@@ -166,6 +166,21 @@
      "type": "string",
      "maxLength": 40
     },
+    "order_number": {
+     "oneOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "string",
+       "enum": [
+        "top",
+        "bottom"
+       ]
+      }
+     ],
+     "description": "JLCPCB: mark where its order number goes (JLCJLCJLCJLC)"
+    },
     "fab": {
      "type": "string",
      "enum": [

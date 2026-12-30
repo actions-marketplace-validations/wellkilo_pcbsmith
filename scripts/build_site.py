@@ -88,7 +88,7 @@ def _mask_linear(color: str) -> list[float]:
     return [round(c * (0.85 if color != "white" else 0.92), 4) for c in lin]
 
 
-def board_glb(board: Path, dest: Path, color: str = "green") -> Path | None:
+def board_glb(board: Path, dest: Path, color: str = "green", case: bool = False) -> Path | None:
     """Interactive 3-D model for the site: KiCad's GLB export with the materials tuned for a web
     viewer (KiCad's translucent mask and all-metal parts look washed out there), then Draco-compressed
     with gltf-transform (npx) when Node is available -- 3-4 MB becomes ~0.1-0.2 MB."""
@@ -132,9 +132,15 @@ def board_glb(board: Path, dest: Path, color: str = "green") -> Path | None:
                 # renders muddy: make bright greys (pins, shields) metal, everything else plastic
                 metal = min(r, g, b) > 0.35 and max(r, g, b) - min(r, g, b) < 0.12
                 pbr.update(metallicFactor=0.85 if metal else 0.0, roughnessFactor=0.35 if metal else 0.55)
+        rest = data[20 + jlen:]
+        if case:
+            blen = struct.unpack("<I", rest[:4])[0]
+            blob = add_case(board, gltf, rest[8:8 + blen], Path(tmp))
+            if blob is None:
+                return None
+            rest = struct.pack("<II", len(blob), 0x004E4942) + blob
         js = json.dumps(gltf, separators=(",", ":")).encode()
         js += b" " * (-len(js) % 4)
-        rest = data[20 + jlen:]
         body = struct.pack("<II", len(js), 0x4E4F534A) + js + rest
         fixed = Path(tmp) / "fixed.glb"
         fixed.write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
@@ -149,6 +155,105 @@ def board_glb(board: Path, dest: Path, color: str = "green") -> Path | None:
             print(f"  gltf-transform failed, keeping the uncompressed model: {r.stderr[-200:]}", file=sys.stderr)
         shutil.copy(fixed, dest)
         return dest
+
+
+# boards shown in their printed case too (`pcbsmith case`); keyboards need a plate, not a box
+CASES = {"esp32c3-weather", "esp32s3-4layer", "stm32f103-usb", "rp2040-minimal", "ch340c-usb-uart", "usb-c-led",
+         "ne555-blinker", "lipo-charger", "motor-driver", "ws2812-ring"}
+
+
+def _stl_triangles(path: Path) -> list[tuple[tuple[float, float, float], ...]]:
+    import re
+    import struct
+    data = path.read_bytes()
+    if data[:5] == b"solid" and b"facet" in data[:300]:
+        v = [tuple(map(float, m)) for m in re.findall(rb"vertex\s+(\S+)\s+(\S+)\s+(\S+)", data)]
+    else:
+        v = []
+        for i in range(struct.unpack("<I", data[80:84])[0]):
+            f = struct.unpack("<12f", data[84 + i * 50:132 + i * 50])
+            v += [f[3:6], f[6:9], f[9:12]]
+    return [tuple(v[i:i + 3]) for i in range(0, len(v) - 2, 3)]
+
+
+def add_case(board: Path, gltf: dict, blob: bytes, tmp: Path, lift: float = 22.0) -> bytes | None:
+    """Put the board's printed case into its GLB: the base around the board and the lid lifted above
+    it, translucent. Returns the new binary chunk (gltf is updated in place), None without OpenSCAD."""
+    import re
+    import struct
+
+    from pcbsmith.case import write_case
+    from pcbsmith.kicadboard import read_board
+    res = write_case(board, out=tmp / "case.scad", stl=True)
+    if len(res["stl"]) != 2:
+        print(f"  case: no STL ({'; '.join(res['notes'])[:160]})", file=sys.stderr)
+        return None
+    text = (tmp / "case.scad").read_text(encoding="utf-8")
+    v = {k: float(re.search(rf"^{k} = ([\d.]+);", text, re.M).group(1)) for k in ("floor_t", "below", "board_t", "above")}
+    zb = v["floor_t"] + v["below"]
+    height = zb + v["board_t"] + v["above"]
+    # where the GLB has the board: match a footprint node with the board file's position of that part
+    parts = read_board(board).parts
+    ox = oz = None
+    for node in gltf.get("nodes", []):
+        p = parts.get(node.get("name", ""))
+        if p is not None and "translation" in node:
+            ox, oz = node["translation"][0] * 1000 - p.x, node["translation"][2] * 1000 - p.y
+            break
+    if ox is None:
+        return None
+
+    def mesh(tris, place) -> tuple[bytes, list[float], list[float], int]:
+        out, lo, hi = bytearray(), [1e9] * 3, [-1e9] * 3
+        pos, nrm = [], []
+        for t in tris:
+            q = [place(*p) for p in t]
+            u = [q[1][i] - q[0][i] for i in range(3)]
+            w = [q[2][i] - q[0][i] for i in range(3)]
+            n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+            ln = (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5 or 1.0
+            for p in q:
+                pos.append(p)
+                nrm.append((n[0] / ln, n[1] / ln, n[2] / ln))
+                for i in range(3):
+                    lo[i], hi[i] = min(lo[i], p[i]), max(hi[i], p[i])
+        for p in pos:
+            out += struct.pack("<3f", *p)
+        for n in nrm:
+            out += struct.pack("<3f", *n)
+        return bytes(out), lo, hi, len(pos)
+
+    def base_at(x, y, z):                 # OpenSCAD (y up, z from the case bottom) -> glTF metres, y up
+        return ((x + ox) / 1000, (z - zb) / 1000, (-y + oz) / 1000)
+
+    def lid_at(x, y, z):                  # the lid prints upside down: turn it over onto the base, lifted
+        return ((x + ox) / 1000, (height + v["floor_t"] - z - zb + lift) / 1000, (-y + oz) / 1000)
+
+    blob = blob + b"\0" * (-len(blob) % 4)
+    mats = gltf.setdefault("materials", [])
+    for name, stl, place, color in (("case base", "case-base.stl", base_at, [0.55, 0.57, 0.61, 1.0]),
+                                    ("case lid", "case-lid.stl", lid_at, [0.35, 0.55, 0.95, 0.45])):
+        data, lo, hi, count = mesh(_stl_triangles(tmp / stl), place)
+        views = gltf.setdefault("bufferViews", [])
+        accs = gltf.setdefault("accessors", [])
+        half = len(data) // 2
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": half, "target": 34962})
+        accs.append({"bufferView": len(views) - 1, "componentType": 5126, "count": count, "type": "VEC3",
+                     "min": lo, "max": hi})
+        views.append({"buffer": 0, "byteOffset": len(blob) + half, "byteLength": half, "target": 34962})
+        accs.append({"bufferView": len(views) - 1, "componentType": 5126, "count": count, "type": "VEC3"})
+        blob += data
+        mat = {"name": name, "doubleSided": True,
+               "pbrMetallicRoughness": {"baseColorFactor": color, "metallicFactor": 0.0, "roughnessFactor": 0.6}}
+        if color[3] < 1:
+            mat["alphaMode"] = "BLEND"
+        mats.append(mat)
+        gltf.setdefault("meshes", []).append({"name": name, "primitives": [{
+            "attributes": {"POSITION": len(accs) - 2, "NORMAL": len(accs) - 1}, "material": len(mats) - 1}]})
+        gltf["nodes"].append({"name": name, "mesh": len(gltf["meshes"]) - 1})
+        gltf["scenes"][gltf.get("scene", 0)]["nodes"].append(len(gltf["nodes"]) - 1)
+    gltf["buffers"][0]["byteLength"] = len(blob)
+    return blob
 
 
 def save_webp(src: Path, dest: Path, width: int) -> tuple[int, int]:
@@ -368,6 +473,11 @@ def main() -> int:
         glb = glb_dest if fresh(glb_dest, board) else board_glb(board, glb_dest, color)
         if glb:
             views["3d"] = {"src": f"assets/glb/{glb.name}"}
+        if key in CASES:
+            case_dest = OUT / "glb" / f"{key}-case.glb"
+            cglb = case_dest if fresh(case_dest, board) else board_glb(board, case_dest, color, case=True)
+            if cglb:
+                views["case"] = {"src": f"assets/glb/{cglb.name}"}
         pdf = BUILD / key / f"{key}-schematic.pdf"
         if pdf.is_file():
             dest = IMG / f"{key}-sch.webp"

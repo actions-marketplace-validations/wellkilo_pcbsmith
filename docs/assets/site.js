@@ -26,7 +26,7 @@
     "s6.t": "产出", "s6.d": "Gerber、钻孔、BOM、CPL、原理图 PDF、STEP、3D 渲染——还有一份为这块板子生成的审查清单，签核后再下单。",
     "ex.kicker": "示例", "ex.title": "真实的规格，真实的板子",
     "ex.sub": "下面每块板都由 pcbsmith build 直接生成，没有任何手工修改。选一块，读它的规格，在 3D、顶视图（以及底视图）和自动生成的原理图之间切换。",
-    "v.iso": "3D", "v.top": "顶视图", "v.bottom": "底视图", "v.sch": "原理图", "v.3d": "交互 3D", "ex.play": "在网页里修改", "ex.fab": "下载 Gerber + BOM + CPL", "v.loading3d": "正在加载 3D 模型…",
+    "v.iso": "3D", "v.top": "顶视图", "v.bottom": "底视图", "v.sch": "原理图", "v.3d": "交互 3D", "v.case": "外壳", "ex.play": "在网页里修改", "ex.fab": "下载 Gerber + BOM + CPL", "v.loading3d": "正在加载 3D 模型…",
     "f.kicker": "为什么选 pcbsmith", "f.title": "PCB 设计里最繁琐的部分，交给它",
     "f1.t": "为 Agent 设计", "f1.d": "报错直接写明修复办法，所有命令支持 --json，MCP 构建工具会把渲染好的板子作为图片交给模型查看。",
     "f2.t": "买得到的真实元件", "f2.d": "精选元件库的料号都在立创和嘉立创上核对过；约 2.3 万个 KiCad 符号按引脚名连线（U1.TXD）；任何立创元件填个编号就能用。",
@@ -71,7 +71,7 @@
     "copy": "Copy", "copied": "Copied",
     "st.parts": "parts", "st.board": "board", "st.vias": "vias", "st.track": "track", "st.drc": "DRC errors",
     "st.erc": "ERC errors", "st.time": "build", "st.jlc": "JLCPCB basic/extended", "lang.btn": "中文",
-    "v.loading3d": "Loading the 3D model…"
+    "v.loading3d": "Loading the 3D model…", "v.case": "Case"
   };
   const EN = Object.assign({}, EN_DYNAMIC);
   document.querySelectorAll("[data-i18n]").forEach(el => { EN[el.dataset.i18n] = el.textContent; });
@@ -204,8 +204,7 @@
     segButtons.forEach(b => b.classList.toggle("on", b.dataset.view === view));
     setImage(examples[current]);
   }
-  function show3d(ex) {
-    const v = ex.views["3d"];
+  function show3d(ex, v) {
     img.hidden = true;
     stage.classList.add("is3d");
     if (!mv) {
@@ -226,13 +225,13 @@
     mv.hidden = false;
     // a narrow (phone) stage frames the whole bounding sphere, a wide one can zoom in a little
     mv.setAttribute("camera-orbit", `-30deg 58deg ${stage.clientWidth < 560 ? 105 : 86}%`);
-    mv.setAttribute("alt", ex.title[lang] + " — 3D");
+    mv.setAttribute("alt", ex.title[lang] + " — " + t("v." + view));
     if (mv.getAttribute("src") !== v.src) mvStatus("v.loading3d");
     loadModelViewer().then(() => { mv.setAttribute("src", v.src); }).catch(() => { mvStatus(null); backToRender(); });
   }
 
   function setImage(ex) {
-    if (view === "3d" && ex.views["3d"]) { show3d(ex); return; }
+    if ((view === "3d" || view === "case") && ex.views[view]) { show3d(ex, ex.views[view]); return; }
     img.hidden = false;
     stage.classList.remove("is3d");
     if (mv) { mv.hidden = true; mvStatus(null); }
