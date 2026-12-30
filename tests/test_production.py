@@ -228,3 +228,15 @@ def test_led_currents(kicad_lib):
     sink["nets"]["LEDK"] = ["D1.K", "U2.SDO"]
     items = {i.id: i for i in build_sheet(_placed(kicad_lib, sink)).items}
     assert "≈ 1.2 mA" in items["sch.leds"].details[0]
+
+
+def test_check_review(kicad_lib, capsys):
+    import json as _json
+    from pathlib import Path
+
+    from pcbsmith.cli import main
+    spec = Path(__file__).resolve().parents[1] / "examples" / "motor-driver.yaml"
+    assert main(["check", str(spec), "--review", "--json"]) == 0
+    rv = _json.loads(capsys.readouterr().out)["review"]
+    assert rv["fit"] == "caution" and rv["counts"]["warn"] >= 1
+    assert any(a["id"] == "sch.decoupling" and any("far" in x for x in a["lines"]) for a in rv["attention"])

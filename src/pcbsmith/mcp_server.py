@@ -69,7 +69,8 @@ TOOLS = [
     {
         "name": "pcbsmith_check",
         "description": "Validate a spec (YAML text or a path) and try placement. Fast, no KiCad needed. "
-                       "Returns every error with the fix spelled out.",
+                       "Returns every error with the fix spelled out, and `review`: the production review on the "
+                       "placement (scope, items needing attention: LED currents, LDO heat, protection, ...).",
         "inputSchema": {"type": "object", "properties": {
             "spec": {"type": "string", "description": "YAML spec text or path to a .yaml file"}},
             "required": ["spec"]},
@@ -231,6 +232,11 @@ def call_tool(name: str, args: dict) -> list[dict]:
             res = place(d)
             out["board_mm"] = [d.board.width, d.board.height]
             out["placement_hpwl_mm"] = res.hpwl
+            try:              # the production review on the placement: fix what it flags before building
+                from .checklist import build_sheet, review_summary
+                out["review"] = review_summary(build_sheet(d))
+            except Exception as e:  # noqa: BLE001 -- the check itself must not fail on the review
+                out["review_error"] = f"{type(e).__name__}: {e}"
         except PlacementError as e:
             out.update({"ok": False, "errors": [str(e)]})
         return [_text(out)]

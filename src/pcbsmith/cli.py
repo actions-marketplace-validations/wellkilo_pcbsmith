@@ -303,6 +303,9 @@ def _check_once(a) -> int:
                 from .preview import board_svg
                 Path(a.svg).write_text(board_svg(d), encoding="utf-8")
                 result["svg"] = a.svg
+            if getattr(a, "review", False):
+                from .checklist import build_sheet, review_summary
+                result["review"] = review_summary(build_sheet(d))
         except PlacementError as e:
             result["ok"] = False
             result["errors"] = [str(e)]
@@ -317,6 +320,13 @@ def _check_once(a) -> int:
                 _err(f"✗ {x}")
         for x in d.warnings:
             print(f"! {x}")
+        rv = result.get("review")
+        if rv:
+            print(f"review: {rv['scope']} -- {rv['counts']['warn']} item(s) need attention, {rv['counts']['check']} "
+                  f"to check (the build writes the full checklist)")
+            for it in rv["attention"]:
+                for line in it["lines"]:
+                    print(f"  ⚠ {it['title']}: {line.replace('  ⚠', '').strip()}")
     return 0 if result["ok"] else 2
 
 
@@ -718,6 +728,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("spec")
     c.add_argument("--no-place", action="store_true")
     c.add_argument("--svg", metavar="FILE", help="write a placement preview (SVG: parts, pads, ratsnest)")
+    c.add_argument("--review", action="store_true",
+                   help="also run the production review on the placement (scope, power tree, LEDs, LDO heat, ...)")
     c.add_argument("--watch", action="store_true",
                    help="check again on every save (with --svg: a self-reloading preview page next to it)")
     c.add_argument("--json", action="store_true")

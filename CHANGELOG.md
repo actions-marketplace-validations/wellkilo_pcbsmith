@@ -35,6 +35,9 @@
   49 × 36 mm, DRC/ERC clean, the USB pair matched.
 
 ### Agents and web
+- **`pcbsmith check --review`** runs the production review on the placement in about a second (scope and the items
+  that need attention: LED currents, LDO heat, protection, decoupling...), and the MCP check tool always returns it --
+  an agent can fix those before the slow build.
 - MCP tool `pcbsmith_jig` (12 tools); the playground's Review tab downloads the checklist as Markdown, and test pads
   work in the browser too.
 

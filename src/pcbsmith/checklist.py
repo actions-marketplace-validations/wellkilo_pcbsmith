@@ -26,6 +26,7 @@ from .scope import Scope, assess, net_voltage, part_current, track_current
 from .spec import Component, Design
 
 __all__ = ["Item", "Sheet", "SECTIONS", "build_sheet", "board_fingerprint", "polarity_marks", "parse_ticks",
+           "review_summary",
            "render_review_md", "render_bringup_md"]
 
 SECTIONS = (("scope", "Is this a board for pcbsmith?"), ("schematic", "Schematic"), ("layout", "Layout"),
@@ -1196,6 +1197,18 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
     sheet = Sheet(design.name, scope, items)
     sheet.bringup = _bringup(x, items)
     return sheet
+
+
+def review_summary(sheet: Sheet) -> dict:
+    """What an agent should act on before a build: the scope verdict and the items that need attention,
+    with their flagged lines (placement-only -- the build adds DRC, routing and current checks)."""
+    attention = []
+    for it in sheet.items:
+        if it.status != "warn":
+            continue
+        flagged = [d for d in it.details if "⚠" in d] or it.details[:3]
+        attention.append({"id": it.id, "title": it.title, "lines": flagged[:6]})
+    return {"scope": sheet.scope.summary, "fit": sheet.scope.fit, "counts": sheet.counts(), "attention": attention}
 
 
 # ----------------------------------------------------------------------------- fingerprint, files
