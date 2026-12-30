@@ -12,6 +12,12 @@
   the ordering steps in the report. Limits that do not fit -- a 6-layer OSH Park board, HDI outside
   JLCPCB, a too-thin track -- are spec errors. JLCPCB stays the default and is unchanged.
 
+- **Length groups** for parallel buses: `length_groups: {LCD: {nets: "LCD_*", max_skew: 5}}` (names or
+  patterns). After routing, the shorter nets get serpentines until the bus is within `max_skew` of its
+  longest net (the same tuner as the differential pairs, clearance-checked), KiCad's DRC re-checks the
+  spread with a skew rule, and lengths are re-matched to KiCad's own measurement when they differ. An
+  8-bit test bus went from 17.6 to 0.25 mm of skew.
+
 ### Web
 - **Describe it with any provider**: besides Anthropic (official SDK), any OpenAI-compatible API --
   OpenAI, Google Gemini, DeepSeek, OpenRouter, Qwen (DashScope), Kimi (Moonshot), Doubao (Volcengine),

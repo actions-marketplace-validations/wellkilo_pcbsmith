@@ -41,7 +41,7 @@ EDGES = ("left", "right", "top", "bottom")
 BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
-             "diff_pairs", "matrix", "ring"}
+             "diff_pairs", "matrix", "ring", "length_groups"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
                "outline", "cutouts", "fab"}
@@ -156,6 +156,14 @@ class Net:
 
 
 @dataclass
+class LengthGroup:
+    """Nets routed to the same length (a parallel bus: RGB LCD data, SDRAM DQ/address)."""
+    name: str
+    nets: list[str]
+    max_skew: float = 2.5                  # mm between the longest and the shortest net
+
+
+@dataclass
 class DiffPair:
     name: str
     p: str                           # positive net (D+)
@@ -182,6 +190,7 @@ class Design:
     description: str = ""
     source: Path | None = None
     diff_pairs: list[DiffPair] = field(default_factory=list)
+    length_groups: list[LengthGroup] = field(default_factory=list)
 
     def net_of(self, ref: str, pad: str) -> str | None:
         return self._pad_net.get((ref, pad))
@@ -353,6 +362,54 @@ def _check_cutouts(board: BoardSpec, errors: list[str]) -> None:
         if not ok:
             errors.append(f"board.cutouts[{i}]: must lie inside the board with at least {e:g} mm of board "
                           f"around it (coordinates from the top-left corner, in mm)")
+
+
+def _parse_length_groups(raw, nets: dict, pairs: list, errors: list[str]) -> list[LengthGroup]:
+    """`length_groups: {LCD: {nets: [LCD_D0, ..., LCD_PCLK], max_skew: 5}, ADDR: {nets: "A*"}}` -- net
+    names or glob patterns (``*``, ``?``, ``[0-9]``); a bare list is ``{nets: [...]}``."""
+    import fnmatch
+    if raw is None:
+        return []
+    if not isinstance(raw, dict):
+        errors.append("length_groups: name -> {nets: [NET, ...] or \"PATTERN*\", max_skew: mm}")
+        return []
+    out: list[LengthGroup] = []
+    seen: dict[str, str] = {}
+    pair_nets = {n for dp in pairs for n in (dp.p, dp.n)}
+    for gname, g in raw.items():
+        g = {"nets": g} if isinstance(g, (list, str)) else (g if isinstance(g, dict) else {})
+        pats = g.get("nets")
+        pats = [pats] if isinstance(pats, str) else pats
+        if not isinstance(pats, list) or not pats:
+            errors.append(f"length_groups.{gname}: needs `nets: [NET, ...]` (names or patterns like LCD_D*)")
+            continue
+        names: list[str] = []
+        for pat in pats:
+            hit = [n for n in nets if fnmatch.fnmatchcase(n, str(pat))] if any(ch in str(pat) for ch in "*?[") else \
+                ([str(pat)] if str(pat) in nets else [])
+            if not hit:
+                errors.append(f"length_groups.{gname}: no net called or matching {pat!r}")
+            names += [n for n in hit if n not in names]
+        try:
+            skew = float(g.get("max_skew", 2.5))
+        except (TypeError, ValueError):
+            skew = -1.0
+        if skew <= 0:
+            errors.append(f"length_groups.{gname}.max_skew: a length in mm, e.g. 2.5")
+            continue
+        for n in names:
+            if n in pair_nets:
+                errors.append(f"length_groups.{gname}: {n} is in a differential pair, which is matched on its own")
+            elif n in seen:
+                errors.append(f"length_groups.{gname}: {n} is already in length group {seen[n]}")
+            elif nets[n].is_ground or nets[n].supply:
+                errors.append(f"length_groups.{gname}: {n} is a power net; length groups are for signals")
+            seen.setdefault(n, str(gname))
+        if len(names) < 2:
+            errors.append(f"length_groups.{gname}: needs at least two nets")
+            continue
+        out.append(LengthGroup(str(gname), names, skew))
+    return out
 
 
 def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
@@ -737,6 +794,7 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
 
     diff_pairs = _parse_diff_pairs(data.get("diff_pairs", "auto"), nets, errors, warnings)
     _size_diff_pairs(diff_pairs, board, rules, nets, components, pad_owner, warnings)
+    length_groups = _parse_length_groups(data.get("length_groups"), nets, diff_pairs, errors)
     demoted = [d for d in demoted if nets[d.split("->")[0]].klass != "Diff"]   # pairs have their own class
     if demoted:
         warnings.append(f"fine-pitch pads: narrower tracks for {', '.join(demoted)} "
@@ -754,7 +812,8 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     if errors:
         raise DesignError(errors, warnings)
     design = Design(name=name, board=board, rules=rules, components=components, nets=nets, warnings=warnings,
-                    description=str(data.get("description", "") or ""), source=path, diff_pairs=diff_pairs)
+                    description=str(data.get("description", "") or ""), source=path, diff_pairs=diff_pairs,
+                    length_groups=length_groups)
     from .review import review
     design.warnings += review(design)        # circuit mistakes ERC cannot see (CC resistors, decoupling...)
     return design

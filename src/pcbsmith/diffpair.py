@@ -17,7 +17,7 @@ from .board import Track, Via, flip_layer
 from .geometry import to_board
 from .spec import Design, DiffPair
 
-__all__ = ["PairResult", "net_length", "match_pairs"]
+__all__ = ["PairResult", "GroupResult", "net_length", "match_pairs", "match_groups"]
 
 Pt = tuple[float, float]
 
@@ -327,6 +327,73 @@ def match_pairs(design: Design, tracks: list[Track], vias: list[Via],
         res.ok = res.skew <= dp.max_skew + 1e-6
         if not res.ok:
             res.note = "no room for a serpentine on the shorter net; give the pair more space or raise max_skew"
+        results.append(res)
+    return results
+
+
+@dataclass
+class GroupResult:
+    name: str
+    nets: list[str]
+    max_skew: float
+    lengths: dict[str, float] = field(default_factory=dict)
+    skew_before: float = 0.0
+    skew: float = 0.0
+    meanders: int = 0
+    ok: bool = False
+    note: str = ""
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "nets": self.nets, "max_skew_mm": self.max_skew,
+                "length_mm": {k: round(v, 3) for k, v in self.lengths.items()},
+                "skew_before_mm": round(self.skew_before, 3), "skew_mm": round(self.skew, 3),
+                "meanders": self.meanders, "ok": self.ok, "note": self.note}
+
+
+@dataclass
+class _Clearance:            # what _tune needs of a "pair": the gap to its partner (none here)
+    gap: float
+
+
+def match_groups(design: Design, tracks: list[Track], vias: list[Via],
+                 offsets: dict[str, float] | None = None) -> list[GroupResult]:
+    """Length-match every length group (a parallel bus): serpentines on the shorter nets until all are
+    within ``max_skew`` of the longest (modifies ``tracks`` in place)."""
+    offsets = offsets or {}
+    if not design.length_groups:
+        return []
+    via_len = design.board.thickness
+    obstacles: list[_Obstacle] | None = None
+    results = []
+    for g in design.length_groups:
+        res = GroupResult(name=g.name, nets=list(g.nets), max_skew=g.max_skew)
+
+        def lengths(nets: list[str] = g.nets) -> dict[str, float]:
+            return {n: net_length(tracks, vias, n, via_len) + offsets.get(n, 0.0) for n in nets}
+        lens = lengths()
+        missing = [n for n, v in lens.items() if v <= 0]
+        res.skew_before = max(lens.values()) - min(lens.values())
+        if missing:
+            res.lengths, res.skew, res.ok = lens, res.skew_before, False
+            res.note = f"not routed: {', '.join(missing)}"
+            results.append(res)
+            continue
+        target = max(lens.values())
+        aim = min(g.max_skew / 4, 0.25)            # end well inside the tolerance
+        for n in sorted(g.nets, key=lambda k: lens[k]):
+            need = target - lens[n] - aim
+            if need <= 0.02:
+                continue
+            if obstacles is None:
+                obstacles = _obstacles(design, tracks, vias)
+            _, bumps = _tune(design, _Clearance(design.rules.clearance), tracks, vias, n, "", need, obstacles)
+            res.meanders += bumps
+        res.lengths = lengths()
+        res.skew = max(res.lengths.values()) - min(res.lengths.values())
+        res.ok = res.skew <= g.max_skew + 1e-6
+        if not res.ok:
+            short = min(res.lengths, key=res.lengths.get)
+            res.note = f"no room for serpentines on {short}; give the bus more space or raise max_skew"
         results.append(res)
     return results
 

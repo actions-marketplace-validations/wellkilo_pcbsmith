@@ -735,13 +735,13 @@ def write_project(design: Design, path: str | Path) -> Path:
 
 
 def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path | None:
-    """Custom DRC rules (.kicad_dru, picked up by KiCad next to the project): differential-pair
-    skew limits, so KiCad's own DRC verifies the length matching, and the HDI via limits (JLCPCB:
+    """Custom DRC rules (.kicad_dru, picked up by KiCad next to the project): differential-pair and
+    length-group skew limits, so KiCad's own DRC verifies the length matching, and the HDI via limits (JLCPCB:
     0.1 mm laser holes with 0.075 mm rings) when blind/buried vias are on."""
     pairs = design.diff_pairs if pairs is None else pairs
     path = Path(path)
     r = design.rules
-    if not pairs and not r.hdi:
+    if not pairs and not r.hdi and not design.length_groups:
         if path.exists():
             path.unlink()
         return None
@@ -750,6 +750,10 @@ def write_rules(design: Design, path: Path, pairs: list | None = None) -> Path |
         cond = f"A.NetName == '{dp.p}' || A.NetName == '{dp.n}'"
         lines += [f'(rule "diff pair {dp.name}: skew"', f'  (condition "{cond}")',
                   f"  (constraint skew (max {dp.max_skew:g}mm)))"]
+    for g in design.length_groups:         # a bus: KiCad checks the spread between its longest and shortest net
+        cond = " || ".join(f"A.NetName == '{n}'" for n in g.nets)
+        lines += [f'(rule "length group {g.name}: skew"', f'  (condition "{cond}")',
+                  f"  (constraint skew (max {g.max_skew:g}mm)))"]
     if r.hdi:
         (mpad, mhole), (bpad, bhole) = r.micro_via, r.buried_via
         lines += ['(rule "HDI laser microvias"', "  (condition \"A.Type == 'Via' && A.Via_Type == 'Micro'\")",

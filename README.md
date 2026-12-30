@@ -50,8 +50,9 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   stackups), `side: bottom` puts parts on the back, `shape: round`, `outline: [[x, y], ...]` or **a
   drawing** (`outline: badge.svg`, or SVG path data) shapes the board, `cutouts:` puts holes in it
   (`ring:` lays out LED rings), `rules: {hdi: true}` allows laser microvias and buried vias,
-  and USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
-  stackup, routed side by side) — the skew is re-checked by KiCad's own DRC.
+  USB pairs become **coupled, length-matched differential pairs** (90 Ω width/gap solved for the
+  stackup, routed side by side) and `length_groups: {LCD: {nets: "LCD_*", max_skew: 5}}` matches a
+  parallel bus (RGB LCD, SDRAM) with serpentines — every skew is re-checked by KiCad's own DRC.
 * **Keyboards too**: `matrix: {rows: 4, cols: 12, ...}` lays out Cherry MX switches on a 19.05 mm
   grid with a diode per key and the row/column nets; add rotary encoders and a QMK-ready ATmega32U4 —
   the [macropad example](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)

@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .board import BoardWriter, write_project, write_rules
-from .diffpair import kicad_offsets, match_pairs
+from .diffpair import kicad_offsets, match_groups, match_pairs
 from .dsn import read_ses, track_length, write_dsn
 from .fab import assembly_lines, write_bom, write_cpl, zip_dir
 from .kicad import DrcReport, KiCadCli
@@ -55,6 +55,7 @@ class BuildReport:
     drc: dict = field(default_factory=dict)
     erc: dict = field(default_factory=dict)
     diff_pairs: list[dict] = field(default_factory=list)
+    length_groups: list[dict] = field(default_factory=list)
     outputs: dict = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     advice: list[str] = field(default_factory=list)
@@ -91,8 +92,9 @@ def advise(design: Design, drc: DrcReport | None, unrouted: int | None) -> list[
     if "hole_clearance" in kinds or "hole_to_hole" in kinds:
         tips.append("Holes too close: keep parts away from mounting holes (larger board) or remove mounting_holes.")
     if "skew_out_of_range" in kinds:
-        tips.append("A differential pair is not length-matched: give the pair more room (larger board, fewer parts "
-                    "next to it), or raise its `max_skew` in `diff_pairs:` (USB full-speed tolerates several mm).")
+        tips.append("A differential pair or length group is not length-matched: give it more room (larger board, "
+                    "fewer parts next to it), or raise its `max_skew` in `diff_pairs:` / `length_groups:` (USB "
+                    "full-speed and most parallel buses at tens of MHz tolerate several mm).")
     for v in drc.errors:
         if v.type not in ("courtyards_overlap", "copper_edge_clearance", "clearance", "shorting_items",
                           "hole_clearance", "hole_to_hole", "skew_out_of_range"):
@@ -299,6 +301,17 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             for p in pair_results:
                 if not p.ok:
                     report.warnings.append(f"diff pair {p.name}: skew {p.skew:.2f} mm > {p.max_skew:g} mm ({p.note})")
+    group_results = []
+    if design.length_groups and tracks:
+        with _stage(report, "length-groups"):
+            log("matching the lengths of " + ", ".join(g.name for g in design.length_groups))
+            group_results = match_groups(design, tracks, vias)
+            report.length_groups = [g.to_dict() for g in group_results]
+            if report.routing:
+                report.routing["track_length_mm"] = round(track_length(tracks), 1)
+            for g in group_results:
+                if not g.ok:
+                    report.warnings.append(f"length group {g.name}: skew {g.skew:.2f} mm > {g.max_skew:g} mm ({g.note})")
     # KiCad re-checks the matching: skew rules for every pair the user asked for, and for detected
     # pairs that we managed to match (a detected pair that could not be matched is only a warning)
     write_rules(design, out / f"{design.name}.kicad_dru",
@@ -333,17 +346,25 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     with _stage(report, "drc"):
         log("running KiCad DRC (and filling zones)")
         drc = cli.drc(board_path, refill_zones=opt.zones, save_board=opt.zones, schematic_parity=have_sch)
-        offsets = kicad_offsets(design, tracks, vias, drc.errors) if pair_results else {}
+        offsets = kicad_offsets(design, tracks, vias, drc.errors) if (pair_results or group_results) else {}
         if offsets:
-            # KiCad measured the pairs a little differently: match again in its terms and re-check
-            log("re-matching differential pairs to KiCad's length measurement")
-            again = match_pairs(design, tracks, vias, offsets)
-            for first, second in zip(pair_results, again):
-                second.skew_before = first.skew_before
-                second.meanders += first.meanders
-            pair_results = again
-            report.diff_pairs = [p.to_dict() for p in pair_results]
-            _add_coupling(report, pair_routes)
+            # KiCad measured the lengths a little differently: match again in its terms and re-check
+            log("re-matching lengths to KiCad's measurement")
+            if pair_results:
+                again = match_pairs(design, tracks, vias, offsets)
+                for first, second in zip(pair_results, again):
+                    second.skew_before = first.skew_before
+                    second.meanders += first.meanders
+                pair_results = again
+                report.diff_pairs = [p.to_dict() for p in pair_results]
+                _add_coupling(report, pair_routes)
+            if group_results:
+                again_g = match_groups(design, tracks, vias, offsets)
+                for first, second in zip(group_results, again_g):
+                    second.skew_before = first.skew_before
+                    second.meanders += first.meanders
+                group_results = again_g
+                report.length_groups = [g.to_dict() for g in group_results]
             writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
                                  schematic=have_sch)
             writer.write(board_path)
@@ -462,6 +483,11 @@ def render_markdown(r: BuildReport) -> str:
         lines.append(f"- Diff pair {p['name']} ({'/'.join(p['nets'])}): {p['width_mm']:g}/{p['gap_mm']:g} mm, {imp}; "
                      f"lengths {p['length_mm'][0]:g}/{p['length_mm'][1]:g} mm, skew {p['skew_mm']:g} mm"
                      f"{' after ' + str(p['meanders']) + ' serpentine bump(s)' if p['meanders'] else ''}")
+    for g in r.length_groups:
+        lens = list(g["length_mm"].values())
+        lines.append(f"- Length group {g['name']} ({len(g['nets'])} nets): {min(lens):g}-{max(lens):g} mm, skew "
+                     f"{g['skew_mm']:g} mm (max {g['max_skew_mm']:g})"
+                     f"{' after ' + str(g['meanders']) + ' serpentine bump(s)' if g['meanders'] else ''}")
     lines += ["", "## Files", ""]
     for k, v in r.outputs.items():
         lines.append(f"- `{v}` ({k})")

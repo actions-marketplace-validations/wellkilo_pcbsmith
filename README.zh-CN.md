@@ -41,7 +41,7 @@ spec.yaml → 校验 → 自动布局 → 自动布线 → 原理图 + ERC → G
   还能**按料号使用任意立创元件**：写 `U1: {lcsc: C2040}` 就会自动导入封装、引脚名和 3D 模型。
 * **双层、四层或六层，双面贴装，方板圆板都行**：`layers: 4|6` 增加完整地平面（嘉立创标准叠层），
   `side: bottom` 把元件放到背面，`shape: round` 做圆形板、`outline: [[x, y], ...]` 做任意多边形板，也可以直接用**矢量图**做板框（`outline: badge.svg` 或 SVG 路径数据），`cutouts:` 在板内开孔，`rules: {hdi: true}` 允许激光微孔和埋孔，USB 数据线自动作为**并行耦合、
-  等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走），等长结果再由 KiCad 自己的 DRC（skew 规则）复查。
+  等长的差分对**布线（按叠层算出 90 Ω 的线宽/线距，两根线贴在一起走）；`length_groups:` 还能把一组并行总线（RGB 屏、SDRAM）用蛇形线做等长，等长结果都由 KiCad 自己的 DRC（skew 规则）复查。
 * **键盘也能做**：`matrix: {rows: 4, cols: 12, ...}` 一行就能把 Cherry MX 轴按 19.05 mm 网格排好，
   每个键配一个二极管并连好行列线；再加上旋转编码器和可直接刷 QMK 的 ATmega32U4，
   [小键盘示例](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml)只有 74 行 YAML。

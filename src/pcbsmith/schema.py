@@ -102,6 +102,10 @@ diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X
   # 4-layer boards: width/gap solved for the impedance over the In1 ground plane (gap: 0.15 default);
   # 2-layer boards cannot control impedance (plane 1.5 mm away) -- tight coupling + length matching only.
 
+length_groups:                    # optional: a parallel bus (RGB LCD, SDRAM...) routed to equal length --
+  LCD: {nets: "LCD_*", max_skew: 5}   # names or patterns; serpentines go on the shorter nets after
+                                  # routing and KiCad's DRC re-checks the spread (default max_skew 2.5 mm)
+
 Pin names: `pcbsmith parts show <part>` lists them. Multi-unit symbols (e.g. dual op-amps)
 use unit suffixes: +A, -A, +B, -B. Names with a slash (IO20/RXD) also answer to each half.
 
@@ -203,6 +207,10 @@ def spec_json_schema() -> dict:
                 "diode_direction": {"type": "string", "enum": ["col2row", "row2col"]},
                 "ref_start": {"type": "integer", "minimum": 1}, "switch": {"type": "string"},
                 "diode": {"type": "string"}, "diodes": {"type": "boolean"}, "rot": num}},
+            "length_groups": {"type": "object", "description": "bus name -> {nets: [NET...] or 'PATTERN*', max_skew}",
+                              "additionalProperties": {"type": ["object", "array", "string"], "properties": {
+                                  "nets": {"type": ["array", "string"], "items": {"type": "string"}},
+                                  "max_skew": num}}},
             "diff_pairs": {"description": "list of [P, N] net names, or name -> {nets: [P, N], impedance, max_skew, gap}",
                            "type": ["array", "object"]},
         },
