@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-29
+
+**Highlights**
+- **Describe it with any provider's key, or none**: Anthropic, OpenAI, Gemini, DeepSeek, OpenRouter,
+  Qwen, Kimi, Doubao, SiliconFlow, Groq, Mistral, xAI, Together or a local Ollama / LM Studio -- or no key
+  at all through any chatbot. The key is kept safe: Python in an isolated worker, only this site's scripts
+  in the page, a Content-Security-Policy, memory-only unless you tick "remember".
+- **More fabs**: PCBWay, OSH Park and AISLER next to JLCPCB (`board.fab`): their design rules, KiCad DRC
+  limits, mask and finish, BOM/CPL format and ordering steps.
+- **BGA fan-out**: dog-bone vias for every inner ball, sized to the pitch and the fab.
+- **Length groups** for parallel buses (RGB LCD, SDRAM): serpentines until the bus is within `max_skew`,
+  re-checked by KiCad's DRC.
+- **18 examples**, new: `max2-cpld` (a BGA-100 CPLD on 4 layers with a length-matched bus).
 
 ### Boards
 - **More fabs**: `board: {fab: jlcpcb | pcbway | oshpark | aisler}` (or `build --fab`). Each profile holds
@@ -24,6 +36,10 @@
   reported. The dog-bones go to Freerouting as fixed wiring, and placement keeps the back of a BGA free
   for the vias (back-side decoupling capacitors sit around them). New example: `max2-cpld` -- an Altera
   MAX II CPLD in BGA-100 on 4 layers with an 8-bit bus matched in length; 18 examples.
+
+### Tools
+- Releases: the GitHub release is created only once the version is on PyPI and `pip` can install it
+  from pypi.org; the release workflow fails otherwise.
 
 ### Web
 - **Describe it with any provider**: besides Anthropic (official SDK), any OpenAI-compatible API --
