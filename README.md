@@ -39,8 +39,10 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
 ```
 
 * **Made for review**: every board comes with a checklist made for it (power tree, pull resistors, decoupling
-  distances, current capacity, polarity, footprints, rotations), a scope check that says when a board needs an
-  engineer, a bring-up plan and `pcbsmith signoff` — see [From draft to production](#from-draft-to-production).
+  distances, current capacity, protection, I2C addresses, how the firmware gets in, polarity, footprints,
+  rotations), a scope check that says when a board needs an engineer, a bring-up plan, `pcbsmith signoff` and a
+  `pcbsmith preflight` before ordering — plus test pads and the pogo-pin fixture's spec, and a **3D-printable case**
+  measured from the parts' 3D models — see [From draft to production](#from-draft-to-production).
 * **Agent-first**: every error says exactly what to change; a design review flags what ERC cannot see
   (USB-C CC resistors, decoupling, I2C pull-ups, crystal load caps, a rail nothing feeds); `--json`
   everywhere; an MCP server
