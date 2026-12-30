@@ -120,31 +120,31 @@ window.PCBSMITH_EXAMPLES = [
    "en": "STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.",
    "zh": "STM32F103C8T6 + USB-C 全速设备：AP2112K 3.3 V 稳压、8 MHz 晶振、SWD、复位按键和 LED。"
   },
-  "spec": "# STM32F103C8T6 board with USB-C (USB full-speed), 3.3 V LDO, 8 MHz crystal, SWD header,\n# reset button and an LED on PC13 -- a \"blue pill\" done properly.\nname: stm32f103-usb\ndescription: STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: stm32f103c8t6}\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U2: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U2.VIN}\n  C2: {part: capacitor, value: 1uF, near: U2.VOUT}\n  C3: {part: capacitor, value: 10uF, near: U2.VOUT}\n  C4: {part: capacitor, value: 100nF, near: U1.24}      # one 100 nF per VDD pin\n  C5: {part: capacitor, value: 100nF, near: U1.36}\n  C6: {part: capacitor, value: 100nF, near: U1.48}\n  C7: {part: capacitor, value: 4.7uF, near: U1.VDD}     # bulk\n  C8: {part: capacitor, value: 100nF, near: U1.VDDA}\n  C9: {part: capacitor, value: 1uF, near: U1.VDDA}\n  Y1: {part: crystal-8mhz, near: U1.OSC_IN}\n  C10: {part: capacitor, value: 18pF, near: Y1.X1}\n  C11: {part: capacitor, value: 18pF, near: Y1.X2}\n  R3: {part: resistor, value: 10k, near: U1.BOOT0}      # BOOT0 low = run from flash\n  C12: {part: capacitor, value: 100nF, near: U1.NRST}\n  SW1: {part: button-ts1187a}                           # RESET\n  R4: {part: resistor, value: 1.5k, near: U1.USB_DP}    # D+ pull-up announces a full-speed device\n  R5: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                         # PC13, active low\n  J2: {part: header, count: 4, edge: right}             # SWD: 3V3 SWDIO SWCLK GND\n\nnets:\n  VBUS:    [J1.VBUS, U2.VIN, U2.EN, C1.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2,\n            C10.2, C11.2, C12.2, U1.VSS, U1.VSSA, Y1.GND, R3.2, SW1.2, J2.4]\n  3V3:     [U2.VOUT, C2.1, C3.1, U1.VDD, U1.VBAT, U1.VDDA, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, R4.1, R5.1, J2.1]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, U1.USB_DP, R4.2]\n  USB_DN:  [J1.DN, U1.USB_DM]\n  OSC_IN:  [U1.OSC_IN, Y1.X1, C10.1]\n  OSC_OUT: [U1.OSC_OUT, Y1.X2, C11.1]\n  BOOT0:   [U1.BOOT0, R3.1]\n  NRST:    [U1.NRST, C12.1, SW1.1]\n  SWDIO:   [U1.SWDIO, J2.2]\n  SWCLK:   [U1.SWCLK, J2.3]\n  LED_A:   [R5.2, D1.A]\n  LED_K:   [D1.K, U1.PC13]\n",
+  "spec": "# STM32F103C8T6 board with USB-C (USB full-speed), 3.3 V LDO, 8 MHz crystal, SWD header,\n# reset button and an LED on PC13 -- a \"blue pill\" done properly.\nname: stm32f103-usb\ndescription: STM32F103C8T6 + USB-C full-speed device, AP2112K 3.3 V, 8 MHz crystal, SWD, reset and LED.\n\nboard:\n  corner_radius: 1\n\nparts:\n  U1: {part: stm32f103c8t6, rot: 270}           # oscillator pins towards the free side: crystal ~4 mm away\n  J1: {part: usb-c-16p, edge: left}\n  R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)\n  R2: {part: resistor, value: 5.1k, near: J1}\n  U2: {part: ap2112k-3.3}\n  C1: {part: capacitor, value: 1uF, near: U2.VIN}\n  C2: {part: capacitor, value: 1uF, near: U2.VOUT}\n  C3: {part: capacitor, value: 10uF, near: U2.VOUT}\n  C4: {part: capacitor, value: 100nF, near: U1.24}      # one 100 nF per VDD pin\n  C5: {part: capacitor, value: 100nF, near: U1.36}\n  C6: {part: capacitor, value: 100nF, near: U1.48}\n  C7: {part: capacitor, value: 4.7uF, near: U1.VDD}     # bulk\n  C8: {part: capacitor, value: 100nF, near: U1.VDDA}\n  C9: {part: capacitor, value: 1uF, near: U1.VDDA}\n  Y1: {part: crystal-8mhz, near: U1.OSC_IN}\n  C10: {part: capacitor, value: 18pF, near: Y1.X1}\n  C11: {part: capacitor, value: 18pF, near: Y1.X2}\n  R3: {part: resistor, value: 10k, near: U1.BOOT0}      # BOOT0 low = run from flash\n  C12: {part: capacitor, value: 100nF, near: U1.NRST}\n  SW1: {part: button-ts1187a}                           # RESET\n  R4: {part: resistor, value: 1.5k, near: U1.USB_DP}    # D+ pull-up announces a full-speed device\n  R5: {part: resistor, value: 1k}\n  D1: {part: led, color: green}                         # PC13, active low\n  J2: {part: header, count: 4, edge: right}             # SWD: 3V3 SWDIO SWCLK GND\n\nnets:\n  VBUS:    [J1.VBUS, U2.VIN, U2.EN, C1.1]\n  GND:     [J1.GND, J1.SHIELD, R1.2, R2.2, U2.GND, C1.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C8.2, C9.2,\n            C10.2, C11.2, C12.2, U1.VSS, U1.VSSA, Y1.GND, R3.2, SW1.2, J2.4]\n  3V3:     [U2.VOUT, C2.1, C3.1, U1.VDD, U1.VBAT, U1.VDDA, C4.1, C5.1, C6.1, C7.1, C8.1, C9.1, R4.1, R5.1, J2.1]\n  CC1:     [J1.CC1, R1.1]\n  CC2:     [J1.CC2, R2.1]\n  USB_DP:  [J1.DP, U1.USB_DP, R4.2]\n  USB_DN:  [J1.DN, U1.USB_DM]\n  OSC_IN:  [U1.OSC_IN, Y1.X1, C10.1]\n  OSC_OUT: [U1.OSC_OUT, Y1.X2, C11.1]\n  BOOT0:   [U1.BOOT0, R3.1]\n  NRST:    [U1.NRST, C12.1, SW1.1]\n  SWDIO:   [U1.SWDIO, J2.2]\n  SWCLK:   [U1.SWCLK, J2.3]\n  LED_A:   [R5.2, D1.A]\n  LED_K:   [D1.K, U1.PC13]\n",
   "stats": {
    "parts": 24,
    "width": 35.0,
    "layers": 2,
    "height": 30.0,
-   "vias": 18,
-   "track": 444.4,
+   "vias": 16,
+   "track": 377.7,
    "drc": 0,
    "unconnected": 0,
    "erc": 0,
    "basic": 11,
    "extended": 4,
-   "seconds": 65
+   "seconds": 69
   },
   "views": {
    "iso": {
     "src": "assets/img/stm32f103-usb-iso.webp",
     "w": 1400,
-    "h": 1076
+    "h": 1077
    },
    "top": {
     "src": "assets/img/stm32f103-usb-top.webp",
     "w": 1400,
-    "h": 1156
+    "h": 1154
    },
    "3d": {
     "src": "assets/glb/stm32f103-usb.glb"
@@ -194,7 +194,7 @@ window.PCBSMITH_EXAMPLES = [
    "top": {
     "src": "assets/img/rp2040-minimal-top.webp",
     "w": 1400,
-    "h": 1089
+    "h": 1088
    },
    "3d": {
     "src": "assets/glb/rp2040-minimal.glb"
@@ -493,7 +493,7 @@ window.PCBSMITH_EXAMPLES = [
    },
    "top": {
     "src": "assets/img/macropad-32u4-top.webp",
-    "w": 1060,
+    "w": 1061,
     "h": 1320
    },
    "3d": {

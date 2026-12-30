@@ -7,7 +7,7 @@ board:
   corner_radius: 1
 
 parts:
-  U1: {part: stm32f103c8t6}
+  U1: {part: stm32f103c8t6, rot: 270}           # oscillator pins towards the free side: crystal ~4 mm away
   J1: {part: usb-c-16p, edge: left}
   R1: {part: resistor, value: 5.1k, near: J1}          # CC pull-downs (5 V sink)
   R2: {part: resistor, value: 5.1k, near: J1}

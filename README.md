@@ -286,7 +286,7 @@ including schematic, DRC, Gerbers and three high-quality renders.
 | [`heart-badge`](https://github.com/wellkilo/pcbsmith/blob/main/examples/heart-badge.yaml) | 26 | 56×50.3 mm | 6 | 0 / 0 errors | 66 s | **heart** drawn as SVG path data, CR2032 on the back |
 | [`motor-driver`](https://github.com/wellkilo/pcbsmith/blob/main/examples/motor-driver.yaml) | 8 | 47×51 mm | 14 | 0 / 0 errors | 38 s | TB6612FNG, screw terminals, tracks and vias sized for 2.4 A / 1.2 A (`currents:`) |
 | [`esp32c3-weather`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32c3-weather.yaml) | 21 | 49×36 mm | 22 | 0 / 0 errors | 49 s | module + antenna keep-out, USB ESD protection, test pads on the back |
-| [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 35×30 mm | 18 | 0 / 0 errors | 75 s | LQFP-48, crystal, SWD |
+| [`stm32f103-usb`](https://github.com/wellkilo/pcbsmith/blob/main/examples/stm32f103-usb.yaml) | 24 | 35×30 mm | 16 | 0 / 0 errors | 69 s | LQFP-48, crystal, SWD |
 | [`esp32s3-4layer`](https://github.com/wellkilo/pcbsmith/blob/main/examples/esp32s3-4layer.yaml) | 18 | 58×38 mm | 29 | 0 / 0 errors | 60 s | **4 layers**, parts on **both sides**, coupled 90 Ω USB pair |
 | [`macropad-32u4`](https://github.com/wellkilo/pcbsmith/blob/main/examples/macropad-32u4.yaml) | 40 | 68×92 mm | 18 | 0 / 0 errors | 79 s | **QMK macropad**: 9 MX switches, EC11 knob, ATmega32U4 |
 | [`ortho-4x12`](https://github.com/wellkilo/pcbsmith/blob/main/examples/ortho-4x12.yaml) | 117 | 234×105 mm | 38 | 0 / 0 errors | 4.6 min | **48-key ortholinear keyboard**: the matrix is 6 lines of `matrix:` |
