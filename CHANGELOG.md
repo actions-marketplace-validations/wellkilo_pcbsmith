@@ -2,6 +2,16 @@
 
 ## 0.4.0 — unreleased
 
+### Boards
+- **More fabs**: `board: {fab: jlcpcb | pcbway | oshpark | aisler}` (or `build --fab`). Each profile holds
+  the house's standard-service limits (fabs.py, with links to the published capabilities): they set the
+  narrowest track (the neck-down floor at fine-pitch pads) and the Fine class, the default via (AISLER
+  0.7/0.3 mm), the minimum plated hole library drills are enlarged to (AISLER 0.5 mm), KiCad's DRC
+  constraints, the solder mask (OSH Park purple; AISLER green) and finish, the BOM format (PCBWay's
+  template, parts without LCSC numbers included), the placement file (only where the fab assembles) and
+  the ordering steps in the report. Limits that do not fit -- a 6-layer OSH Park board, HDI outside
+  JLCPCB, a too-thin track -- are spec errors. JLCPCB stays the default and is unchanged.
+
 ### Web
 - **Describe it with any provider**: besides Anthropic (official SDK), any OpenAI-compatible API --
   OpenAI, Google Gemini, DeepSeek, OpenRouter, Qwen (DashScope), Kimi (Moonshot), Doubao (Volcengine),

@@ -145,6 +145,7 @@ class BoardWriter:
         self.net_index = {name: i + 1 for i, name in enumerate(sorted(self.design.nets))}
         self.notes: list[str] = []
         self._enlarged: dict[str, int] = {}
+        self._dropped: dict[tuple[str, str], int] = {}
         from .silk import layout_board_text, layout_pin_labels, layout_references
         placed = all(c.placed for c in self.design.components.values())
         # connector pin labels first (their room was reserved during placement), then references
@@ -298,7 +299,8 @@ class BoardWriter:
             elif head == "pad":
                 add_angle(child)
                 to_back(child)
-                self._fab_safe_drill(c, child)
+                if self._fab_safe_drill(c, child):
+                    continue                               # a thermal via the fab cannot drill
                 for i in range(len(child) - 1, -1, -1):
                     e = child[i]
                     if isinstance(e, list) and e and e[0] in ("net", "uuid"):
@@ -378,36 +380,47 @@ class BoardWriter:
                 if isinstance(eff[i], list) and eff[i][0] == "justify":
                     del eff[i]
 
-    MIN_DRILL = 0.3          # JLCPCB standard minimum hole (no extra charge on 2 or 4 layers)
-    MIN_RING = 0.13          # JLCPCB minimum annular ring
-
-    def _fab_safe_drill(self, c: Component, pad: list):
-        """Enlarge tiny library drills (e.g. 0.2 mm thermal vias) to JLCPCB's 0.3 mm minimum."""
+    def _fab_safe_drill(self, c: Component, pad: list) -> bool:
+        """Enlarge library drills below the fab's minimum plated hole (e.g. 0.2 mm thermal vias; 0.5 mm
+        at AISLER) when the pad's copper leaves the fab's annular ring around the bigger hole."""
+        fab = self.design.fab
+        min_drill, min_ring = fab.min_pth_drill, fab.min_pth_ring
         drill = find(pad, "drill")
         size = find(pad, "size")
         if drill is None or size is None or str(pad[2]) != "thru_hole":
-            return
+            return False
         nums = [i for i, v in enumerate(drill) if i > 0 and not isinstance(v, list) and v != "oval"]
         try:
             vals = [float(drill[i]) for i in nums]
             pad_min = min(float(size[1]), float(size[2]) if len(size) > 2 else float(size[1]))
         except (TypeError, ValueError):
-            return
-        if not vals or min(vals) >= self.MIN_DRILL - 1e-9:
-            return
-        if pad_min - self.MIN_DRILL < 2 * self.MIN_RING - 1e-9:
-            self.notes.append(f"{c.ref}: pad {pad[1]} has a {min(vals):g} mm drill below JLCPCB's 0.3 mm minimum "
-                              f"and its copper is too small to enlarge it")
-            return
+            return False
+        if not vals or min(vals) >= min_drill - 1e-9:
+            return False
+        if pad_min - min_drill < 2 * min_ring - 1e-9:
+            num = str(pad[1])
+            if any(p.number == num and p.kind == "smd" for p in c.footprint.pads):
+                # a thermal via under an exposed pad (modules, QFNs): only there for heat, and the pad
+                # connects without it -- leave it out rather than ship a hole the fab cannot drill
+                self._dropped[(c.ref, num)] = self._dropped.get((c.ref, num), 0) + 1
+                return True
+            self.notes.append(f"{c.ref}: pad {pad[1]} has a {min(vals):g} mm drill below {fab.name}'s {min_drill:g} mm "
+                              f"minimum and its copper is too small to enlarge it")
+            return False
         for i in nums:
-            if float(drill[i]) < self.MIN_DRILL:
-                drill[i] = self.MIN_DRILL
+            if float(drill[i]) < min_drill:
+                drill[i] = min_drill
         self._enlarged[c.ref] = self._enlarged.get(c.ref, 0) + 1
+        return False
 
     def fab_notes(self) -> list[str]:
         out = list(self.notes)
+        for (ref, num), n in sorted(self._dropped.items()):
+            out.append(f"{ref}: left out {n} thermal via(s) under pad {num} -- {self.design.fab.name} drills plated "
+                       f"holes from {self.design.fab.min_pth_drill:g} mm and their copper is too small")
         for ref, n in sorted(self._enlarged.items()):
-            out.append(f"{ref}: enlarged {n} drill(s) from the library footprint to 0.3 mm (JLCPCB standard minimum)")
+            out.append(f"{ref}: enlarged {n} drill(s) from the library footprint to {self.design.fab.min_pth_drill:g} mm "
+                       f"({self.design.fab.name} standard minimum)")
         return out
 
     # ------------------------------------------------------------------ outline
@@ -416,7 +429,8 @@ class BoardWriter:
         out = []
         for i, lab in enumerate(self.pin_labels + ([self.board_text] if self.board_text else [])):
             x, y = board_to_kicad(lab.x, lab.y)
-            eff = ["effects", ["font", ["size", lab.size, lab.size], ["thickness", _r(max(0.12, lab.size * 0.15))]]]
+            thick = max(0.12, lab.size * 0.15, self.design.fab.min_text_thickness)
+            eff = ["effects", ["font", ["size", lab.size, lab.size], ["thickness", _r(thick)]]]
             if lab.bottom:
                 eff.append(["justify", "mirror"])
             out.append(["gr_text", QStr(lab.text), ["at", _r(x), _r(y)] + ([_r(lab.angle)] if lab.angle else []),
@@ -590,7 +604,7 @@ class BoardWriter:
         st += [["layer", QStr("B.Mask"), ["type", QStr("Bottom Solder Mask")], mask, ["thickness", 0.01]],
                ["layer", QStr("B.Paste"), ["type", QStr("Bottom Solder Paste")]],
                ["layer", QStr("B.SilkS"), ["type", QStr("Bottom Silk Screen")], silk],
-               ["copper_finish", QStr("ENIG" if d.board.layers > 2 else "HAL SnPb")],
+               ["copper_finish", QStr(d.fab.finish or ("ENIG" if d.board.layers > 2 else "HAL SnPb"))],
                ["dielectric_constraints", "no"]]
         return [st]
 
@@ -638,8 +652,9 @@ class BoardWriter:
 # ---------------------------------------------------------------------- project
 
 def write_project(design: Design, path: str | Path) -> Path:
-    """Write a .kicad_pro with JLCPCB-friendly design rules and net classes."""
+    """Write a .kicad_pro with the fab's design rules (fabs.py) and the net classes."""
     r = design.rules
+    fab = design.fab
     path = Path(path)
     power = sorted(n.name for n in design.nets.values() if n.klass == "Power")
     fine = sorted(n.name for n in design.nets.values() if n.klass == "Fine")
@@ -671,11 +686,14 @@ def write_project(design: Design, path: str | Path) -> Path:
                 "defaults": {"board_outline_line_width": 0.05, "copper_line_width": 0.2},
                 "rule_severities": severities,
                 "rules": {
-                    # JLCPCB standard 2-layer capabilities, with some margin
-                    "min_clearance": 0.127, "min_track_width": 0.127, "min_connection": 0.0,
-                    "min_via_diameter": 0.5, "min_via_annular_width": 0.1, "min_through_hole_diameter": 0.3,
-                    "min_hole_to_hole": 0.5, "min_hole_clearance": 0.25, "min_copper_edge_clearance": 0.3,
-                    "min_silk_clearance": 0.0, "min_text_height": 0.6, "min_text_thickness": 0.08,
+                    # the fab's standard capabilities: KiCad's DRC checks the board against them
+                    "min_clearance": fab.min_clearance, "min_track_width": fab.min_track, "min_connection": 0.0,
+                    "min_via_diameter": fab.min_via_diameter, "min_via_annular_width": fab.min_via_ring,
+                    "min_through_hole_diameter": min(fab.min_via_drill, fab.min_pth_drill),
+                    "min_hole_to_hole": fab.hole_to_hole, "min_hole_clearance": fab.hole_clearance,
+                    "min_copper_edge_clearance": fab.edge_clearance,
+                    "min_silk_clearance": 0.0, "min_text_height": fab.min_text_height,
+                    "min_text_thickness": fab.min_text_thickness,
                     "min_microvia_diameter": 0.2, "min_microvia_drill": 0.1, "min_groove_width": 0.0,
                     "min_resolved_spokes": 1, "max_error": 0.005, "solder_mask_to_copper_clearance": 0.0,
                     "allow_blind_buried_vias": r.hdi, "allow_microvias": r.hdi, "use_height_for_length_calcs": True,

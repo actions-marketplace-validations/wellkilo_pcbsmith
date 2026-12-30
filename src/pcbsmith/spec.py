@@ -18,6 +18,7 @@ Every problem is collected and reported at once, with the fix spelled out.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,7 +44,7 @@ KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_ne
              "diff_pairs", "matrix", "ring"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
-               "outline", "cutouts"}
+               "outline", "cutouts", "fab"}
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
@@ -71,6 +72,7 @@ class Rules:
     fine_clearance: float = 0.15
     diff_track: float = 0.25        # differential pairs (set from diff_pairs)
     diff_gap: float = 0.15
+    min_track: float = 0.127        # the fab's narrowest track: the neck-down floor at fine-pitch pads
     hdi: bool = False               # blind/buried vias: laser microvias outer<->first inner layer,
     micro_via: tuple[float, float] = (0.25, 0.1)     # (pad, hole) -- JLCPCB HDI: 0.1 mm laser hole
     buried_via: tuple[float, float] = (0.45, 0.2)    # mechanical, between the inner layers (6 layers)
@@ -93,6 +95,7 @@ class BoardSpec:
     outline: list = field(default_factory=list)   # polygon corners (mm, board coordinates)
     text: str = ""                        # a line of silkscreen text (board name, version...)
     cutouts: list = field(default_factory=list)   # ("circle", (cx, cy, r)) / ("polygon", [(x, y), ...])
+    fab: str = "jlcpcb"                   # board house: rules, finish, BOM/CPL format (fabs.py)
     routing_slack_applied: bool = False   # internal: auto-size search already done
     labels_optional: bool = True          # internal: a fixed-size board may drop pin-label room
 
@@ -182,6 +185,12 @@ class Design:
 
     def net_of(self, ref: str, pad: str) -> str | None:
         return self._pad_net.get((ref, pad))
+
+    @property
+    def fab(self):
+        """The board house profile (fabs.py) for this board's layer count."""
+        from .fabs import get_fab
+        return get_fab(self.board.fab, self.board.layers)
 
     @property
     def copper_layers(self) -> list[str]:
@@ -451,6 +460,16 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     if layers not in (2, 4, 6):
         errors.append(f"board.layers: 2, 4 or 6, got {b.get('layers')!r}")
     board.layers = layers if layers in (2, 4, 6) else 2
+    from .fabs import FABS, get_fab
+    fab_key = str(b.get("fab", "jlcpcb")).lower().replace(" ", "").replace("-", "")
+    fab_key = {"jlc": "jlcpcb", "osh": "oshpark", "oshpark": "oshpark", "pcbway": "pcbway"}.get(fab_key, fab_key)
+    if fab_key not in FABS:
+        errors.append(f"board.fab: one of {', '.join(FABS)}, got {b.get('fab')!r}")
+        fab_key = "jlcpcb"
+    board.fab = fab_key
+    fab = get_fab(fab_key, board.layers)
+    if board.layers > fab.max_layers:
+        errors.append(f"board.layers: {fab.name} makes up to {fab.max_layers} layers in its standard service")
     planes = b.get("planes")
     if planes is not None:
         planes = [planes] if isinstance(planes, str) else planes
@@ -490,9 +509,12 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         board.text = str(b["text"]).strip()
         if len(board.text) > 40:
             errors.append("board.text: one short line (up to 40 characters), e.g. 'MACROPAD rev1'")
-    color = str(b.get("color", "green")).lower()
+    color = str(b.get("color", fab.default_color)).lower()
     if color not in BOARD_COLORS:
-        errors.append(f"board.color: one of {', '.join(BOARD_COLORS)} (JLCPCB's solder mask colours), got {color!r}")
+        errors.append(f"board.color: one of {', '.join(BOARD_COLORS)} (solder mask colours), got {color!r}")
+    elif color not in fab.colors:
+        warnings.append(f"board.color: {fab.name} offers {', '.join(fab.colors)} solder mask; using {fab.default_color}")
+        board.color = fab.default_color
     else:
         board.color = color
     mh = b.get("mounting_holes")
@@ -506,6 +528,15 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     # ---------------------------------------------------------------- rules
     r = data.get("rules") or {}
     rules = Rules()
+    # the fab's limits set the defaults: the narrowest track, the thin "Fine" class, the default via
+
+    def up(v: float) -> float:                             # round up to 0.005 mm
+        return math.ceil(v * 200 - 1e-6) / 200
+    rules.min_track = fab.min_track
+    rules.fine_track = max(rules.fine_track, up(fab.min_track))
+    rules.fine_clearance = max(rules.fine_clearance, up(fab.min_clearance))
+    rules.via_drill = max(rules.via_drill, fab.min_via_drill)
+    rules.via_diameter = max(rules.via_diameter, up(rules.via_drill + 2 * fab.min_via_ring))
     if not isinstance(r, dict):
         errors.append("rules: must be a mapping")
         r = {}
@@ -524,18 +555,24 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         rules.via_drill = _num(via.get("drill", rules.via_drill), "rules.via.drill", errors) or rules.via_drill
     rules.via_diameter = _num(r.get("via_diameter", rules.via_diameter), "rules.via_diameter", errors) or rules.via_diameter
     rules.via_drill = _num(r.get("via_drill", rules.via_drill), "rules.via_drill", errors) or rules.via_drill
-    # JLCPCB standard 2-layer capabilities
-    if rules.track < 0.127:
-        errors.append(f"rules.track {rules.track} mm is below JLCPCB's 0.127 mm minimum")
-    if rules.clearance < 0.127:
-        errors.append(f"rules.clearance {rules.clearance} mm is below JLCPCB's 0.127 mm minimum")
+    # the fab's standard capabilities (fabs.py)
+    if rules.track < fab.min_track - 1e-9:
+        errors.append(f"rules.track {rules.track} mm is below {fab.name}'s {fab.min_track:g} mm minimum")
+    if rules.clearance < fab.min_clearance - 1e-9:
+        errors.append(f"rules.clearance {rules.clearance} mm is below {fab.name}'s {fab.min_clearance:g} mm minimum")
     rules.hdi = bool(r.get("hdi", False))
     if rules.hdi and board.layers < 4:
         errors.append("rules.hdi: blind/buried vias need `board.layers: 4` or `6`")
-    if rules.via_drill < 0.3:
-        errors.append(f"rules.via drill {rules.via_drill} mm is below JLCPCB's 0.3 mm standard minimum")
-    if rules.via_diameter - rules.via_drill < 0.25:
-        errors.append("rules.via: annular ring too small (diameter - drill must be >= 0.25 mm)")
+    if rules.hdi and not fab.hdi:
+        errors.append(f"rules.hdi: laser/buried vias as pcbsmith writes them are JLCPCB's HDI service; "
+                      f"not with fab: {board.fab}")
+    if rules.via_drill < fab.min_via_drill - 1e-9:
+        errors.append(f"rules.via drill {rules.via_drill} mm is below {fab.name}'s {fab.min_via_drill:g} mm standard minimum")
+    if board.fab == "aisler" and rules.via_drill > 0.45 + 1e-9:
+        errors.append("rules.via drill: AISLER drills vias of 0.3-0.45 mm")
+    ring = max(0.125, fab.min_via_ring)
+    if rules.via_diameter - rules.via_drill < 2 * ring - 1e-9:
+        errors.append(f"rules.via: annular ring too small for {fab.name} (diameter - drill must be >= {2 * ring:g} mm)")
 
     # ---------------------------------------------------------------- parts
     raw_parts = data.get("parts") or {}
@@ -692,7 +729,7 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
             net.klass = "Fine"
         demoted.append(f"{net.name}->{net.klass}")
     if any(d.endswith("Fine") for d in demoted):
-        rules.fine_track = max(0.127, min(rules.fine_track, rules.track))
+        rules.fine_track = max(rules.min_track, min(rules.fine_track, rules.track))
 
     for p in board.planes:
         if p not in nets:

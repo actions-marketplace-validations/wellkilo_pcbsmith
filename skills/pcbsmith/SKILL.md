@@ -48,6 +48,8 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
      `diff_pairs: {USB: {nets: [USB_DP, USB_DN], max_skew: 0.15}}` to tighten it, and check
      `diff_pairs` (lengths, skew, estimated impedance) in the build report.
    - Pin references are `REF.PIN`; PIN is a pin name or a pad number.
+   - Board house: JLCPCB by default; `board: {fab: pcbway | oshpark | aisler}` switches the design rules,
+     mask/finish, BOM/CPL format and ordering steps to that fab (ask the user where they order).
    - Looks: `board: {color: black|blue|red|purple|yellow|white, text: "NAME rev1"}`; round boards with
      `shape: round`, any polygon with `outline: [[x, y], ...]` (mm, y down), any drawing with
      `outline: shape.svg` or `outline: {path: "M0 0 H40 ... Z"}` (SVG path data in mm: arcs and

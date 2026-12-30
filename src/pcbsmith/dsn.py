@@ -24,7 +24,7 @@ from .version import __version__
 __all__ = ["write_dsn", "read_ses", "SesResult"]
 
 UM = 1000.0  # mm -> um
-MIN_TRACK = 0.127  # JLCPCB minimum track width (mm)
+MIN_TRACK = 0.127  # JLCPCB minimum track width (mm); the fab's own minimum is design.rules.min_track
 
 
 def _um(v: float) -> float:
@@ -307,8 +307,9 @@ def read_ses(path: str | Path, design: Design) -> SesResult:
             nums = [float(v) for v in path_node[3:] if not isinstance(v, list)]
             pts = [(round(nums[i] * scale, 6), round(-nums[i + 1] * scale, 6)) for i in range(0, len(nums) - 1, 2)]
             if len(pts) >= 2:
-                # Freerouting necks tracks down at fine-pitch pads; never go below JLCPCB's 0.127 mm minimum
-                tracks.append(Track(net=name, layer=layer, width=round(max(width, MIN_TRACK), 4), points=pts))
+                # Freerouting necks tracks down at fine-pitch pads; never below the fab's minimum track
+                tracks.append(Track(net=name, layer=layer, width=round(max(width, design.rules.min_track), 4),
+                                    points=pts))
         for via in find_all(net, "via"):
             x, y = float(via[2]) * scale, -float(via[3]) * scale
             dia, drill, layers = r.via_diameter, r.via_drill, (copper[0], copper[-1])

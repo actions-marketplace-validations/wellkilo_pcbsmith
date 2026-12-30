@@ -221,7 +221,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 f"routing was incomplete; growing board to {design.board.width:g}x{design.board.height:g} mm")
             pres = place(design)
             report.board = {"width_mm": design.board.width, "height_mm": design.board.height,
-                            "layers": design.board.layers,
+                            "layers": design.board.layers, "fab": design.board.fab, "color": design.board.color,
                             "thickness_mm": design.board.thickness, "placement_hpwl_mm": pres.hpwl,
                             "auto_sized": auto_sized, "attempts": attempt + 1}
         write_project(design, out / f"{design.name}.kicad_pro")
@@ -369,9 +369,12 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
             cli.gerbers(board_path, gdir, copper=design.copper_layers)
             zip_dir(gdir, out / f"{design.name}-gerbers.zip")
             write_bom(design, out / f"{design.name}-bom.csv")
-            write_cpl(design, out / f"{design.name}-cpl.csv")
-            outputs.update({"gerbers_zip": f"{design.name}-gerbers.zip", "bom": f"{design.name}-bom.csv",
-                            "cpl": f"{design.name}-cpl.csv"})
+            outputs.update({"gerbers_zip": f"{design.name}-gerbers.zip", "bom": f"{design.name}-bom.csv"})
+            if design.fab.assembly:                   # a placement file only where the fab assembles
+                write_cpl(design, out / f"{design.name}-cpl.csv")
+                outputs["cpl"] = f"{design.name}-cpl.csv"
+            else:
+                (out / f"{design.name}-cpl.csv").unlink(missing_ok=True)
             try:            # assembly drawing(s): which part goes where, for the parts you solder yourself
                 cli.assembly_pdf(board_path, out / f"{design.name}-assembly.pdf")
                 outputs["assembly_pdf"] = f"{design.name}-assembly.pdf"
@@ -416,8 +419,11 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
         if c.part.notes:
             by_note.setdefault((c.part.value, c.part.notes), []).append(c.ref)
     report.warnings += [f"design note: {ref_ranges(refs)} ({value}): {text}" for (value, text), refs in by_note.items()]
-    if opt.fab and report.parts["jlc_basic"] + report.parts["jlc_extended"]:
+    if opt.fab and design.board.fab == "jlcpcb" and report.parts["jlc_basic"] + report.parts["jlc_extended"]:
         report.advice.append("Before ordering assembly, check part rotations in JLCPCB's placement preview.")
+    elif opt.fab and design.fab.assembly and design.board.fab != "jlcpcb":
+        report.advice.append(f"Before ordering assembly, check part rotations in {design.fab.name}'s placement preview "
+                             f"(the CPL carries KiCad's angles).")
     (out / "report.json").write_text(report.to_json() + "\n", encoding="utf-8")
     (out / "report.md").write_text(render_markdown(report), encoding="utf-8")
     return report
@@ -465,14 +471,19 @@ def render_markdown(r: BuildReport) -> str:
         lines += ["", "## Next steps", ""] + [f"- {x}" for x in r.advice]
     if r.warnings:
         lines += ["", "## Warnings", ""] + [f"- {x}" for x in r.warnings]
-    if r.parts.get("not_assembled"):
+    from .fabs import get_fab
+    fab = get_fab(b.get("fab", "jlcpcb"), b.get("layers", 2))
+    if r.parts.get("not_assembled") and fab.key == "jlcpcb":
         lines += ["", "## Not assembled by JLCPCB", ""] + [f"- {x}" for x in r.parts["not_assembled"]]
-    lines += ["", "## Ordering", "",
+    fields = {"zip": r.outputs.get("gerbers_zip", "gerbers.zip"), "bom": r.outputs.get("bom", "bom.csv"),
+              "cpl": r.outputs.get("cpl", "cpl.csv"), "layers": b.get("layers", 2), "color": b.get("color", "green"),
+              "stackup": _stackup_note(b.get("layers", 2), bool(r.diff_pairs)) if fab.key == "jlcpcb" else ""}
+    lines += ["", f"## Ordering from {fab.name}", "",
               "Automated checks (DRC, ERC, routing completeness) do not prove the circuit is right: have a human "
-              "review the schematic PDF and the design notes above before ordering.", "",
-              f"1. Upload `{r.outputs.get('gerbers_zip', 'gerbers.zip')}` at https://jlcpcb.com "
-              f"({b.get('layers', 2)} layers, 1.6 mm"
-              f"{_stackup_note(b.get('layers', 2), bool(r.diff_pairs))}).",
-              f"2. For assembly enable *PCB Assembly*, then upload `{r.outputs.get('bom', 'bom.csv')}` and "
-              f"`{r.outputs.get('cpl', 'cpl.csv')}`.", ""]
+              "review the schematic PDF and the design notes above before ordering.", ""]
+    lines += [f"{i}. {step.format(**fields)}" for i, step in enumerate(fab.order, 1)]
+    if fab.key != "jlcpcb" and b.get("layers", 2) > 2:
+        lines.append(f"{len(fab.order) + 1}. The impedance figures assume JLCPCB's stackup: ask {fab.name} for theirs "
+                     f"before relying on them.")
+    lines.append("")
     return "\n".join(lines)

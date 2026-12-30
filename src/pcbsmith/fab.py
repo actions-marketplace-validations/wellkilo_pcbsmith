@@ -1,4 +1,4 @@
-"""Fabrication outputs: JLCPCB BOM / CPL files and the Gerber zip."""
+"""Fabrication outputs: the BOM and placement (CPL) files in the chosen fab's format, and the Gerber zip."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .spec import Component, Design
 
-__all__ = ["write_bom", "write_cpl", "zip_dir", "jlc_rotation", "AssemblyLine", "assembly_lines"]
+__all__ = ["write_bom", "write_cpl", "zip_dir", "jlc_rotation", "AssemblyLine", "assembly_lines", "bom_lines"]
 
 # Rotation corrections between KiCad library orientation and JLCPCB's part library, from the
 # community database used by JLCKicadTools / kicad-jlcpcb-tools. Always confirm in JLCPCB's
@@ -75,19 +75,51 @@ def assembly_lines(design: Design) -> tuple[list[AssemblyLine], list[tuple[str, 
     return list(groups.values()), skipped
 
 
+def bom_lines(design: Design) -> list[tuple[list[str], Component]]:
+    """Every part to fit (not mechanical, not dnp), grouped by value, footprint and part number --
+    for fabs that source parts themselves, so parts without an LCSC number are listed too."""
+    groups: dict[tuple, tuple[list[str], Component]] = {}
+    for c in sorted(design.components.values(), key=lambda c: _natural(c.ref)):
+        if c.part.kind == "mechanical" or c.part.dnp:
+            continue
+        key = (c.value, c.footprint.name, c.part.lcsc or "")
+        groups.setdefault(key, ([], c))[0].append(c.ref)
+    return list(groups.values())
+
+
+def _mpn(c: Component) -> str:
+    """A manufacturer part number where pcbsmith has one (imported LCSC parts, ICs named by part)."""
+    if getattr(c.part, "mpn", None):
+        return c.part.mpn
+    return c.value if c.part.kind not in ("resistor", "capacitor", "led", "connector") and c.value else ""
+
+
 def write_bom(design: Design, path: Path) -> Path:
-    lines, _ = assembly_lines(design)
+    fab = design.board.fab
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
-        for ln in lines:
-            w.writerow([ln.value, ",".join(ln.refs), ln.footprint, ln.lcsc])
+        if fab == "jlcpcb":
+            lines, _ = assembly_lines(design)
+            w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
+            for ln in lines:
+                w.writerow([ln.value, ",".join(ln.refs), ln.footprint, ln.lcsc])
+        else:       # PCBWay's BOM template columns; AISLER and hand assembly read the same
+            w.writerow(["Item #", "Designator", "Qty", "Manufacturer", "Mfg Part #", "Description / Value",
+                        "Package/Footprint", "Type", "LCSC Part #"])
+            for i, (refs, c) in enumerate(bom_lines(design), 1):
+                tht = any(p.kind == "thru_hole" for p in c.footprint.pads)
+                w.writerow([i, ",".join(refs), len(refs), getattr(c.part, "manufacturer", "") or "", _mpn(c),
+                            c.value, c.footprint.name, "THT" if tht else "SMD", c.part.lcsc or ""])
     return path
 
 
 def write_cpl(design: Design, path: Path) -> Path:
-    lines, _ = assembly_lines(design)
-    refs = {r for ln in lines for r in ln.refs}
+    fab = design.board.fab
+    if fab == "jlcpcb":
+        lines, _ = assembly_lines(design)
+        refs = {r for ln in lines for r in ln.refs}
+    else:
+        refs = {r for refs_, _c in bom_lines(design) for r in refs_}
     H = design.board.height
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -95,9 +127,10 @@ def write_cpl(design: Design, path: Path) -> Path:
         for c in sorted(design.components.values(), key=lambda c: _natural(c.ref)):
             if c.ref not in refs:
                 continue
-            # origin = bottom-left board corner (the drill/place origin used for the Gerbers), +y up
-            w.writerow([c.ref, f"{c.x:.4f}mm", f"{H - c.y:.4f}mm", "Bottom" if c.bottom else "Top",
-                        f"{jlc_rotation(c):g}"])
+            # origin = bottom-left board corner (the drill/place origin used for the Gerbers), +y up;
+            # JLCPCB gets its library's rotation offsets, other fabs KiCad's own angle
+            rot = jlc_rotation(c) if fab == "jlcpcb" else (((180 - c.rot) if c.bottom else c.rot) % 360)
+            w.writerow([c.ref, f"{c.x:.4f}mm", f"{H - c.y:.4f}mm", "Bottom" if c.bottom else "Top", f"{rot:g}"])
     return path
 
 

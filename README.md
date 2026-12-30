@@ -65,10 +65,11 @@ spec.yaml ─► validate ─► auto-place ─► autoroute ─► schematic + 
   download the KiCad board. Your key goes only to the provider you pick: no server, page memory unless
   you tick "remember", only this site's scripts in the page (Python runs in a worker that never sees the
   key) and a Content-Security-Policy that allows no other connections.
-* **Manufacturable by default**: JLCPCB design rules, edge connectors facing outwards,
-  antenna keep-outs respected, fine-pitch (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed,
-  readable silkscreen with every header pin labelled, JLCPCB-format BOM and pick-and-place files,
-  live stock check and parts cost before you order.
+* **Manufacturable by default**: JLCPCB design rules — or **PCBWay, OSH Park or AISLER** with
+  `board: {fab: oshpark}` (their limits drive the router, the KiCad DRC, mask colour, finish, BOM/CPL
+  format and ordering steps) — edge connectors facing outwards, antenna keep-outs respected, fine-pitch
+  (QFN 0.4 mm) nets auto-narrowed, tiny library drills fixed, readable silkscreen with every header pin
+  labelled, BOM and pick-and-place files, live JLCPCB stock check and parts cost before you order.
 * **Standard outputs**: a normal KiCad 10 project — schematic (with ERC and a PDF), linked PCB
   (DRC with schematic parity), Gerbers — that you can open, tweak and own. And the other way round:
   `pcbsmith import board.kicad_sch` turns a schematic you drew in KiCad into a spec to place and route.
@@ -143,6 +144,18 @@ $ pcbsmith build examples/esp32c3-weather.yaml
    `dnp: true` (headers, switches, ...) are left out on purpose — you solder those.
 4. Check the parts preview: rotations are corrected for JLCPCB's library, but a quick look before
    paying is good practice (the build report reminds you).
+
+</details>
+
+<details><summary><b>Ordering somewhere else: PCBWay, OSH Park, AISLER</b></summary>
+
+Set `board: {fab: pcbway}` (or `oshpark`, `aisler`) — or `pcbsmith build board.yaml --fab oshpark` — and
+the build follows that house's standard service: its narrowest track and spacing for the router, its
+minimum via and annular ring (AISLER: 0.7/0.3 mm vias, 0.5 mm plated holes with a 0.3 mm ring), its
+copper-to-edge clearance, KiCad's DRC checked against its limits, its solder mask and finish in the
+renders (OSH Park: purple, ENIG), a BOM in PCBWay's template (parts without LCSC numbers included) and
+the placement file only where the fab assembles. `report.md` ends with that fab's ordering steps.
+The limits are taken from each fab's published capabilities (links in `src/pcbsmith/fabs.py`).
 
 </details>
 
@@ -370,7 +383,7 @@ are a strong start; review power and safety-critical designs.
 - [x] any board shape: round, polygon, an SVG drawing, with cut-outs
 - [x] design review for the mistakes ERC cannot see (CC resistors, decoupling, pull-ups, unfed rails...)
 - [x] routing in the playground: a grid router that runs in the page (a preview next to Freerouting)
-- [ ] rules for more fabs (PCBWay, OSH Park, Aisler) next to JLCPCB
+- [x] rules for more fabs: PCBWay, OSH Park and AISLER next to JLCPCB (`board.fab`)
 - [ ] BGA fan-out and length groups for parallel buses (SDRAM, RGB LCD)
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).

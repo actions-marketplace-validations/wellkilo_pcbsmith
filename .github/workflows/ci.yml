@@ -69,6 +69,11 @@ jobs:
       - run: pcbsmith setup
       - run: pcbsmith doctor
       - run: pytest -q
+      - name: Build for the other fabs (their design rules, KiCad DRC against their limits)
+        run: |
+          pcbsmith build examples/usb-c-led.yaml --fab oshpark --quality basic -o /tmp/fab-oshpark --json > /tmp/fab-oshpark.json || true
+          pcbsmith build examples/ne555-blinker.yaml --fab aisler --quality basic -o /tmp/fab-aisler --json > /tmp/fab-aisler.json || true
+          python3 -c "import json, sys; bad = [f for f in ('/tmp/fab-oshpark.json', '/tmp/fab-aisler.json') if not json.load(open(f))['ok']]; print('fab builds:', bad or 'ok'); sys.exit(1 if bad else 0)"
       - name: Build the examples
         run: |
           for f in examples/*.yaml; do pcbsmith build "$f" --quality basic --json > "/tmp/$(basename "$f" .yaml).json" || true; done

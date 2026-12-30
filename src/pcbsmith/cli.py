@@ -64,12 +64,12 @@ def cmd_build(a) -> int:
     log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
     spec = a.spec
     try:
-        if getattr(a, "layers", None):
+        if getattr(a, "layers", None) or getattr(a, "fab", None):
             from .spec import load_spec_dict
             data, path = load_spec_dict(a.spec)
             data.setdefault("name", path.stem if path else "board")
             board = data.get("board") if isinstance(data.get("board"), dict) else {}
-            data["board"] = {**board, "layers": a.layers}
+            data["board"] = {**board, **({"layers": a.layers} if a.layers else {}), **({"fab": a.fab} if a.fab else {})}
             spec = data
         report = build(spec, opts, log=log)
     except DesignError as e:
@@ -557,6 +557,8 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--no-schematic", action="store_true", help="skip schematic generation")
     b.add_argument("--passes", type=int, default=100, help="Freerouting max passes")
     b.add_argument("--layers", type=int, choices=[2, 4, 6], help="override board.layers from the spec")
+    b.add_argument("--fab", choices=["jlcpcb", "pcbway", "oshpark", "aisler"],
+                   help="override board.fab: that board house's rules, finish, BOM/CPL format and ordering steps")
     b.add_argument("--effort", choices=["fast", "normal"], default="normal",
                    help="fast skips Freerouting's optimizer (quicker, a few more vias)")
     b.add_argument("--quality", choices=["basic", "high"], default="high", help="render quality")

@@ -18,6 +18,8 @@ board:
   # outline: {path: "M25 46 C11 36 1 27 1 15 A13 13 0 0 1 25 9 A13 13 0 0 1 49 15 C49 27 39 36 25 46 Z"}
   # cutouts: [{circle: [20, 15, 4]}, {rect: [2, 2, 8, 6]}]   # holes in the board: circle [x, y, r], rect
   #                                  [x0, y0, x1, y1] or polygon [[x, y], ...]; parts and tracks keep clear
+  # fab: jlcpcb                    # board house: jlcpcb (default) | pcbway | oshpark | aisler -- its design
+  #                               # rules, solder mask/finish, BOM/CPL format and ordering steps
   mounting_holes: m3              # optional: four M3 holes in the corners
   corner_radius: 1                # optional rounded corners (mm)
   ground_pour: true               # GND copper pour on the outer layers (default true)
@@ -165,6 +167,7 @@ def spec_json_schema() -> dict:
                                                                "description": "SVG path data in mm"}},
                      "required": ["path"]}]},
                 "text": {"type": "string", "maxLength": 40},
+                "fab": {"type": "string", "enum": ["jlcpcb", "pcbway", "oshpark", "aisler"]},
                 "cutouts": {"type": "array", "items": {"type": "object", "properties": {
                     "circle": {"type": "array", "items": num, "minItems": 3, "maxItems": 3},
                     "rect": {"type": "array", "items": num, "minItems": 4, "maxItems": 4},
