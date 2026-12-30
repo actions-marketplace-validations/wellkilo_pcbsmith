@@ -114,7 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@v0.5.0        # KiCad 10 + Freerouting + pcbsmith 0.5.0 (Docker image)
+      - uses: wellkilo/pcbsmith@v0.6.0        # KiCad 10 + Freerouting + pcbsmith 0.6.0 (Docker image)
         with: {spec: hardware/board.yaml}     # args: "--layers 4" etc.; outputs kept as an artifact
 ```
 
@@ -196,12 +196,12 @@ reviewed design. Each build helps the person who signs it off:
   Nothing is placed or routed again and the board file is not touched. The new checklist starts with what was
   changed in KiCad (moved parts, new values, added parts, rerouted copper) — including the classic slip of a
   new value whose LCSC number still orders the old part.
-* **Locked builds**: pin the version the board was reviewed with — in the spec (`pcbsmith: "0.5"`, another
-  version refuses to build it), with pip (`pcbsmith==0.5.0`) or the whole toolchain by image digest — so an
+* **Locked builds**: pin the version the board was reviewed with — in the spec (`pcbsmith: "0.6"`, another
+  version refuses to build it), with pip (`pcbsmith==0.6.0`) or the whole toolchain by image digest — so an
   upgrade can never re-route a signed-off board. Keep the spec in git and let CI build it:
 
   ```yaml
-  - uses: wellkilo/pcbsmith@v0.5.0          # the 0.5.0 image; `version: sha256:…` pins it bit for bit
+  - uses: wellkilo/pcbsmith@v0.6.0          # the 0.6.0 image; `version: sha256:…` pins it bit for bit
     with: {spec: hardware/board.yaml, require-signoff: true}
   ```
 

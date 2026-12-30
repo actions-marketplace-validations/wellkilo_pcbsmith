@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2026-12-30
+
+**Highlights**
+- **`pcbsmith fab`**: fixed the board in KiCad after the review? The fab files, DRC/ERC and the review come from
+  the board as edited -- nothing is placed or routed again -- with a list of what was changed in KiCad (and a warning
+  when a new value still orders the old LCSC part). An unchanged board keeps its sign-off.
+- **Copper for the current**: `currents: {VM: 2.4}` sizes the tracks (IPC-2221) and puts vias side by side where the
+  net changes layer; the review checks every power path's width and vias.
+- **Space for the voltage**: nets above 30 V (`VIN_48V`, `voltages: {HV: 48}`) keep the IPC-2221B clearance,
+  checked by KiCad's DRC.
 
 ### Production
 - **`currents:`** -- `currents: {VM: 2.4, MOTA1: 1.2}` sizes those nets' tracks for the current (IPC-2221, +10 °C,
