@@ -16,11 +16,11 @@ inputs:
     default: ""
   version:
     description: >-
-      The pcbsmith image to run: a version ("0.6.0"), an image digest ("sha256:...", the whole toolchain bit for
+      The pcbsmith image to run: a version ("0.7.0"), an image digest ("sha256:...", the whole toolchain bit for
       bit: pcbsmith, KiCad, Freerouting) or "latest". Defaults to the release of this action, so
-      `uses: wellkilo/pcbsmith@v0.6.0` builds with 0.6.0.
+      `uses: wellkilo/pcbsmith@v0.7.0` builds with 0.7.0.
     required: false
-    default: "0.6.0"
+    default: "0.7.0"
   output:
     description: Output folder (default build/<name>).
     required: false

@@ -94,7 +94,7 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
    prototype batch first (5 boards, 2 assembled); once they have signed off, `pcbsmith preflight
    build/<name>` is the last look before ordering. **Never tick the checklist or run `pcbsmith signoff`
    yourself** — sign-off is the user's (or their engineer's) decision. For boards headed to production
-   suggest pinning the version in the spec (`pcbsmith: "0.6"`) so a later pcbsmith cannot re-route it.
+   suggest pinning the version in the spec (`pcbsmith: "0.7"`) so a later pcbsmith cannot re-route it.
 9. **Edited in KiCad?** When the user (or their engineer) changed the board in KiCad after the review, do
    **not** rebuild from the spec — that would place and route again and undo their work. Run
    `pcbsmith fab build/<name>` (MCP: `pcbsmith_fab`): DRC/ERC, Gerbers, BOM/CPL and the review from the

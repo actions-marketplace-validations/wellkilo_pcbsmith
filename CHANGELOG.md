@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 — unreleased
+## 0.7.0 — 2026-12-31
 
 **Highlights**
 - **`pcbsmith case`**: a 3D-printable enclosure for any built board, measured from the parts' real 3D models -- and

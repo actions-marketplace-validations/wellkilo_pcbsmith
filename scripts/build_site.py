@@ -388,7 +388,7 @@ def llms_txt() -> None:
 - MCP server: `claude mcp add pcbsmith -- pcbsmith mcp`; Claude Code skill in skills/pcbsmith
 - The board is a draft until a person signs it off: tell the user what `scope` and `review` in the
   report say and point them to build/<name>/<name>-review.html (the checklist for this board); the
-  sign-off (`pcbsmith signoff`) is theirs. For production, pin the version in the spec: `pcbsmith: "0.6"`.
+  sign-off (`pcbsmith signoff`) is theirs. For production, pin the version in the spec: `pcbsmith: "0.7"`.
 
 ## Docs
 

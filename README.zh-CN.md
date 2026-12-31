@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@v0.6.0        # KiCad 10 + Freerouting + pcbsmith 0.6.0（Docker 镜像）
+      - uses: wellkilo/pcbsmith@v0.7.0        # KiCad 10 + Freerouting + pcbsmith 0.7.0（Docker 镜像）
         with: {spec: hardware/board.yaml}     # 也可以加 args: "--layers 4" 等参数；输出自动保存为 artifact
 ```
 
@@ -167,12 +167,12 @@ pcbsmith 的输出是通过了 DRC 和 ERC 的**初稿**：大部分重复的画
 
   不会重新布局布线，也不会改动板子文件。新的清单第一项就是"在 KiCad 里改了什么"（挪动的元件、改过的值、
   新加的元件、重新走的线），连"改了阻值却忘了换立创编号、贴片还是会贴旧值"这种常见失误也会指出来。
-* **锁定版本、可复现构建**：把审查时用的版本锁住——写在规格里（`pcbsmith: "0.6"`，换了版本会拒绝构建）、
-  用 pip 锁定（`pcbsmith==0.6.0`），或者按镜像 digest 锁定整套工具链——这样工具升级永远不会把签核过的板子
+* **锁定版本、可复现构建**：把审查时用的版本锁住——写在规格里（`pcbsmith: "0.7"`，换了版本会拒绝构建）、
+  用 pip 锁定（`pcbsmith==0.7.0`），或者按镜像 digest 锁定整套工具链——这样工具升级永远不会把签核过的板子
   重新布一遍线。把规格放进 Git，让 CI 来构建：
 
   ```yaml
-  - uses: wellkilo/pcbsmith@v0.6.0          # 0.6.0 的镜像；`version: sha256:…` 可以逐比特锁定
+  - uses: wellkilo/pcbsmith@v0.7.0          # 0.7.0 的镜像；`version: sha256:…` 可以逐比特锁定
     with: {spec: hardware/board.yaml, require-signoff: true}
   ```
 
