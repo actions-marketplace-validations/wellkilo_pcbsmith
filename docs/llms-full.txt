@@ -107,6 +107,16 @@ ring:                             # optional: parts on a circle (LED rings, cloc
   chain: [DOUT, DIN]              # each part's DOUT to the next one's DIN; `first:` / `last:` name the ends
   decouple: {value: 100nF, pin: VDD}   # a capacitor next to every part, from that pin's net to ground
 
+modules:                          # optional: reusable sub-circuits (`pcbsmith modules list`, or a local .yaml file)
+  pwr:
+    use: usb-c-3v3-esd            # built-in block (usb-c-3v3, i2c-pullups, status-led, reset-rc, lipo-charger...)
+    edge: left                    # optional: overrides edge of the module's connector; `side:`, `block:`, `near:` work too
+    nets: {3V3: 3V3, GND: GND, USB_DP: USB_DP, USB_DN: USB_DN}
+  led:
+    use: status-led               # or a local file: `./blocks/my-driver.yaml`
+    params: {color: green, resistor: 1k}
+    nets: {IN: 3V3, GND: GND}
+
 diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
   # on 4/6-layer boards both nets are routed side by side first (`coupled: false` to skip that);
@@ -129,6 +139,24 @@ Workflow for agents
 3. pcbsmith build spec.yaml --json  -> read report.json: drc.errors, drc.unconnected, erc, advice
    (dense boards with QFN parts can take a few minutes to route; --effort fast skips the optimizer)
 4. look at build/<name>/<name>-top.png and -schematic.pdf; adjust hints/size; rebuild until "ok": true
+
+
+## Curated modules (`modules:`)
+
+Drop-in sub-circuits (`pcbsmith modules show <name>` for usage; local `.yaml` module files work with `use: ./path.yaml`):
+
+- usb-c-3v3: USB-C 5 V sink + AMS1117-3.3 1 A LDO | ports: 3V3, GND (opt: VBUS, USB_DP, USB_DN)
+- usb-c-3v3-esd: USB-C 5 V sink + USBLC6-2SC6 ESD + AMS1117-3.3 LDO | ports: 3V3, GND, USB_DP, USB_DN (opt: VBUS)
+- usb-c-5v: USB-C 5 V sink with 5.1k CC resistors | ports: VBUS, GND (opt: USB_DP, USB_DN)
+- usb-esd: USBLC6-2SC6 USB 2.0 ESD protection | ports: VBUS, GND, USB_DP, USB_DN
+- ldo-3v3: AMS1117-3.3 1 A LDO + 10 uF / 22 uF caps | ports: VIN, VOUT, GND
+- ldo-3v3-compact: ME6211-3.3 SOT-23-5 500 mA LDO + 1 uF caps | ports: VIN, VOUT, GND
+- i2c-pullups: Dual I2C pull-up resistors (param: value=4.7k) | ports: VCC, SDA, SCL
+- status-led: Series resistor + indicator LED (params: color=green, resistor=1k) | ports: IN, GND
+- reset-rc: 10k pull-up + 1 uF cap + tactile switch (params: pullup=10k, cap=1uF) | ports: VCC, RST, GND
+- lipo-charger: MCP73831 LiPo charger + JST-PH + LED (params: prog_r=2k, led_color=red) | ports: VBUS, VBAT, GND
+- swd-header: 4-pin 2.54 mm SWD header | ports: 3V3, SWDIO, SWCLK, GND
+- uart-header: 4-pin 2.54 mm UART header | ports: 3V3, TX, RX, GND
 
 
 ## Curated parts (`part: <key>`)

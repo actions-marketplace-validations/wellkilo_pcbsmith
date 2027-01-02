@@ -4,9 +4,10 @@
 > DRC-clean KiCad 10 board with schematic, Gerbers, BOM and CPL for JLCPCB.
 
 - Install: `pip install pcbsmith && pcbsmith setup` (needs KiCad 9/10, or Docker)
-- Write a spec, then `pcbsmith check board.yaml --json` (fast, fix every error) and
+- Write a spec (you can compose built-in blocks with `modules:`, see `pcbsmith modules list`), then
+  `pcbsmith check board.yaml --review --json` (fast, fix every error) and
   `pcbsmith build board.yaml --json` (placement, routing, DRC/ERC, fab files)
-- MCP server: `claude mcp add pcbsmith -- pcbsmith mcp`; Claude Code skill in skills/pcbsmith
+- MCP server: `claude mcp add pcbsmith -- pcbsmith mcp` (16 tools incl. `pcbsmith_modules`, `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`); Claude Code skill in skills/pcbsmith
 - The board is a draft until a person signs it off: tell the user what `scope` and `review` in the
   report say and point them to build/<name>/<name>-review.html (the checklist for this board); the
   sign-off (`pcbsmith signoff`) is theirs. For production, pin the version in the spec: `pcbsmith: "0.7"`.
