@@ -352,6 +352,11 @@
       "near": {
        "type": "string"
       },
+      "thermal_vias": {
+       "type": "boolean",
+       "default": true,
+       "description": "Keep heatsink holes inside a matching exposed SMD pad."
+      },
       "at": {
        "type": "array",
        "items": {

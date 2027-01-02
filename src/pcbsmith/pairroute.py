@@ -538,14 +538,14 @@ def route_pairs(design: Design) -> list[PairRoute]:
             cbs = sorted(sites[j], key=lambda c: math.hypot(c.mid[0] - cents[i][0], c.mid[1] - cents[i][1]))[:3]
             out: list[Track] | str = "no couples"
             reasons: list[str] = []
-            for ca in cas:
-                for cb in cbs:
-                    out = _route_joint(design, dp, layer, ca, cb, grid, obstacles)
-                    if not isinstance(out, str):
-                        break
-                    reasons.append(out)
+            # Try both USB-C polarities on the near face of a flow-through
+            # array before taking a long detour to its opposite face.
+            candidates = [(a, b) for a in cas for b in cbs]
+            for ca, cb in sorted(candidates, key=lambda ab: math.dist(ab[0].mid, ab[1].mid)):
+                out = _route_joint(design, dp, layer, ca, cb, grid, obstacles)
                 if not isinstance(out, str):
                     break
+                reasons.append(out)
             if isinstance(out, str):
                 why = "no room for the coupled pair" if "no room for the coupled pair" in reasons else reasons[0]
                 res.skipped.append(f"{cas[0].p.ref} -> {cbs[0].p.ref}: {why}")

@@ -918,6 +918,18 @@ def _i2c_devices(x: _Ctx, sda: str) -> list[tuple]:
                         return "SDA"
                     if n in scl:
                         return "SCL"
+                    # A dedicated, populated 0-ohm address strap has the rail's level.
+                    pins = x.nets[n].pins
+                    if len(pins) == 2:
+                        for ref, pad in pins:
+                            part = x.comps[ref].part
+                            if x.kind(ref) == "resistor" and not part.dnp and _ohms(part.value) == 0:
+                                far = x.other_nets(ref, pad)
+                                if len(far) == 1:
+                                    if x.ground(far[0]):
+                                        return 0
+                                    if x.supply(far[0]):
+                                        return 1
                     return None
             return None
         addr, how = address_of(chip, level)

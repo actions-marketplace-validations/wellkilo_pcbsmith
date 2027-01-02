@@ -16,7 +16,7 @@ from datetime import date
 from pathlib import Path
 
 from .geometry import to_board
-from .sexpr import QStr, dumps, find
+from .sexpr import QStr, dumps, find, find_all, value
 from .spec import Component, Design
 from .version import __version__
 
@@ -143,8 +143,14 @@ class BoardWriter:
     schematic: bool = False          # link footprints to the generated schematic's symbols
     footprint_fields: dict[str, dict[str, str]] = field(default_factory=dict)
 
+    # Singleton net names belong only to the saved PCB, never to the router or pours.
+    nc_nets: dict[tuple[str, str], str] = field(default_factory=dict)
+
     def __post_init__(self):
-        self.net_index = {name: i + 1 for i, name in enumerate(sorted(self.design.nets))}
+        self.nc_nets = {key: n for key, n in self.nc_nets.items()
+                        if n not in self.design.nets and not self.design.net_of(*key)}
+        names = set(self.design.nets).union(self.nc_nets.values())
+        self.net_index = {name: i + 1 for i, name in enumerate(sorted(names))}
         self.notes: list[str] = []
         self._enlarged: dict[str, int] = {}
         self._dropped: dict[tuple[str, str], int] = {}
@@ -314,6 +320,18 @@ class BoardWriter:
                     add_angle(child)
                 to_back(child)
                 fix_uuid(child)
+            elif (head == "fp_poly" and c.hint.edge and c.footprint.lib_id == "RF_Module:ESP32-C3-WROOM-02"
+                  and value(child, "layer") == "F.SilkS"):
+                # With the antenna overhanging, keep the pin-1 triangle beside
+                # the land, clear of both its mask opening and the routed edge.
+                points = find_all(find(child, "pts") or [], "xy")
+                if points and min(float(pt[2]) for pt in points) < -7.0:
+                    for pt in points:
+                        pt[1], pt[2] = _r(float(pt[1]) - 1.0), _r(float(pt[2]) + 0.5)
+                to_back(child)
+                fix_uuid(child)
+            elif head == "fp_line" and not self._clip_edge_silk(c, child):
+                continue
             elif head == "fp_text":
                 add_angle(child)
                 to_back(child)
@@ -328,6 +346,8 @@ class BoardWriter:
                     if isinstance(e, list) and e and e[0] in ("net", "uuid"):
                         del child[i]
                 net = self.design.net_of(c.ref, str(child[1])) if child[1] else None
+                if child[1] and not net and child[2] != "np_thru_hole":
+                    net = self.nc_nets.get((c.ref, str(child[1])))
                 node = self._net_node(net)
                 if node:
                     child.append(node)
@@ -403,6 +423,33 @@ class BoardWriter:
             for i in range(len(eff) - 1, 0, -1):
                 if isinstance(eff[i], list) and eff[i][0] == "justify":
                     del eff[i]
+
+    def _clip_edge_silk(self, c: Component, line: list) -> bool:
+        """Trim only silkscreen strokes of edge parts. Keep Fab, courtyards and copper intact."""
+        b = self.design.board
+        if not c.hint.edge or b.shape != "rect" or value(line, "layer") not in ("F.SilkS", "B.SilkS"):
+            return True
+        a, z = find(line, "start"), find(line, "end")
+        if not (a and z and b.width and b.height):
+            return True
+        # Clip the segment parametrically in board coordinates, then interpolate
+        # the original local endpoints (also works for rotated and flipped parts).
+        inset = 0.25 + float(value(find(line, "stroke") or line, "width", 0.12)) / 2
+        p, q = [to_board(float(v[1]), float(v[2]), c.x, c.y, c.rot, c.bottom) for v in (a, z)]
+        lo, hi = 0.0, 1.0
+        for start, end, limit in zip(p, q, (b.width, b.height)):
+            if abs(end - start) < 1e-9:
+                if not inset <= start <= limit - inset:
+                    return False
+                continue
+            t1, t2 = ((bound - start) / (end - start) for bound in (inset, limit - inset))
+            lo, hi = max(lo, min(t1, t2)), min(hi, max(t1, t2))
+            if lo >= hi:
+                return False
+        for i in (1, 2):
+            base, delta = float(a[i]), float(z[i]) - float(a[i])
+            a[i], z[i] = _r(base + lo * delta), _r(base + hi * delta)
+        return a[1:3] != z[1:3]
 
     def _fab_safe_drill(self, c: Component, pad: list) -> bool:
         """Enlarge library drills below the fab's minimum plated hole (e.g. 0.2 mm thermal vias; 0.5 mm

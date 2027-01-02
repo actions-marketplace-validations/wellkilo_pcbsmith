@@ -215,12 +215,13 @@ def test_build_modular_board_end_to_end(kicad_lib, have_backend, tmp_out):
         "name": "mod-usb-led",
         "board": {"mounting_holes": "m3"},
         "modules": {
-            "pwr": {"use": "usb-c-3v3", "edge": "left", "nets": {"3V3": "3V3", "GND": "GND"}},
+            "pwr": {"use": "usb-c-3v3", "edge": "left", "params": {"ldo_rot": 270, "c2_rot": 0},
+                    "nets": {"3V3": "3V3", "GND": "GND"}},
             "led": {"use": "status-led", "params": {"color": "green"}, "nets": {"IN": "3V3", "GND": "GND"}},
         },
     }
     rep = build(spec, BuildOptions(out_dir=tmp_out, render_quality="basic", step=False))
     assert rep.ok, rep.to_json()
     assert rep.drc["errors"] == 0 and rep.drc["unconnected"] == 0
-    assert rep.erc["errors"] == 0
+    assert rep.erc["errors"] == rep.erc["warnings"] == rep.drc["warnings"] == 0
     assert rep.routing["unrouted"] == 0

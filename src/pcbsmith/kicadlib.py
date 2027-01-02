@@ -12,7 +12,7 @@ import json
 import math
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import sexpr
@@ -75,6 +75,8 @@ class Footprint:
     courtyard_rects: list[tuple[float, float, float, float]] = field(default_factory=list)  # exact, when rectilinear
     courtyard_circle: tuple[float, float, float] | None = None   # (x, y, r) when the courtyard is one circle
 
+    omitted_thermal_pads: frozenset[str] = frozenset()
+
     @property
     def rects(self) -> list[tuple[float, float, float, float]]:
         """The courtyard as rectangles (an L/T-shaped module + antenna keep-out is two), else its box."""
@@ -83,6 +85,25 @@ class Footprint:
     @property
     def lib_id(self) -> str:
         return f"{self.lib}:{self.name}"
+
+    def without_thermal_vias(self) -> Footprint:
+        """Omit optional heatsink holes inside a matching exposed pad on a per-instance copy."""
+        exposed = [p for p in self.pads if p.number and p.kind == "smd" and p.is_copper
+                   and p.shape == "rect" and not p.angle]
+        holes = set()
+        nodes = find_all(self.node, "pad")
+        for i, (p, node) in enumerate(zip(self.pads, nodes, strict=True)):
+            if p.kind != "thru_hole" or value(node, "property") != "pad_prop_heatsink":
+                continue
+            if any(s.number == p.number and abs(p.x - s.x) + p.w / 2 <= s.w / 2
+                   and abs(p.y - s.y) + p.h / 2 <= s.h / 2 for s in exposed):
+                holes.add(i)
+        if not holes:
+            raise ValueError(f"{self.lib_id} has no removable thermal vias")
+        remove = {id(nodes[i]) for i in holes}
+        return replace(self, node=[n for n in self.node if id(n) not in remove],
+                       omitted_thermal_pads=frozenset(self.pads[i].number for i in holes),
+                       pads=[p for i, p in enumerate(self.pads) if i not in holes])
 
     def pad_numbers(self) -> list[str]:
         seen: list[str] = []

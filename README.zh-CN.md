@@ -31,7 +31,7 @@
 
 ## 10 秒看懂怎么用
 
-以下模块示例需要 0.7.1 或更高版本。在仓库根目录执行 `python -m pip install .` 可安装当前源码。
+请在仓库根目录运行 `python -m pip install .` 安装当前源码（0.7.2.dev0）。新版气象站与两款 USB-C 指示灯的布线、DRC、ERC 均已通过，尚待实板验证。详见[嘉立创打样说明](docs/jlcpcb-prototypes.md)。
 
 用极简声明式 YAML 描述电路（直接复用内置子电路 `modules:`，或按引脚名连接任意 KiCad/立创器件）：
 
@@ -40,7 +40,11 @@ name: usb-c-led
 board: {mounting_holes: m3}                   # 尺寸可省略，布不通自动放大重试
 
 modules:
-  pwr: {use: usb-c-3v3, edge: left, nets: {3V3: 3V3, GND: GND}}
+  pwr:
+    use: usb-c-3v3
+    edge: left
+    params: {ldo_rot: 270, c2_rot: 0}
+    nets: {3V3: 3V3, GND: GND}
   led: {use: status-led, params: {color: green}, nets: {IN: 3V3, GND: GND}}
 ```
 
@@ -151,7 +155,7 @@ claude mcp add pcbsmith -- pcbsmith mcp
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-iso.png" width="400"><br>**ESP32-S3 四层板** — 完整地平面，90 Ω 耦合等长 USB 差分对，58×38 mm | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32s3-4layer-bottom.png" width="400"><br>**它的背面** — 模组去耦电容、EN 上拉和 CC 电阻贴在背面 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/max2-cpld-iso.png" width="400"><br>**MAX II CPLD（BGA-100）** — 自动狗骨头扇出 + 8 位总线等长 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/heart-badge-iso.png" width="400"><br>**SVG 爱心徽章** — SVG 路径板框，12 颗 LED，背面 CR2032 |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 最小系统板** — QFN-56 + QSPI Flash + 晶振，33 个元件 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**圆形 LED 灯环** — `shape: round` + 中心开孔，12 颗 WS2812B |
-| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**自动生成的原理图** — 功能分块、电源符号、ERC 0 错误 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="400"><br>**可打印 3D 外壳（`pcbsmith case`）** — 接插件开口、螺丝柱与按键/LED 孔 |
+| <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**早期版本的原理图** — 功能分块、电源符号、ERC 0 错误 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="400"><br>**可打印 3D 外壳（`pcbsmith case`）** — 接插件开口、螺丝柱与按键/LED 孔 |
 
 ---
 

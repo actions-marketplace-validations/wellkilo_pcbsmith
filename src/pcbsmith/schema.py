@@ -162,6 +162,8 @@ def spec_json_schema() -> dict:
             "dnp": {"type": "boolean"},
             "edge": {"type": "string", "enum": ["left", "right", "top", "bottom"]},
             "near": {"type": "string"},
+            "thermal_vias": {"type": "boolean", "default": True,
+                             "description": "Keep heatsink holes inside a matching exposed SMD pad."},
             "at": {"type": "array", "items": num, "minItems": 2, "maxItems": 3},
             "rot": num,
             "side": {"type": "string", "enum": ["top", "bottom"]},

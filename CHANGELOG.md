@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Carry explicit no-connect names from KiCad into PCB pads, trim edge silkscreen and export separate plated and non-plated drills.
+- Route USB pairs through the nearer side of ESD arrays first. Update the ESP32-C3 carrier for four layers, antenna overhang, a corrected assembly centroid, address strap and local bypass capacitors. The optional `thermal_vias: false` part setting omits tagged heatsink holes inside a matching exposed land.
+- Reposition the USB-C regulator capacitors and check both LED designs and the weather board with KiCad. See the [prototype guide](docs/jlcpcb-prototypes.md). Physical testing is pending.
+
 ## 0.7.1 — 2027-01-02
 
 - Ship reusable modules in the Playground and test both README examples against installed wheels before release.
