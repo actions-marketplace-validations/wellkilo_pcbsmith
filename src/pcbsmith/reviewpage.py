@@ -146,7 +146,7 @@ def render_review_html(sheet: Sheet, md: str, version: str = "", report: dict | 
 <span class="meta">{c['warn']} need attention · {c['check']} to check · {c['ok']} passed (confirm)</span></div>
 </header>
 <main><section class="board"><div class="tabs">{tab_html}</div>{''.join(views)}{legend}</section>
-<section><p class="meta">pcbsmith's output is a draft that passed DRC and ERC -- not a reviewed design. Check every
+<section><p class="meta">Confirm both DRC and ERC passed before approving this draft. Check every
 item in KiCad (<code>{escape(outputs.get('kicad_pro', sheet.name + '.kicad_pro'))}</code>) and tick it; ticks stay in
 this browser. Rebuilding a <i>changed</i> board gives it a new fingerprint and a fresh checklist.</p>
 {''.join(secs)}

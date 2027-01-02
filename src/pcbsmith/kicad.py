@@ -77,8 +77,10 @@ def _parse_drc(data: dict) -> DrcReport:
             out.append(DrcItem(type=v.get("type", ""), severity=v.get("severity", ""),
                                description=v.get("description", ""), items=v.get("items", [])))
         return out
-    return DrcReport(violations=items(data.get("violations")), unconnected=items(data.get("unconnected_items")),
-                     raw=data)
+    if not isinstance(data.get("violations"), list) or not isinstance(data.get("unconnected_items"), list):
+        raise RuntimeError("incomplete KiCad DRC report")
+    return DrcReport(violations=items(data["violations"]) + items(data.get("schematic_parity")),
+                     unconnected=items(data["unconnected_items"]), raw=data)
 
 
 @lru_cache(maxsize=1)
@@ -206,13 +208,16 @@ class KiCadCli:
     def erc(self, sch: Path) -> DrcReport:
         sch = Path(sch).resolve()
         out = sch.with_name(sch.stem + "-erc.json")
+        out.unlink(missing_ok=True)  # never accept a previous run's report
         self.run(["sch", "erc", "--format", "json", "--severity-all", "--units", "mm", "-o", str(out), str(sch)],
-                 sch.parent, check=False)
+                 sch.parent)
         if not out.is_file():
             raise RuntimeError("kicad-cli did not produce an ERC report")
         data = json.loads(out.read_text(encoding="utf-8"))
         items = []
-        for sheet in data.get("sheets", []):
+        if not data.get("sheets") or any(not isinstance(s.get("violations"), list) for s in data["sheets"]):
+            raise RuntimeError("incomplete KiCad ERC report")
+        for sheet in data["sheets"]:
             for v in sheet.get("violations", []):
                 items.append(DrcItem(type=v.get("type", ""), severity=v.get("severity", ""),
                                      description=v.get("description", ""), items=v.get("items", [])))
@@ -237,7 +242,8 @@ class KiCadCli:
             if save_board:
                 args.append("--save-board")
         args.append(str(board))
-        self.run(args, board.parent, check=False)
+        out.unlink(missing_ok=True)
+        self.run(args, board.parent)
         if not out.is_file():
             raise RuntimeError("kicad-cli did not produce a DRC report")
         return _parse_drc(json.loads(out.read_text(encoding="utf-8")))

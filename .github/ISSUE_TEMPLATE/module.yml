@@ -1,0 +1,23 @@
+name: Curated module request
+description: Ask for (or contribute) a reusable sub-circuit block for `modules:`
+labels: [modules]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Module name
+      placeholder: buck-3v3-tps563201
+    validations:
+      required: true
+  - type: textarea
+    id: ports
+    attributes:
+      label: Exposed ports & parameters
+      description: What nets should it expose (required & optional) and what parameters should be customizable?
+    validations:
+      required: true
+  - type: textarea
+    id: parts
+    attributes:
+      label: Parts / reference circuit
+      description: Key chips (with LCSC numbers if known) and typical support components.

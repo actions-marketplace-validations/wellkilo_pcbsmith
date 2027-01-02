@@ -225,7 +225,7 @@ def _label_angle(pin_angle: float) -> float:
 
 
 def _justify(label_angle: float) -> list:
-    return ["justify", "right", "bottom"] if label_angle in (180, 270) else ["justify", "left", "bottom"]
+    return ["justify", "right" if label_angle in (180, 270) else "left"]
 
 
 def _lib_field(node: list, name: str, x: float, y: float, fallback_y: float, text: str) -> list:
@@ -527,6 +527,7 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
     # ------------------------------------------------------------- emit
     items: list = []
     stats = {"symbols": 0, "labels": 0, "power_symbols": 0, "no_connects": 0}
+    footprint_fields = {}
     pwr_n = 0
 
     def power_symbol(net: str, x: float, y: float, direction: str, seed: str):
@@ -566,6 +567,7 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
                 dx, dy = float(at[1]) - ox, oy - float(at[2])
                 rx, ry = rotate_pt(dx, dy, rot)
                 at[1], at[2] = round(ox + rx, 4), round(oy - ry, 4)
+        footprint_fields[c.ref] = {str(f[1]): str(f[2]) for f in fields if f[1] in ("Description", "Datasheet")}
         inst += fields
         unit_pins = [p for p in info.pins if p.unit in (0, u)]
         for p in unit_pins:
@@ -582,7 +584,8 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
                 power_symbol(net, px, py, _outward(pang), f"{c.ref}/{u}/{p.number}")
             elif net:
                 ang = _label_angle(pang)
-                items.append(["label", QStr(net), ["at", px, py, ang],
+                # Local labels acquire a sheet prefix (/SDA), unlike the flat PCB net names.
+                items.append(["global_label", QStr(net), ["shape", "passive"], ["at", px, py, ang],
                               ["effects", ["font", ["size", 1.27, 1.27]], _justify(ang)],
                               ["uuid", _uuid(f"{design.name}/{c.ref}/{u}/{p.number}/label")]])
                 stats["labels"] += 1
@@ -619,8 +622,8 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
             if net in psym_nets:
                 power_symbol(net, ox, oy, "down", f"flag/{net}")
             else:
-                items.append(["label", QStr(net), ["at", ox, oy, 270], ["effects", ["font", ["size", 1.27, 1.27]],
-                                                                       _justify(270)],
+                items.append(["global_label", QStr(net), ["shape", "passive"], ["at", ox, oy, 270],
+                              ["effects", ["font", ["size", 1.27, 1.27]], _justify(270)],
                               ["uuid", _uuid(f"{design.name}/flag/{net}/label")]])
             fx += 16 + len(net) * 1.0
 
@@ -631,7 +634,7 @@ def write_schematic(design: Design, lib: KiCadLibrary, path: str | Path) -> dict
             ["lib_symbols", *lib_symbols.values()], *items,
             ["sheet_instances", ["path", QStr("/"), ["page", QStr("1")]]], ["embedded_fonts", "no"]]
     path.write_text(dumps(tree) + "\n", encoding="utf-8")
-    return {**stats, "box_symbols": boxes, "paper": paper[0], "power_flags": len(flags), "blocks": len(rects)}
+    return {**stats, "footprint_fields": footprint_fields, "box_symbols": boxes, "paper": paper[0], "power_flags": len(flags), "blocks": len(rects)}
 
 
 def rotate_pt(x: float, y: float, deg: int) -> tuple[float, float]:

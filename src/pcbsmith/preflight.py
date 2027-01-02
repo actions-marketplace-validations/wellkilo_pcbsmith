@@ -44,13 +44,18 @@ class Preflight:
         for c in self.checks:
             lines.append(f"  {mark[c.status]} {c.title}" + (f" -- {c.detail}" if c.detail else ""))
         stops = sum(c.status == "stop" for c in self.checks)
-        lines.append("Ready to order (a prototype batch first: 5 boards, 2 assembled)." if not stops else
-                     f"Not ready: {stops} thing(s) to fix first.")
+        if stops:
+            lines.append(f"Not ready: {stops} thing(s) to fix first.")
+        elif any(c.status == "check" for c in self.checks):
+            lines.append("Review the marked checks before ordering.")
+        else:
+            lines.append("Ready to order a prototype batch.")
         return "\n".join(lines)
 
 
 def preflight(build_dir: str | Path, quantity: int = 5, live: bool = True) -> Preflight:
     from .checklist import board_fingerprints
+    from .fabs import FABS
     from .signoff import verify
 
     build_dir = Path(build_dir)
@@ -66,7 +71,9 @@ def preflight(build_dir: str | Path, quantity: int = 5, live: bool = True) -> Pr
     review = rep.get("review") or {}
     files = [build_dir / out[k] for k in ("kicad_pcb", "kicad_sch") if out.get(k)]
     now = board_fingerprints(files) if all(f.is_file() for f in files) and files else set()
-    if review.get("fingerprint") and now and review["fingerprint"] not in now:
+    if not now or not out.get("kicad_pcb") or not out.get("kicad_sch"):
+        pf.add("stop", "Design files", "the PCB and schematic are both required for production review")
+    elif review.get("fingerprint") and review["fingerprint"] not in now:
         pf.add("stop", "Board changed since the build",
                f"run `pcbsmith fab {build_dir}` so the fab files and the review match it")
     so = verify(build_dir)
@@ -78,20 +85,23 @@ def preflight(build_dir: str | Path, quantity: int = 5, live: bool = True) -> Pr
                f" -- tick the review, then `pcbsmith signoff {build_dir} --by NAME`")
 
     drc, erc, routing = rep.get("drc") or {}, rep.get("erc") or {}, rep.get("routing") or {}
-    if drc.get("errors") or drc.get("unconnected"):
-        pf.add("stop", "DRC", f"{drc.get('errors', 0)} error(s), {drc.get('unconnected', 0)} unconnected")
-    elif drc:
-        pf.add("go", "DRC clean")
-    if routing.get("unrouted"):
-        pf.add("stop", "Routing", f"{routing['unrouted']} connection(s) not routed")
-    if erc.get("errors"):
-        pf.add("stop", "ERC", f"{erc['errors']} error(s)")
-    elif erc:
-        pf.add("go", "ERC clean" + (f" ({erc['warnings']} warning(s) to read)" if erc.get("warnings") else ""))
+    for title, result, counts in (("DRC", drc, ("errors", "unconnected")),
+                                  ("Routing", routing, ("unrouted",)),
+                                  ("ERC", erc, ("errors",))):
+        if any(type(result.get(k)) is not int for k in counts):
+            pf.add("stop", title, "incomplete result -- rerun the full build before ordering")
+        elif result.get("ok", True) is not True or any(result[k] for k in counts):
+            pf.add("stop", title, "failed check -- " + ", ".join(f"{k}: {result[k]}" for k in counts))
+        elif result.get("warnings"):
+            pf.add("check", title, f"{result['warnings']} warning(s) to read")
+        elif title != "Routing":
+            pf.add("go", f"{title} clean")
+    if rep.get("ok") is False and pf.ok:
+        pf.add("stop", "Build", "the build failed -- inspect report.json")
 
     missing = [k for k in ("gerbers_zip", "bom") if not (out.get(k) and (build_dir / out[k]).is_file())]
     fab = (rep.get("board") or {}).get("fab", "jlcpcb")
-    if fab == "jlcpcb" and not (out.get("cpl") and (build_dir / out["cpl"]).is_file()):
+    if FABS.get(fab, FABS["jlcpcb"]).assembly and not (out.get("cpl") and (build_dir / out["cpl"]).is_file()):
         missing.append("cpl")
     if missing:
         pf.add("stop", "Fab files", f"missing {', '.join(missing)} -- build again")

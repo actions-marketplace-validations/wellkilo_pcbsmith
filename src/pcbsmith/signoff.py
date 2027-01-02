@@ -3,7 +3,7 @@
 The build writes ``<name>-review.md``, a checklist with the board's fingerprint. Signing off checks
 that every item is ticked and that the board on disk is still the one that was reviewed, then writes
 ``<name>-signoff.json`` (who, when, which board, hashes of the files to order). ``--verify`` checks an
-existing sign-off against the board -- a gate for CI before a release. It is meant for a human: an
+existing sign-off against the board and the exported files. It is meant for a human: an
 agent should never tick the checklist or sign off for you.
 """
 
@@ -74,6 +74,33 @@ def _sha(p: Path) -> str:
     return h.hexdigest()
 
 
+def order_file_problems(build_dir: Path, outputs: dict, record: dict) -> list[str]:
+    """Compare the exact exports. Board and schematic use their stable KiCad fingerprint."""
+    files = record.get("files")
+    if files is None:
+        files = {}  # Old board-only approvals can still verify the board, never new exports.
+    if not isinstance(files, dict):
+        return ["invalid sign-off file list"]
+    problems = []
+    for name in sorted(files.keys() - {outputs.get(k) for k in _ORDER_FILES}):
+        problems.append(f"{name} is no longer in the build outputs")
+    for key in _ORDER_FILES:
+        if key in ("kicad_pcb", "kicad_sch") or not outputs.get(key):
+            continue
+        name = outputs[key]
+        if name not in files:
+            problems.append(f"{name} was not signed off")
+            continue
+        try:
+            digest = _sha(build_dir / name)
+        except OSError:
+            problems.append(f"{name} is missing or unreadable")
+        else:
+            if digest != files[name]:
+                problems.append(f"{name} changed since sign-off")
+    return problems
+
+
 def sign(build_dir: str | Path, by: str, review: str | Path | None = None) -> SignoffResult:
     build_dir = Path(build_dir)
     rep = _report(build_dir)
@@ -94,11 +121,10 @@ def sign(build_dir: str | Path, by: str, review: str | Path | None = None) -> Si
     if fp not in board_fingerprints(_board_files(build_dir, rep)):
         res.problems.append(f"the checklist is for board fingerprint {fp} but the board in {build_dir} is {current}: "
                             f"it changed since the review (rebuilt or edited) -- review the new board")
-    open_items = []
-    for line in text.splitlines():
-        m = re.match(r"^\s*- \[ \] \*\*(.+?)\*\*.*<!-- id:([\w.\-]+) -->", line)
-        if m:
-            open_items.append(f"{m.group(1)} ({m.group(2)})")
+    open_items = [key for key, ticked in ticks.items() if not ticked]
+    expected = (rep.get("review") or {}).get("items")
+    if expected is not None and expected != len(ticks):
+        res.problems.append(f"expected {expected} checklist items, found {len(ticks)}")
     if not ticks:
         res.problems.append(f"{md_path.name} has no checklist items")
     elif open_items:
@@ -110,8 +136,13 @@ def sign(build_dir: str | Path, by: str, review: str | Path | None = None) -> Si
     files = {}
     for k in _ORDER_FILES:
         p = build_dir / outputs[k] if outputs.get(k) else None
-        if p and p.is_file():
-            files[outputs[k]] = _sha(p)
+        if p:
+            try:
+                files[outputs[k]] = _sha(p)
+            except OSError:
+                res.problems.append(f"{outputs[k]} is missing or unreadable")
+    if res.problems:
+        return res
     rec = {"name": name, "fingerprint": current, "signed_by": by,
            "signed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "pcbsmith": __version__,
            "built_with": (rep.get("tool") or {}).get("pcbsmith"), "items": sorted(k for k, v in ticks.items() if v),
@@ -138,6 +169,9 @@ def verify(build_dir: str | Path) -> SignoffResult:
     res.record = rec
     if rec.get("fingerprint") not in board_fingerprints(_board_files(build_dir, rep)):
         res.problems.append(f"signed off for board fingerprint {rec.get('fingerprint')}, but the board is now {current}")
+        return res
+    res.problems.extend(order_file_problems(build_dir, rep.get("outputs") or {}, rec))
+    if res.problems:
         return res
     res.ok, res.path = True, str(build_dir / f"{name}-signoff.json")
     return res

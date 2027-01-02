@@ -1288,15 +1288,20 @@ def build_sheet(design: Design, tracks=None, vias=None, report: dict | None = No
 
     drc, erc = rep.get("drc") or {}, rep.get("erc") or {}
     if drc:
-        clean = drc.get("errors") == 0 and drc.get("unconnected") == 0 and (not erc or erc.get("errors") == 0)
+        clean = drc.get("errors") == 0 and drc.get("unconnected") == 0 and erc.get("errors") == 0
         lines = [f"DRC: {drc.get('errors')} errors, {drc.get('unconnected')} unconnected, {drc.get('warnings')} warnings"]
-        if erc:
-            lines.append(f"ERC: {erc.get('errors')} errors, {erc.get('warnings')} warnings")
+        if "errors" in erc:
+            lines.append(f"ERC: {erc['errors']} errors, {erc.get('warnings')} warnings")
+        else:
+            lines.append("ERC unavailable. Generate and check the schematic before ordering.")
+        lines += [f"✗ {e}" for e in (erc.get("errors_detail") or [])[:8]]
+        lines += [f"· {w}" for w in (erc.get("warnings_detail") or [])[:6]]
         lines += [f"✗ {e}" for e in (drc.get("errors_detail") or [])[:8]]
         lines += [f"· {w}" for w in (drc.get("warnings_detail") or [])[:6]]
+        status = "check" if drc.get("warnings") or erc.get("warnings") else "ok"
         items.append(Item("layout.drc", "layout", "KiCad DRC and ERC",
-                          "No errors; warnings read and understood (silkscreen clipped by pads is usually harmless).",
-                          "ok" if clean else "warn", lines))
+                          "Confirm there are no errors and review each warning.",
+                          status if clean else "warn", lines))
     cur_lines, cur_status = _currents(x)
     items.append(Item("layout.current", "layout", "Copper for the current",
                       "Tracks and vias of every power path carry its current (motor, LED strings, chargers, the input "
@@ -1452,7 +1457,7 @@ def render_review_md(sheet: Sheet, version: str = "", ticks: dict[str, bool] | N
              f"**Scope:** {sheet.scope.summary}", "",
              f"{len(sheet.items)} items: {c['warn']} need attention, {c['check']} to check, {c['ok']} passed pcbsmith's "
              f"checks (confirm them too).", "",
-             "pcbsmith's output is a draft that passed DRC/ERC, not a reviewed design. Work through every item in KiCad "
+             "Check the DRC and ERC results before approving this draft. Work through every item in KiCad "
              f"(`{outputs.get('kicad_pro', sheet.name + '.kicad_pro')}`), tick it here or in `{sheet.name}-review.html`, "
              f"then run `pcbsmith signoff <build dir> --by \"Your Name\"`. Rebuilding a changed board resets the ticks.", ""]
     for key, title in SECTIONS:

@@ -1,8 +1,9 @@
 """A dependency-free MCP server (JSON-RPC 2.0 over stdio).
 
 Register with Claude Code:  claude mcp add pcbsmith -- pcbsmith mcp
-Tools: spec reference, example specs, part search/info, LCSC lookup, check, build (returns
-the report and, optionally, the rendered board as an image the model can look at), stock + cost.
+Tools: spec reference, example specs, reusable modules, part search/info, LCSC lookup/import,
+schematic import, check, build (returns the report and, optionally, rendered board images),
+stock + cost, fab, jig, preflight, case and diff.
 """
 
 from __future__ import annotations
@@ -31,6 +32,13 @@ TOOLS = [
         "description": "A complete, known-good example spec (they all build DRC-clean): pass a name, or nothing "
                        "to list them -- e.g. esp32c3-weather (module + sensor), rp2040-minimal (MCU + flash + USB), "
                        "esp32s3-4layer (4 layers, both sides), macropad-32u4 / ortho-4x12 (key matrix).",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}},
+    },
+    {
+        "name": "pcbsmith_modules",
+        "description": "Browse reusable curated circuit blocks for `modules:` (usb-c-3v3-esd, ldo-3v3, i2c-pullups, "
+                       "status-led, reset-rc, lipo-charger, swd-header, ...). Pass a name (or local .yaml path) for "
+                       "ports, params and a usage snippet, or omit `name` to list all built-in modules.",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}},
     },
     {
@@ -90,7 +98,13 @@ TOOLS = [
             "include_image": {"type": "boolean", "default": True},
             "effort": {"type": "string", "enum": ["fast", "normal"], "default": "fast",
                        "description": "fast skips the route optimizer (quicker, a few more vias)"},
-            "render_quality": {"type": "string", "enum": ["basic", "high"], "default": "basic"}},
+            "render_quality": {"type": "string", "enum": ["basic", "high"], "default": "basic"},
+            "layers": {"type": "integer", "enum": [2, 4, 6],
+                       "description": "override board.layers from the spec"},
+            "fab": {"type": "string", "enum": ["jlcpcb", "pcbway", "oshpark", "aisler"],
+                    "description": "override board.fab (design rules, finish, BOM/CPL format)"},
+            "case": {"type": "boolean", "default": False,
+                     "description": "also write a 3D-printable OpenSCAD enclosure (<name>-case.scad)"}},
             "required": ["spec"]},
     },
     {
@@ -137,7 +151,9 @@ TOOLS = [
                        "check to the user; never sign off for them.",
         "inputSchema": {"type": "object", "properties": {
             "build_dir": {"type": "string", "description": "the build folder (build/<name>)"},
-            "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"}},
+            "quantity": {"type": "integer", "default": 5, "description": "boards to assemble"},
+            "offline": {"type": "boolean", "default": False,
+                        "description": "skip the live JLCPCB stock check"}},
             "required": ["build_dir"]},
     },
     {
@@ -194,6 +210,24 @@ def call_tool(name: str, args: dict) -> list[dict]:
         listing = {n: next((ln.split(":", 1)[1].strip() for ln in t.splitlines() if ln.startswith("description:")), "")
                    for n, t in examples.items()}
         return [_text({"examples": listing, **({"error": f"no example called {key!r}"} if key else {})})]
+    if name == "pcbsmith_modules":
+        from .modules import curated_modules, module_info
+        key = str(args.get("name") or "").strip()
+        if key:
+            try:
+                return [_text(module_info(key))]
+            except (KeyError, FileNotFoundError, ValueError) as e:
+                return [_text({"ok": False, "errors": [str(e)]})]
+        mods = curated_modules()
+        return [_text({"modules": {
+            n: {
+                "description": str(m.get("description") or ""),
+                "ports": [str(p) for p in (m.get("ports") or [])],
+                "optional_ports": [str(p) for p in (m.get("optional_ports") or [])],
+                "params": dict(m.get("params") or {}),
+            }
+            for n, m in mods.items()
+        }})]
     if name == "pcbsmith_search_parts":
         from .kicadlib import KiCadLibrary
         from .parts import PartLibrary
@@ -280,9 +314,13 @@ def call_tool(name: str, args: dict) -> list[dict]:
         from .pipeline import BuildOptions, build
         from .spec import DesignError
         src = _spec_source(str(args["spec"]))
+        layers = int(args["layers"]) if args.get("layers") is not None else None
+        board_fab = str(args["fab"]) if args.get("fab") else None
         opts = BuildOptions(out_dir=Path(args["out_dir"]) if args.get("out_dir") else None,
                             render_quality=str(args.get("render_quality", "basic")),
-                            optimize_routes=str(args.get("effort", "fast")) != "fast")
+                            optimize_routes=str(args.get("effort", "fast")) != "fast",
+                            case=bool(args.get("case", False)),
+                            layers=layers, board_fab=board_fab)
         try:
             rep = build(src, opts)
         except DesignError as e:
@@ -292,12 +330,15 @@ def call_tool(name: str, args: dict) -> list[dict]:
         content = [_text(d)]
         if args.get("include_image", True):
             views = ["render_top"]
-            from .spec import load_design as _ld
-            try:   # boards with parts on the back: show that side too
-                if any(c.bottom for c in _ld(src).components.values()):
-                    views.append("render_bottom")
-            except Exception:
-                pass
+            if "assembly_bottom_pdf" in rep.outputs:
+                views.append("render_bottom")
+            elif "assembly_pdf" not in rep.outputs:
+                from .spec import load_design as _ld
+                try:   # boards with parts on the back: show that side too
+                    if any(c.bottom for c in _ld(src).components.values()):
+                        views.append("render_bottom")
+                except Exception:
+                    pass
             for key in views:
                 img = rep.outputs.get(key)
                 p = Path(rep.out_dir) / img if img else None
@@ -320,7 +361,8 @@ def call_tool(name: str, args: dict) -> list[dict]:
     if name == "pcbsmith_preflight":
         from .preflight import preflight
         try:
-            return [_text(preflight(str(args["build_dir"]), quantity=int(args.get("quantity", 5))).to_dict())]
+            return [_text(preflight(str(args["build_dir"]), quantity=int(args.get("quantity", 5)),
+                                    live=not bool(args.get("offline", False))).to_dict())]
         except FileNotFoundError as e:
             return [_text({"ok": False, "errors": [str(e)]})]
     if name == "pcbsmith_case":
@@ -359,7 +401,9 @@ def call_tool(name: str, args: dict) -> list[dict]:
     raise KeyError(f"unknown tool {name}")
 
 
-def _handle(msg: dict) -> dict | None:
+def _handle(msg) -> dict | None:
+    if not isinstance(msg, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
     mid = msg.get("id")
     method = msg.get("method", "")
     params = msg.get("params") or {}

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pcbsmith"
-version = "0.7.0"
+version = "0.7.1"
 description = "Text-to-PCB engine for AI agents: describe a circuit, get a routed, DRC-checked, JLCPCB-ready board."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "pcbsmith contributors" }]
 keywords = ["pcb", "kicad", "eda", "ai-agents", "jlcpcb", "autorouting", "mcp", "claude-code"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
@@ -27,7 +27,10 @@ dependencies = ["PyYAML>=6.0"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.urls]
-Homepage = "https://github.com/wellkilo/pcbsmith"
+Homepage = "https://wellkilo.github.io/pcbsmith/"
+Repository = "https://github.com/wellkilo/pcbsmith"
+Documentation = "https://wellkilo.github.io/pcbsmith/playground/"
+Changelog = "https://github.com/wellkilo/pcbsmith/blob/main/CHANGELOG.md"
 Issues = "https://github.com/wellkilo/pcbsmith/issues"
 
 [project.scripts]

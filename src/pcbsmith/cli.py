@@ -61,18 +61,11 @@ def cmd_build(a) -> int:
                         render=not a.no_render, zones=not a.no_pour, passes=a.passes,
                         render_quality=a.quality, kicad_mode=a.kicad, kicad_major=a.kicad_format,
                         schematic=not a.no_schematic, optimize_routes=a.effort != "fast",
-                        step=not a.no_step, review=not a.no_review, case=a.case)
+                        step=not a.no_step, review=not a.no_review, case=a.case,
+                        layers=getattr(a, "layers", None), board_fab=getattr(a, "fab", None))
     log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
-    spec = a.spec
     try:
-        if getattr(a, "layers", None) or getattr(a, "fab", None):
-            from .spec import load_spec_dict
-            data, path = load_spec_dict(a.spec)
-            data.setdefault("name", path.stem if path else "board")
-            board = data.get("board") if isinstance(data.get("board"), dict) else {}
-            data["board"] = {**board, **({"layers": a.layers} if a.layers else {}), **({"fab": a.fab} if a.fab else {})}
-            spec = data
-        report = build(spec, opts, log=log)
+        report = build(a.spec, opts, log=log)
     except DesignError as e:
         if a.json:
             _print_json({"ok": False, "stage": "spec", "errors": e.errors, "warnings": e.warnings})
@@ -103,7 +96,7 @@ def cmd_build(a) -> int:
               (f", {layers} layers" if layers != 2 else "") + ", "
               f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / "
               f"{report.drc['unconnected']} unconnected" +
-              (f", ERC {report.erc.get('errors')} errors" if report.erc else "") +
+              (f", ERC {report.erc['errors']} errors" if "errors" in report.erc else ", ERC unavailable") +
               (f", {report.routing.get('track_length_mm')} mm track, {report.routing.get('vias')} vias"
                if report.routing else ""))
         for p in report.diff_pairs:
@@ -113,6 +106,8 @@ def cmd_build(a) -> int:
         for k, v in report.outputs.items():
             print(f"   {k:14s} {out / v}")
         for x in report.drc.get("errors_detail", []) + report.drc.get("unconnected_detail", []):
+            print(f"   ✗ {x}")
+        for x in report.erc.get("errors_detail", []):
             print(f"   ✗ {x}")
         for x in report.advice:
             print(f"   → {x}")
@@ -167,11 +162,13 @@ def cmd_fab(a) -> int:
     b = report.board
     print(("✅ " if report.ok else "⚠️  ") + f"{report.name} (as edited in KiCad): {b['width_mm']:g}×{b['height_mm']:g} mm, "
           f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / {report.drc['unconnected']} unconnected" +
-          (f", ERC {report.erc.get('errors')} errors" if report.erc else "") +
+          (f", ERC {report.erc['errors']} errors" if "errors" in report.erc else ", ERC unavailable") +
           f", {report.routing['track_length_mm']} mm track, {report.routing['vias']} vias")
     for k, v in report.outputs.items():
         print(f"   {k:14s} {out / v}")
     for x in report.drc.get("errors_detail", []) + report.drc.get("unconnected_detail", []):
+        print(f"   ✗ {x}")
+    for x in report.erc.get("errors_detail", []):
         print(f"   ✗ {x}")
     for x in report.advice:
         print(f"   → {x}")
@@ -193,14 +190,24 @@ def cmd_jig(a) -> int:
     try:
         text, notes = jig_spec(a.build_dir, a.probe)
     except (FileNotFoundError, ValueError) as e:
-        _err(f"✗ {e}")
+        if a.json:
+            _print_json({"ok": False, "errors": [str(e)]})
+        else:
+            _err(f"✗ {e}")
         return 2
     name = text.split("name: ", 1)[1].split("\n", 1)[0].strip() if "name: " in text else "jig"
     out = Path(a.output) if a.output else Path(f"{name}.yaml")
     if out.exists() and not a.force:
-        _err(f"✗ {out} exists (--force to overwrite)")
+        msg = f"{out} exists (--force to overwrite)"
+        if a.json:
+            _print_json({"ok": False, "errors": [msg]})
+        else:
+            _err(f"✗ {msg}")
         return 2
     out.write_text(text, encoding="utf-8")
+    if a.json:
+        _print_json({"ok": True, "path": str(out), "notes": notes})
+        return 0
     print(f"✓ wrote {out} -- the test fixture's spec; build it with `pcbsmith build {out}`")
     for n in notes:
         print(f"  ! {n}")
@@ -706,17 +713,31 @@ def cmd_import(a) -> int:
     from .kicad import KiCadNotFound
     src = Path(a.schematic)
     if src.suffix != ".kicad_sch" or not src.is_file():
-        _err(f"{src}: expected a KiCad schematic (.kicad_sch)")
+        msg = f"{src}: expected a KiCad schematic (.kicad_sch)"
+        if a.json:
+            _print_json({"ok": False, "errors": [msg]})
+        else:
+            _err(msg)
         return 2
     out = Path(a.output) if a.output else src.with_suffix(".yaml")
     if out.exists() and not a.force:
-        _err(f"{out} exists (use --force to overwrite, or -o another.yaml)")
+        msg = f"{out} exists (use --force to overwrite, or -o another.yaml)"
+        if a.json:
+            _print_json({"ok": False, "errors": [msg]})
+        else:
+            _err(msg)
         return 2
     try:
         path, notes = import_schematic(src, out)
     except (KiCadNotFound, RuntimeError) as e:
-        _err(f"netlist export failed: {e}")
+        if a.json:
+            _print_json({"ok": False, "errors": [f"netlist export failed: {e}"]})
+        else:
+            _err(f"netlist export failed: {e}")
         return 3
+    if a.json:
+        _print_json({"ok": True, "path": str(path), "notes": notes})
+        return 0
     print(f"wrote {path}")
     for n in notes:
         print(f"  ! {n}")
@@ -736,6 +757,52 @@ def cmd_schema(a) -> int:
 def cmd_mcp(a) -> int:
     from .mcp_server import serve
     return serve()
+
+
+def cmd_modules(a) -> int:
+    from .modules import curated_modules, module_info
+    if a.modules_cmd == "list":
+        mods = curated_modules()
+        rows = [
+            {
+                "module": name,
+                "ports": [str(p) for p in (m.get("ports") or [])],
+                "optional_ports": [str(p) for p in (m.get("optional_ports") or [])],
+                "params": dict(m.get("params") or {}),
+                "description": str(m.get("description") or ""),
+            }
+            for name, m in mods.items()
+        ]
+        if a.json:
+            _print_json(rows)
+            return 0
+        for r in rows:
+            ports = ", ".join(r["ports"])
+            opt = f" (opt: {', '.join(r['optional_ports'])})" if r["optional_ports"] else ""
+            print(f"  {r['module']:18s} [{ports}{opt}]  {r['description']}")
+        return 0
+    if a.modules_cmd == "show":
+        try:
+            info = module_info(a.name)
+        except (KeyError, FileNotFoundError, ValueError) as e:
+            if a.json:
+                _print_json({"ok": False, "errors": [str(e)]})
+            else:
+                _err(f"✗ {e}")
+            return 2
+        if a.json:
+            _print_json(info)
+            return 0
+        print(f"{info['module']} ({info['source']}): {info['description']}")
+        print(f"  ports:          {', '.join(info['ports']) or '(none)'}")
+        if info["optional_ports"]:
+            print(f"  optional_ports: {', '.join(info['optional_ports'])}")
+        if info["params"]:
+            print(f"  params:         {', '.join(f'{k}={v}' for k, v in info['params'].items())}")
+        print(f"  parts:          {', '.join(info['parts'].keys())}")
+        print("\n" + info["usage"])
+        return 0
+    return 2
 
 
 # ----------------------------------------------------------------------------- parser
@@ -792,6 +859,7 @@ def build_parser() -> argparse.ArgumentParser:
     jg.add_argument("--probe", choices=["p75", "p100"], default="p75",
                     help="spring probes: p75 (1.02 mm, 1.2 mm holes) or p100 (1.36 mm, 1.5 mm holes)")
     jg.add_argument("--force", action="store_true")
+    jg.add_argument("--json", action="store_true")
     jg.set_defaults(func=cmd_jig)
 
     pf = sub.add_parser("preflight", help="the last look before ordering: signed off and unchanged, DRC/ERC, fab "
@@ -867,6 +935,15 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--json", action="store_true")
     pa.set_defaults(func=cmd_parts)
 
+    mo = sub.add_parser("modules", help="browse reusable curated circuit blocks for `modules:`")
+    msub = mo.add_subparsers(dest="modules_cmd", required=True)
+    ml = msub.add_parser("list", help="list all built-in reusable circuit modules")
+    ml.add_argument("--json", action="store_true")
+    ms = msub.add_parser("show", help="show ports, params, parts and usage of a curated module or local .yaml")
+    ms.add_argument("name", help="module key (e.g. usb-c-3v3-esd) or path to a local module .yaml")
+    ms.add_argument("--json", action="store_true")
+    mo.set_defaults(func=cmd_modules)
+
     st = sub.add_parser("stock", help="live JLCPCB stock, basic/extended and parts cost for a spec or BOM csv")
     st.add_argument("source", help="spec .yaml/.json or a JLCPCB BOM .csv")
     st.add_argument("-q", "--quantity", type=int, default=5, help="number of boards to assemble")
@@ -899,6 +976,7 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("schematic")
     im.add_argument("-o", "--output", help="spec to write (default: next to the schematic, .yaml)")
     im.add_argument("--force", action="store_true")
+    im.add_argument("--json", action="store_true")
     im.set_defaults(func=cmd_import)
 
     sc = sub.add_parser("schema", help="print the spec format reference (or JSON schema with --json)")

@@ -110,6 +110,16 @@ ring:                             # optional: parts on a circle (LED rings, cloc
   chain: [DOUT, DIN]              # each part's DOUT to the next one's DIN; `first:` / `last:` name the ends
   decouple: {value: 100nF, pin: VDD}   # a capacitor next to every part, from that pin's net to ground
 
+modules:                          # optional: reusable sub-circuits (`pcbsmith modules list`, or a local .yaml file)
+  pwr:
+    use: usb-c-3v3-esd            # built-in block (usb-c-3v3, i2c-pullups, status-led, reset-rc, lipo-charger...)
+    edge: left                    # optional: overrides edge of the module's connector; `side:`, `block:`, `near:` work too
+    nets: {3V3: 3V3, GND: GND, USB_DP: USB_DP, USB_DN: USB_DN}
+  led:
+    use: status-led               # or a local file: `./blocks/my-driver.yaml`
+    params: {color: green, resistor: 1k}
+    nets: {IN: 3V3, GND: GND}
+
 diff_pairs:                       # optional. USB-style names (X_DP/X_DM, X_D+/X_D-) pair up automatically;
   USB: {nets: [USB_DP, USB_DN], impedance: 90, max_skew: 0.15}   # `diff_pairs: []` turns that off
   # on 4/6-layer boards both nets are routed side by side first (`coupled: false` to skip that);
@@ -168,7 +178,7 @@ def spec_json_schema() -> dict:
         "$id": "https://wellkilo.github.io/pcbsmith/schema.json",
         "title": "pcbsmith design spec",
         "type": "object",
-        "required": ["parts", "nets"],
+        "anyOf": [{"required": ["parts", "nets"]}, {"required": ["modules"]}],
         "properties": {
             "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
             "description": {"type": "string"},
@@ -246,5 +256,15 @@ def spec_json_schema() -> dict:
                                   "max_skew": num}}},
             "diff_pairs": {"description": "list of [P, N] net names, or name -> {nets: [P, N], impedance, max_skew, gap}",
                            "type": ["array", "object"]},
+            "modules": {"type": "object",
+                        "description": "reusable sub-circuit instances (`pcbsmith modules list` or a local .yaml file)",
+                        "additionalProperties": {"type": "object", "required": ["use"], "properties": {
+                            "use": {"type": "string", "description": "curated module name or relative .yaml path"},
+                            "nets": {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
+                            "params": {"type": "object"},
+                            "edge": {"type": "string", "enum": ["left", "right", "top", "bottom"]},
+                            "side": {"type": "string", "enum": ["top", "bottom"]},
+                            "block": {"type": "string"},
+                            "near": {"type": "string"}}}},
         },
     }

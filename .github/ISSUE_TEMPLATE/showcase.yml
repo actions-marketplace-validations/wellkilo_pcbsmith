@@ -1,0 +1,24 @@
+name: Share a fabricated board
+description: Show off a real board built with pcbsmith and ordered from a fab
+labels: [showcase]
+body:
+  - type: input
+    id: fab
+    attributes:
+      label: Board house & assembly
+      placeholder: JLCPCB 4-layer + Economic PCBA (5 boards, 2 assembled)
+    validations:
+      required: true
+  - type: textarea
+    id: photos
+    attributes:
+      label: Photos & bring-up notes
+      description: Drag and drop photos of the real board (and 3D-printed case, if used). Did it power up and work on the first try? Any manual tweaks in KiCad?
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Spec (optional)
+      description: Paste your spec YAML or link to your repository so others can learn from it.
+      render: yaml

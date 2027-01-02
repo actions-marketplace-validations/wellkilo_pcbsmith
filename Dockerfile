@@ -4,7 +4,7 @@
 FROM kicad/kicad:10.0.9-full
 
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends python3-pip python3-venv curl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip python3-venv curl ca-certificates openscad \
     && rm -rf /var/lib/apt/lists/*
 COPY . /opt/pcbsmith
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir /opt/pcbsmith
