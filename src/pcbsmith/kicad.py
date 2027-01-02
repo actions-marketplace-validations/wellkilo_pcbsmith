@@ -270,10 +270,17 @@ class KiCadCli:
             raise RuntimeError("kicad-cli did not produce a DRC report")
         return _parse_drc(json.loads(out.read_text(encoding="utf-8")))
 
-    def gerbers(self, board: Path, outdir: Path, copper: list[str] | None = None) -> list[Path]:
+    def gerbers(self, board: Path, outdir: Path, copper: list[str] | None = None,
+                extra_layers: list[str] | None = None) -> list[Path]:
         board = Path(board).resolve()
         outdir.mkdir(parents=True, exist_ok=True)
-        layers = ",".join(copper or ["F.Cu", "B.Cu"]) + ",F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"
+        layer_list = list(copper or ["F.Cu", "B.Cu"]) + [
+            "F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "Edge.Cuts",
+        ]
+        for extra in (extra_layers or []):
+            if extra not in layer_list:
+                layer_list.append(extra)
+        layers = ",".join(layer_list)
         self.run(["pcb", "export", "gerbers", "--output", str(outdir) + os.sep, "--layers", layers,
                   "--subtract-soldermask", "--use-drill-file-origin", "--check-zones", str(board)], board.parent)
         self.run(["pcb", "export", "drill", "--output", str(outdir) + os.sep, "--format", "excellon",
