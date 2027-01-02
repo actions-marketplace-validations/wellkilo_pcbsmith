@@ -113,7 +113,8 @@
   width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--green);
   animation: spin .9s linear infinite; flex: none;
 }
-.pg-status.ok .spinner, .pg-status.err .spinner { display: none; }
+.pg-status.warn { color: #ffc76b; }
+.pg-status.ok .spinner, .pg-status.warn .spinner, .pg-status.err .spinner { display: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .pg-stats { display: flex; flex-wrap: wrap; gap: 8px; }

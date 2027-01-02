@@ -341,10 +341,13 @@ def test_preflight(kicad_lib, tmp_path):
     status = {c.title: c.status for c in pf.checks}
     assert not pf.ok and status["Not signed off"] == "stop" and status["DRC clean"] == "go"
     assert status["Version not pinned"] == "check" and status["Stock"] == "check"
-    (tmp_path / "pf-signoff.json").write_text(json.dumps({"fingerprint": fp, "signed_by": "Ada",
-                                                          "signed_at": "2026-12-30"}), encoding="utf-8")
+    sheet = build_sheet(d)
+    sheet.fingerprint = fp
+    (tmp_path / "pf-review.md").write_text(render_review_md(sheet, ticks={i.id: True for i in sheet.items}),
+                                          encoding="utf-8")
+    assert sign(tmp_path, "Test reviewer").ok
     pf = preflight(tmp_path, live=False)
-    assert pf.ok and "Signed off" in {c.title for c in pf.checks} and "Ready to order" in pf.render()
+    assert pf.ok and "Signed off" in {c.title for c in pf.checks} and "Review the marked checks" in pf.render()
     assert main(["preflight", str(tmp_path), "--offline", "--json"]) == 0
     text = (tmp_path / "pf.kicad_pcb").read_text(encoding="utf-8")
     (tmp_path / "pf.kicad_pcb").write_text(text.replace('"10uF"', '"22uF"', 1), encoding="utf-8")

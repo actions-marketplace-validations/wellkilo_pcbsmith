@@ -1,0 +1,24 @@
+# A remote probe for a 3.3 V I2C host. Hand-solder J1, pin 1 at the square pad.
+# The host supplies 3V3. Omit the pull-ups module if the host already provides pull-ups.
+name: bme280-probe
+pcbsmith: "0.7"
+description: Temperature, relative humidity and pressure probe for a short 3.3 V I2C bus.
+board: {size: [24, 18], corner_radius: 1, color: blue, text: "BME280  3V3"}
+parts:
+  J1: {part: header, count: 4, edge: left, at: [2.54, 5.19]}
+  H1: {part: mounting-hole-m3, value: M3, at: [20, 4]}
+  H2: {part: mounting-hole-m3, value: M3, at: [20, 14]}
+  U1: {part: bme280, at: [12.5, 9, 180]}
+  C1: {part: capacitor, value: 100nF, near: U1.VDD}
+  C2: {part: capacitor, value: 100nF, near: U1.VDDIO}
+modules:
+  pullups:
+    use: i2c-pullups
+    params: {value: 4.7k}
+    nets: {VCC: 3V3, SDA: SDA, SCL: SCL}
+nets:
+  3V3: [J1.1, U1.VDD, U1.VDDIO, U1.CSB, C1.1, C2.1]
+  GND: [J1.2, U1.GND, U1.SDO, C1.2, C2.2]  # SDO low selects 0x76
+  SDA: [J1.3, U1.SDA]
+  SCL: [J1.4, U1.SCL]
+test_points: {nets: [3V3, GND, SDA, SCL], side: bottom}

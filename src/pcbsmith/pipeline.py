@@ -367,6 +367,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
 
     sch_path = out / f"{design.name}.kicad_sch"
     have_sch = False
+    footprint_fields = {}
     if opt.schematic:
         with _stage(report, "schematic"):
             log("drawing the schematic and running ERC")
@@ -374,15 +375,18 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 stats = write_schematic(design, lib, sch_path)
                 erc = cli.erc(sch_path)
                 have_sch = True
+                footprint_fields = stats.get("footprint_fields", {})
                 report.erc = {**erc.summary(), "ok": not erc.errors, "symbols": stats["symbols"],
                               "errors_detail": [v.short() for v in erc.errors[:20]],
                               "warnings_detail": [v.short() for v in erc.warnings[:10]]}
             except Exception as e:  # never lose the board because of the schematic
-                report.warnings.append(f"schematic generation failed: {type(e).__name__}: {e}")
+                detail = f"schematic generation or ERC failed: {type(e).__name__}: {e}"
+                report.erc = {"ok": False, "errors_detail": [detail]}
+                report.warnings.append(detail)
 
     with _stage(report, "write"):
         writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
-                             schematic=have_sch)
+                             schematic=have_sch, footprint_fields=footprint_fields)
         writer.write(board_path)
         report.warnings += writer.fab_notes()
         from .easyeda import copy_models
@@ -413,7 +417,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 group_results = again_g
                 report.length_groups = [g.to_dict() for g in group_results]
             writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
-                                 schematic=have_sch)
+                                 schematic=have_sch, footprint_fields=footprint_fields)
             writer.write(board_path)
             drc = cli.drc(board_path, refill_zones=opt.zones, save_board=opt.zones, schematic_parity=have_sch)
         report.drc = {**drc.summary(), "ok": drc.ok,
@@ -498,7 +502,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                                                                               key=lambda c: c.ref)},
     }
     report.outputs = outputs
-    report.ok = bool(drc.ok and (not opt.route or report.routing.get("ok")))
+    report.ok = bool(drc.ok and (not opt.route or report.routing.get("ok"))
+                     and (not opt.schematic or report.erc.get("ok")))
     report.advice = advise(design, drc, unrouted)
     by_note: dict[tuple[str, str], list[str]] = {}
     for c in design.components.values():
@@ -552,7 +557,7 @@ def _write_review(design: Design, report: BuildReport, out: Path, board_path: Pa
     )
     from .preview import board_svg
     from .reviewpage import render_review_html
-    from .signoff import read_signoff, signoff_line
+    from .signoff import order_file_problems, read_signoff, signoff_line
     name = design.name
     svg = board_svg(design, rats=set(), marks=polarity_marks(design), title=f"{name}: pin 1, cathodes, plus")
     (out / f"{name}-polarity.svg").write_text(svg, encoding="utf-8")
@@ -574,7 +579,12 @@ def _write_review(design: Design, report: BuildReport, out: Path, board_path: Pa
     md = render_review_md(sheet, __version__, ticks, report.outputs)
     signed = read_signoff(out, name)
     if signed and signed.get("fingerprint") in same:
-        md = md.replace("_Not signed off yet._", signoff_line(signed))
+        problems = order_file_problems(out, report.outputs, signed)
+        if problems:
+            report.warnings.append(f"review: {problems[0]} -- review the exports and sign off again")
+            signed = None
+        else:
+            md = md.replace("_Not signed off yet._", signoff_line(signed))
     elif signed:
         report.warnings.append(f"{name}-signoff.json is for an earlier board (fingerprint {signed.get('fingerprint')}): "
                                f"review and sign off again before ordering")
@@ -598,7 +608,7 @@ def _stackup_note(layers: int, pairs: bool) -> str:
 
 
 def render_markdown(r: BuildReport) -> str:
-    status = "✅ all checks passed" if r.ok else "⚠️ needs attention"
+    status = "✅ requested checks passed" if r.ok else "⚠️ needs attention"
     b = r.board
     lines = [f"# {r.name} — {status}", ""]
     if "render_iso" in r.outputs:
@@ -615,8 +625,12 @@ def render_markdown(r: BuildReport) -> str:
                      f"{r.routing.get('seconds')} s")
     d = r.drc
     lines.append(f"- DRC: {d.get('errors')} errors, {d.get('unconnected')} unconnected, {d.get('warnings')} warnings")
-    if r.erc:
-        lines.append(f"- Schematic ERC: {r.erc.get('errors')} errors, {r.erc.get('warnings')} warnings")
+    if "errors" in r.erc:
+        count = r.erc.get("warnings", 0)
+        lines.append(f"- Schematic ERC: {r.erc['errors']} errors, {count} warning{'' if count == 1 else 's'}")
+    else:
+        lines.append("- Schematic ERC: no result")
+    lines += [f"- {e}" for e in r.erc.get("errors_detail", []) + r.erc.get("warnings_detail", [])]
     for p in r.diff_pairs:
         imp = (f"≈{p['estimated_ohm']:g} Ω (target {p['target_ohm']:g} Ω)" if p.get("impedance_controlled")
                else "impedance not controlled (2-layer)")

@@ -60,7 +60,9 @@ def run(spec_text: str, route: bool = False, budget_s: float = 30.0) -> str:
         rats = {f.split(":")[0] for f in q.failed} | set(q.skipped)
         routing = {"routed": q.routed, "total": q.total, "vias": len(q.vias), "seconds": q.seconds,
                    "poured": q.skipped, "pour_joined": q.pour_joined, "pour_left": q.pour_left, "grid": q.grid,
-                   "failed": q.failed[:12]}
+                   "failed": q.failed[:12], "violations": q.violations}
+        if q.violations:
+            notes.append(f"preview routing: {q.violations} clearance violation(s) -- reroute with the CLI")
         notes += [f"not routed in the browser: {f}" for f in q.failed[:12]]
     lines, skipped = assembly_lines(d)
     from .checklist import build_sheet, polarity_marks, render_review_md

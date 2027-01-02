@@ -9,6 +9,7 @@ preview and an unrouted KiCad board. Routing, DRC and fab outputs need the CLI.
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -28,6 +29,7 @@ from pcbsmith.version import __version__  # noqa: E402
 PYODIDE = "0.27.2"
 EXAMPLES = [  # (file, title) -- specs that only use bundled parts
     ("esp32c3-weather", "ESP32-C3 weather station"), ("esp32s3-4layer", "ESP32-S3 on 4 layers"),
+    ("bme280-probe", "BME280 I2C probe"),
     ("usb-c-led", "USB-C 3.3 V supply"), ("ch340c-usb-uart", "CH340C USB-C to UART"),
     ("stm32f103-usb", "STM32F103 USB board"), ("rp2040-minimal", "RP2040 minimal board"),
     ("ne555-blinker", "NE555 LED blinker"), ("ch32v003-blinky", "CH32V003 blinky"),
@@ -108,12 +110,29 @@ def build_wheel() -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wheel", type=Path, help="use this prebuilt distribution instead of running uv")
+    parser.add_argument("--reuse-library", action="store_true", help="reuse the checked-in KiCad library subset")
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    lib = Recorder()
-    exercise(lib)
-    bundle = library_bundle(lib)
-    (OUT / "kicadlib.json").write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
-    wheel = build_wheel()
+    path = OUT / "kicadlib.json"
+    if args.reuse_library:
+        bundle = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        lib = Recorder()
+        exercise(lib)
+        bundle = library_bundle(lib)
+        path.write_text(json.dumps(bundle, separators=(",", ":")), encoding="utf-8")
+    if args.wheel:
+        wheel = args.wheel.name
+        if wheel != f"pcbsmith-{__version__}-py3-none-any.whl":
+            parser.error(f"expected the pcbsmith {__version__} wheel")
+        shutil.copyfile(args.wheel, OUT / wheel)
+        for old in OUT.glob("pcbsmith-*.whl"):
+            if old.name != wheel:
+                old.unlink()
+    else:
+        wheel = build_wheel()
     examples = [{"key": k, "title": t, "yaml": (ROOT / "examples" / f"{k}.yaml").read_text(encoding="utf-8")}
                 for k, t in EXAMPLES]
     import hashlib

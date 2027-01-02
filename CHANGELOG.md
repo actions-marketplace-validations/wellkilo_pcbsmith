@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 (unreleased)
+
+- Ship reusable modules in the Playground and test both README examples against installed wheels before release.
+- Require successful ERC when requested, reject missing or stale check reports, and include KiCad schematic parity in DRC results. Global signal labels and matching footprint fields keep the generated schematic and PCB aligned.
+- Verify signed manufacturing exports and reject incomplete preflight results. Review warnings before ordering.
+- Add the BME280 probe, a 3.3 V I²C example with a Linux logger and bilingual first-board checklist. Hardware measurements are pending.
+
 ## 0.7.0 — 2026-12-31
 
 **Highlights**

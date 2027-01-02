@@ -31,6 +31,8 @@
 
 ## 10 秒看懂怎么用
 
+以下模块示例需要 0.7.1 或更高版本。在仓库根目录执行 `python -m pip install .` 可安装当前源码。
+
 用极简声明式 YAML 描述电路（直接复用内置子电路 `modules:`，或按引脚名连接任意 KiCad/立创器件）：
 
 ```yaml
@@ -76,7 +78,7 @@ spec.yaml → 校验 → 自动布局 → Freerouting 布线 → 原理图 + ERC
 ```bash
 pip install pcbsmith                   # Python ≥ 3.10（需本地 KiCad 9/10 或 Docker）
 pcbsmith setup                         # 自动下载 Freerouting；未装 KiCad 时通过 Docker 提取元件库
-pcbsmith init --example usb-c-led      # 复制示例规格（单独写 `--example` 列出全部 18 个）
+pcbsmith init --example usb-c-led      # 复制示例规格（单独写 `--example` 列出全部 19 个）
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -133,9 +135,15 @@ claude mcp add pcbsmith -- pcbsmith mcp
 
 ---
 
+## 应用案例 · 设备箱温湿度与气压探头
+
+[构建记录与首板验收](docs/bme280-probe.md) · [YAML 规格](examples/bme280-probe.yaml) · [Linux 采集脚本](scripts/read_probe.py)
+
+这块 24 × 18 mm 的小板把传感器移离主控热源。案例包含接线和测试点、ERC 警告的核对依据，以及采集首批数据的步骤。软件检查已完成，实物待打样。
+
 ## 示例展示
 
-下面每块板子均由 [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) 里的规格直接通过 `pcbsmith build` 生成，**零手工修改**。全部 18 个示例均在 CI 中持续验证通过，可在 **[官网 3D 展厅](https://wellkilo.github.io/pcbsmith/#examples)** 对照规格自由旋转查看。
+下面每块板子均由 [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) 里的规格直接通过 `pcbsmith build` 生成，**零手工修改**。下方 18 个示例在 CI 中持续验证，可在 **[官网 3D 展厅](https://wellkilo.github.io/pcbsmith/#examples)** 对照规格自由旋转查看。
 
 | | |
 |---|---|

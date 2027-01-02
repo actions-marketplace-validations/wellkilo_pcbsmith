@@ -31,6 +31,8 @@
 
 ## 10-Second Taste
 
+The module examples require 0.7.1 or newer. With a checkout, run `python -m pip install .` to use the local code.
+
 Write a tiny declarative spec (compose built-in sub-circuits with `modules:`, or wire raw KiCad/LCSC parts directly):
 
 ```yaml
@@ -76,7 +78,7 @@ Open the **[Interactive Playground](https://wellkilo.github.io/pcbsmith/playgrou
 ```bash
 pip install pcbsmith                   # Python >= 3.10 (needs local KiCad 9/10 OR Docker)
 pcbsmith setup                         # downloads Freerouting; fetches KiCad libs via Docker if needed
-pcbsmith init --example usb-c-led      # copies a starter spec (`--example` lists all 18)
+pcbsmith init --example usb-c-led      # copies a starter spec (`--example` lists all 19)
 pcbsmith build usb-c-led.yaml
 ```
 
@@ -164,6 +166,12 @@ claude mcp add pcbsmith -- pcbsmith mcp
 
 ---
 
+## Build a BME280 probe
+
+[Follow the build and first-board checks](docs/bme280-probe.en.md) · [YAML](examples/bme280-probe.yaml) · [Linux CSV logger](scripts/read_probe.py)
+
+The 24 × 18 mm board moves the sensor away from the heat of a host CPU. The walkthrough covers connector wiring, test points, a KiCad ERC warning and the first ten readings to collect. Software checks are complete. Hardware measurements are pending.
+
 ## Gallery
 
 Every board below was generated straight from [`examples/`](https://github.com/wellkilo/pcbsmith/blob/main/examples) with `pcbsmith build` — **zero manual edits**. Spin every board in interactive 3D on the **[website](https://wellkilo.github.io/pcbsmith/#examples)**.
@@ -176,7 +184,7 @@ Every board below was generated straight from [`examples/`](https://github.com/w
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/rp2040-minimal-iso.png" width="400"><br>**RP2040 Minimal Board** — QFN-56 + QSPI flash + crystal, 33 parts | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/ws2812-ring-iso.png" width="400"><br>**Round LED Ring** — `shape: round` + centre `cutouts:`, 12 WS2812B |
 | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/esp32c3-weather-schematic.png" width="400"><br>**Generated Schematic** — functional blocks, power symbols, ERC clean | <img src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/case.png" width="400"><br>**3D-Printable Case (`pcbsmith case`)** — connector cutouts, standoffs & lid holes |
 
-<details><summary><b>All 18 CI-verified example builds (0 DRC / 0 ERC errors)</b></summary>
+<details><summary><b>18 CI-verified example builds (0 DRC / 0 ERC errors)</b></summary>
 
 Times are end-to-end (KiCad via Docker) on one busy machine, including schematic, DRC, Gerbers and three high-quality renders.
 

@@ -68,6 +68,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
+      - name: Smoke-test the packaged CLI and the Playground wheel
+        run: |
+          python -m pip wheel . --no-deps -w dist
+          python scripts/check_wheel.py dist/*.whl
       - run: pcbsmith setup
       - run: pcbsmith doctor
       - run: pytest -q

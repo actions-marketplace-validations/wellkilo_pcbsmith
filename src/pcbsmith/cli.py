@@ -96,7 +96,7 @@ def cmd_build(a) -> int:
               (f", {layers} layers" if layers != 2 else "") + ", "
               f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / "
               f"{report.drc['unconnected']} unconnected" +
-              (f", ERC {report.erc.get('errors')} errors" if report.erc else "") +
+              (f", ERC {report.erc['errors']} errors" if "errors" in report.erc else ", ERC unavailable") +
               (f", {report.routing.get('track_length_mm')} mm track, {report.routing.get('vias')} vias"
                if report.routing else ""))
         for p in report.diff_pairs:
@@ -106,6 +106,8 @@ def cmd_build(a) -> int:
         for k, v in report.outputs.items():
             print(f"   {k:14s} {out / v}")
         for x in report.drc.get("errors_detail", []) + report.drc.get("unconnected_detail", []):
+            print(f"   ✗ {x}")
+        for x in report.erc.get("errors_detail", []):
             print(f"   ✗ {x}")
         for x in report.advice:
             print(f"   → {x}")
@@ -160,11 +162,13 @@ def cmd_fab(a) -> int:
     b = report.board
     print(("✅ " if report.ok else "⚠️  ") + f"{report.name} (as edited in KiCad): {b['width_mm']:g}×{b['height_mm']:g} mm, "
           f"{report.parts['count']} parts, DRC {report.drc['errors']} errors / {report.drc['unconnected']} unconnected" +
-          (f", ERC {report.erc.get('errors')} errors" if report.erc else "") +
+          (f", ERC {report.erc['errors']} errors" if "errors" in report.erc else ", ERC unavailable") +
           f", {report.routing['track_length_mm']} mm track, {report.routing['vias']} vias")
     for k, v in report.outputs.items():
         print(f"   {k:14s} {out / v}")
     for x in report.drc.get("errors_detail", []) + report.drc.get("unconnected_detail", []):
+        print(f"   ✗ {x}")
+    for x in report.erc.get("errors_detail", []):
         print(f"   ✗ {x}")
     for x in report.advice:
         print(f"   → {x}")

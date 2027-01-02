@@ -16,5 +16,5 @@
 
 - [Spec reference, curated parts and an example](https://wellkilo.github.io/pcbsmith/llms-full.txt): everything needed to write a spec
 - [README](https://github.com/wellkilo/pcbsmith#readme): features, commands, how it works
-- [Examples](https://github.com/wellkilo/pcbsmith/tree/main/examples): 18 specs that build DRC-clean
+- [Examples](https://github.com/wellkilo/pcbsmith/tree/main/examples): 19 specs that build DRC-clean
 - [Playground](https://wellkilo.github.io/pcbsmith/playground/): pcbsmith in the browser (validation + placement)

@@ -141,6 +141,7 @@ class BoardWriter:
     vias: list[Via] = field(default_factory=list)
     zones: bool = True
     schematic: bool = False          # link footprints to the generated schematic's symbols
+    footprint_fields: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def __post_init__(self):
         self.net_index = {name: i + 1 for i, name in enumerate(sorted(self.design.nets))}
@@ -269,7 +270,9 @@ class BoardWriter:
             lay[:] = [lay[0]] + [QStr(n) for n in keep]
             return True
 
-        have_lcsc = False
+        fields = dict(self.footprint_fields.get(c.ref, {}))
+        if c.part.lcsc:
+            fields["LCSC"] = c.part.lcsc
         placed_header = False
         for child in src[2:]:
             if not isinstance(child, list) or not child:
@@ -305,9 +308,8 @@ class BoardWriter:
                         self._tidy_reference(c, child)
                         lab = self.silk.get(c.ref)
                         laid_out = lab is not None and not lab.hidden
-                elif name == "LCSC":
-                    have_lcsc = True
-                    child[2] = QStr(c.part.lcsc or "")
+                elif name in fields or name == "LCSC":
+                    child[2] = QStr(fields.pop(name, ""))
                 if not laid_out:
                     add_angle(child)
                 to_back(child)
@@ -353,9 +355,11 @@ class BoardWriter:
             from .models import model_path
             out.append(["model", QStr(model_path(c.part.model)), ["offset", ["xyz", 0, 0, 0]],
                         ["scale", ["xyz", 1, 1, 1]], ["rotate", ["xyz", 0, 0, 0]]])
-        if c.part.lcsc and not have_lcsc:
+        for name, text in fields.items():
+            if not text or text == "~":
+                continue
             fab = ["effects", ["font", ["size", 1, 1], ["thickness", 0.15]]] + ([["justify", "mirror"]] if back else [])
-            prop = ["property", QStr("LCSC"), QStr(c.part.lcsc), ["at", 0, 0, _r(rot)] if rot else ["at", 0, 0],
+            prop = ["property", QStr(name), QStr(text), ["at", 0, 0, _r(rot)] if rot else ["at", 0, 0],
                     ["layer", QStr("B.Fab" if back else "F.Fab")], ["hide", "yes"], ["uuid", new_uuid()], fab]
             # insert after the last existing property to keep KiCad's ordering
             idx = max((i for i, e in enumerate(out) if isinstance(e, list) and e and e[0] == "property"), default=4)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pcbsmith"
-version = "0.7.0"
+version = "0.7.1"
 description = "Text-to-PCB engine for AI agents: describe a circuit, get a routed, DRC-checked, JLCPCB-ready board."
 readme = "README.md"
 requires-python = ">=3.10"

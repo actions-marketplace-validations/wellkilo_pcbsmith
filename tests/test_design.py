@@ -192,7 +192,7 @@ def test_schematic_generation(kicad_lib, tmp_out: Path):
     assert tree[0] == "kicad_sch"
     insts = sexpr.find_all(tree, "symbol")
     assert len(insts) == stats["symbols"] + stats["power_flags"] + stats["power_symbols"]
-    labels = {str(e[1]) for e in sexpr.find_all(tree, "label")}
+    labels = {str(e[1]) for e in sexpr.find_all(tree, "global_label")}
     assert {"SDA", "SCL", "USB_DP"} <= labels
     power_values = {str(sexpr.find(i, "property")[2]) for i in insts if str(sexpr.find(i, "lib_id")[1]).startswith("power:")}
     power_values |= {str(p[2]) for i in insts if str(sexpr.find(i, "lib_id")[1]) in ("power:GND", "power:VCC")

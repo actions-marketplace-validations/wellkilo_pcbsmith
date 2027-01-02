@@ -14,6 +14,7 @@
     "pg.placing": "正在检查规格并摆放元件…",
     "pg.done": "摆放完成", "pg.failed": "规格有问题，请按下面的提示修改：",
     "pg.routing": "正在浏览器里布线（网格布线器，几秒到几十秒）…",
+    "pg.partial": "预览布线未完成，请查看提示并用命令行重新布线和检查",
     "pg.routed": "已在浏览器里布线（预览：命令行版用 Freerouting 布线并跑 KiCad DRC）",
     "pg.dlr": "下载 KiCad 板子（预览布线）", "st.routed": "已布线",
     "pg.lg.top": "顶层焊盘", "pg.lg.back": "背面焊盘 / 走线", "pg.lg.rat": "飞线（待布线）", "pg.lg.pair": "差分对", "pg.lg.ko": "禁布区",
@@ -50,6 +51,7 @@
     "pg.placing": "Checking the spec and placing parts…",
     "pg.done": "Placed", "pg.failed": "The spec needs a fix — every problem is listed below:",
     "pg.routing": "Routing in your browser (a grid router: seconds to a minute)…",
+    "pg.partial": "Incomplete preview routing. Check the notes and reroute with the CLI.",
     "pg.routed": "Routed in your browser (a preview: the CLI routes with Freerouting and checks with KiCad DRC)",
     "pg.dlr": "Download KiCad board (preview routing)", "st.routed": "routed",
     "pg.copied": "Link copied", "pg.loadfail": "Could not load: ", "lang.btn": "中文",
@@ -382,7 +384,9 @@
     dl.dataset.i18n = s.routing ? "pg.dlr" : "pg.dl";
     dl.textContent = t(dl.dataset.i18n);
     if (document.querySelector(".pg-panel.on[data-panel='notes']") && !(r.errors || []).length) showTab("board");
-    if (s.routing) setStatus("pg.routed", "ok", ` — ${r.name}`);
+    if (s.routing && (s.routing.routed < s.routing.total || s.routing.violations || s.routing.failed.length))
+      setStatus("pg.partial", "warn", ` — ${r.name}`);
+    else if (s.routing) setStatus("pg.routed", "ok", ` — ${r.name}`);
     else setStatus("pg.done", "ok", ` — ${r.name}`);
   }
   let lastBoardName = null;
