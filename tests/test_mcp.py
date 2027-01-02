@@ -186,7 +186,7 @@ def test_load_design_board_overrides_preserve_source(kicad_lib, tmp_path):
         encoding="utf-8",
     )
     d = load_design(p, kicad=kicad_lib, board_overrides={"layers": 4, "fab": "oshpark"})
-    assert d.source == str(p)
+    assert d.source == p
     assert d.board.layers == 4
     assert d.board.fab == "oshpark"
 
