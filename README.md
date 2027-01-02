@@ -318,7 +318,7 @@ mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
 claude mcp add pcbsmith -- pcbsmith mcp
 ```
 
-Tools (15): `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+Tools (16): `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_modules` (browse reusable sub-circuit blocks), `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
 `pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_check`, `pcbsmith_build` (returns the report + renders; supports `layers`, `fab`, `case`),
 `pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
 edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture), `pcbsmith_diff` (what changed
@@ -411,6 +411,7 @@ catches what ERC cannot:
 | `pcbsmith check SPEC` | validate + trial placement in < 1 s, no KiCad needed (`--svg preview.svg` draws it; `--watch` redraws it on every save, with a self-reloading preview page) |
 | `pcbsmith import board.kicad_sch` | turn a schematic you drew in KiCad into a spec (parts, footprints, LCSC numbers, nets, `near:` hints for decoupling caps) — then let pcbsmith place and route it |
 | `pcbsmith parts list / show / search` | curated parts, pin names, design notes, KiCad symbol search (`parts show Lib:Name` for any KiCad symbol) |
+| `pcbsmith modules list / show` | reusable sub-circuit blocks for `modules:` (`usb-c-3v3-esd`, `ldo-3v3`, `i2c-pullups`, `status-led`, `reset-rc`, `lipo-charger`, `swd-header`, ... — or local `.yaml` files) |
 | `pcbsmith parts lcsc C2040` | live LCSC/JLCPCB lookup: model, package, basic/extended, stock |
 | `pcbsmith parts import C2040` | import any LCSC part (footprint, pin names, 3D model); use it as `{lcsc: C2040}` |
 | `pcbsmith stock SPEC -q 10` | live JLCPCB stock + basic/extended check of the whole BOM, the parts cost for 10 boards at today's prices and the extended-part fees; in-stock stand-ins for parts that are short, basic equivalents of extended resistors/capacitors, and a check that each part number's package matches its footprint |
@@ -476,12 +477,13 @@ reviewed and signed off before it is ordered (see [From draft to production](#fr
 ### Next up
 
 - [ ] **Fabricated hardware showcase**: real JLCPCB-assembled prototype photos + bring-up logs for flagship examples (starting with `esp32c3-weather` and `macropad-32u4`)
-- [ ] **Reusable circuit blocks (`modules:` / `include:`)**: drop-in sub-circuits (USB-C power sink, buck converter, SWD/UART header, I2C sensor cluster) shared across specs
 - [ ] **Panelization**: V-score and mouse-bite panel generation for small boards and multi-board prototypes
 - [ ] **Routed slots & richer mechanical constraints**: plated/non-plated THT slots, component height keep-out zones, DXF outline import
 - [ ] **Broader distributor & part support**: DigiKey / Mouser / LCSC cross-referencing and more curated reference modules (RP2350, STM32G0/C0, ESP32-C6, USB-PD sinks)
 
-<details><summary><b>Shipped in 0.1–0.7 (25 milestones)</b></summary>
+<details><summary><b>Shipped in 0.1–0.7+ (26 milestones)</b></summary>
+
+- [x] Reusable circuit blocks (`modules:`): 12 curated blocks (`usb-c-3v3-esd`, `lipo-charger`, `i2c-pullups`, `reset-rc`, ...) + local/nested YAML modules with automatic designator allocation and net scoping (`pcbsmith modules`, `pcbsmith_modules`)
 
 - [x] KiCad schematic generation from the spec (ERC + PDF + PCB parity)
 - [x] nicer schematic layout (functional blocks, power symbols)

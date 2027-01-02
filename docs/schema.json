@@ -3,9 +3,18 @@
  "$id": "https://wellkilo.github.io/pcbsmith/schema.json",
  "title": "pcbsmith design spec",
  "type": "object",
- "required": [
-  "parts",
-  "nets"
+ "anyOf": [
+  {
+   "required": [
+    "parts",
+    "nets"
+   ]
+  },
+  {
+   "required": [
+    "modules"
+   ]
+  }
  ],
  "properties": {
   "name": {
@@ -589,6 +598,56 @@
     "array",
     "object"
    ]
+  },
+  "modules": {
+   "type": "object",
+   "description": "reusable sub-circuit instances (`pcbsmith modules list` or a local .yaml file)",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "use"
+    ],
+    "properties": {
+     "use": {
+      "type": "string",
+      "description": "curated module name or relative .yaml path"
+     },
+     "nets": {
+      "type": "object",
+      "additionalProperties": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     },
+     "params": {
+      "type": "object"
+     },
+     "edge": {
+      "type": "string",
+      "enum": [
+       "left",
+       "right",
+       "top",
+       "bottom"
+      ]
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "top",
+       "bottom"
+      ]
+     },
+     "block": {
+      "type": "string"
+     },
+     "near": {
+      "type": "string"
+     }
+    }
+   }
   }
  }
 }

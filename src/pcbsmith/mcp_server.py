@@ -1,9 +1,9 @@
 """A dependency-free MCP server (JSON-RPC 2.0 over stdio).
 
 Register with Claude Code:  claude mcp add pcbsmith -- pcbsmith mcp
-Tools: spec reference, example specs, part search/info, LCSC lookup/import, schematic import,
-check, build (returns the report and, optionally, rendered board images), stock + cost, fab,
-jig, preflight, case and diff.
+Tools: spec reference, example specs, reusable modules, part search/info, LCSC lookup/import,
+schematic import, check, build (returns the report and, optionally, rendered board images),
+stock + cost, fab, jig, preflight, case and diff.
 """
 
 from __future__ import annotations
@@ -32,6 +32,13 @@ TOOLS = [
         "description": "A complete, known-good example spec (they all build DRC-clean): pass a name, or nothing "
                        "to list them -- e.g. esp32c3-weather (module + sensor), rp2040-minimal (MCU + flash + USB), "
                        "esp32s3-4layer (4 layers, both sides), macropad-32u4 / ortho-4x12 (key matrix).",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}},
+    },
+    {
+        "name": "pcbsmith_modules",
+        "description": "Browse reusable curated circuit blocks for `modules:` (usb-c-3v3-esd, ldo-3v3, i2c-pullups, "
+                       "status-led, reset-rc, lipo-charger, swd-header, ...). Pass a name (or local .yaml path) for "
+                       "ports, params and a usage snippet, or omit `name` to list all built-in modules.",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}},
     },
     {
@@ -203,6 +210,24 @@ def call_tool(name: str, args: dict) -> list[dict]:
         listing = {n: next((ln.split(":", 1)[1].strip() for ln in t.splitlines() if ln.startswith("description:")), "")
                    for n, t in examples.items()}
         return [_text({"examples": listing, **({"error": f"no example called {key!r}"} if key else {})})]
+    if name == "pcbsmith_modules":
+        from .modules import curated_modules, module_info
+        key = str(args.get("name") or "").strip()
+        if key:
+            try:
+                return [_text(module_info(key))]
+            except (KeyError, FileNotFoundError, ValueError) as e:
+                return [_text({"ok": False, "errors": [str(e)]})]
+        mods = curated_modules()
+        return [_text({"modules": {
+            n: {
+                "description": str(m.get("description") or ""),
+                "ports": [str(p) for p in (m.get("ports") or [])],
+                "optional_ports": [str(p) for p in (m.get("optional_ports") or [])],
+                "params": dict(m.get("params") or {}),
+            }
+            for n, m in mods.items()
+        }})]
     if name == "pcbsmith_search_parts":
         from .kicadlib import KiCadLibrary
         from .parts import PartLibrary

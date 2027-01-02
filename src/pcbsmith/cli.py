@@ -755,6 +755,52 @@ def cmd_mcp(a) -> int:
     return serve()
 
 
+def cmd_modules(a) -> int:
+    from .modules import curated_modules, module_info
+    if a.modules_cmd == "list":
+        mods = curated_modules()
+        rows = [
+            {
+                "module": name,
+                "ports": [str(p) for p in (m.get("ports") or [])],
+                "optional_ports": [str(p) for p in (m.get("optional_ports") or [])],
+                "params": dict(m.get("params") or {}),
+                "description": str(m.get("description") or ""),
+            }
+            for name, m in mods.items()
+        ]
+        if a.json:
+            _print_json(rows)
+            return 0
+        for r in rows:
+            ports = ", ".join(r["ports"])
+            opt = f" (opt: {', '.join(r['optional_ports'])})" if r["optional_ports"] else ""
+            print(f"  {r['module']:18s} [{ports}{opt}]  {r['description']}")
+        return 0
+    if a.modules_cmd == "show":
+        try:
+            info = module_info(a.name)
+        except (KeyError, FileNotFoundError, ValueError) as e:
+            if a.json:
+                _print_json({"ok": False, "errors": [str(e)]})
+            else:
+                _err(f"✗ {e}")
+            return 2
+        if a.json:
+            _print_json(info)
+            return 0
+        print(f"{info['module']} ({info['source']}): {info['description']}")
+        print(f"  ports:          {', '.join(info['ports']) or '(none)'}")
+        if info["optional_ports"]:
+            print(f"  optional_ports: {', '.join(info['optional_ports'])}")
+        if info["params"]:
+            print(f"  params:         {', '.join(f'{k}={v}' for k, v in info['params'].items())}")
+        print(f"  parts:          {', '.join(info['parts'].keys())}")
+        print("\n" + info["usage"])
+        return 0
+    return 2
+
+
 # ----------------------------------------------------------------------------- parser
 
 def build_parser() -> argparse.ArgumentParser:
@@ -884,6 +930,15 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("code")
     pc.add_argument("--json", action="store_true")
     pa.set_defaults(func=cmd_parts)
+
+    mo = sub.add_parser("modules", help="browse reusable curated circuit blocks for `modules:`")
+    msub = mo.add_subparsers(dest="modules_cmd", required=True)
+    ml = msub.add_parser("list", help="list all built-in reusable circuit modules")
+    ml.add_argument("--json", action="store_true")
+    ms = msub.add_parser("show", help="show ports, params, parts and usage of a curated module or local .yaml")
+    ms.add_argument("name", help="module key (e.g. usb-c-3v3-esd) or path to a local module .yaml")
+    ms.add_argument("--json", action="store_true")
+    mo.set_defaults(func=cmd_modules)
 
     st = sub.add_parser("stock", help="live JLCPCB stock, basic/extended and parts cost for a spec or BOM csv")
     st.add_argument("source", help="spec .yaml/.json or a JLCPCB BOM .csv")

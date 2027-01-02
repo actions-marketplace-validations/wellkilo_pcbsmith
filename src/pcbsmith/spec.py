@@ -43,7 +43,7 @@ BOARD_COLORS = ("green", "black", "blue", "red", "purple", "yellow", "white")
 
 KNOWN_TOP = {"name", "description", "board", "rules", "parts", "nets", "power_nets", "version", "notes", "author",
              "pcbsmith", "currents", "voltages", "test_points",
-             "diff_pairs", "matrix", "ring", "length_groups"}
+             "diff_pairs", "matrix", "ring", "length_groups", "modules"}
 KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "mounting_holes", "corner_radius",
                "ground_pour", "origin", "planes", "pin_labels", "color", "shape", "diameter", "text",
                "outline", "cutouts", "fab", "order_number"}
@@ -545,14 +545,14 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
     parts = parts or PartLibrary()
     data = _shape_check(data)
     from .keyboard import expand_matrix
+    from .modules import expand_modules
     from .patterns import expand_ring, expand_test_points
-    data, errors, warnings = expand_matrix(data)       # `matrix:` -> switches, diodes, row/col nets
+    data, errors, warnings = expand_modules(data, base_dir=path.parent if path else None)
+    data, e1, w1 = expand_matrix(data)                 # `matrix:` -> switches, diodes, row/col nets
     data, e2, w2 = expand_ring(data)                   # `ring:` -> parts on a circle, chained
-    errors += e2
-    warnings += w2
     data, e3, w3 = expand_test_points(data)            # `test_points:` -> a test pad per net
-    errors += e3
-    warnings += w3
+    errors += e1 + e2 + e3
+    warnings += w1 + w2 + w3
 
     for k in data:
         if k not in KNOWN_TOP:

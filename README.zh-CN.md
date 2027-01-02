@@ -219,7 +219,7 @@ mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
 claude mcp add pcbsmith -- pcbsmith mcp
 ```
 
-共提供 15 个工具：`pcbsmith_spec_reference`、`pcbsmith_example`、`pcbsmith_import_schematic`、`pcbsmith_search_parts`、`pcbsmith_part_info`、`pcbsmith_lcsc_lookup`、`pcbsmith_import_part`、`pcbsmith_check`、`pcbsmith_build`（返回报告 + 渲染图，支持 `layers`/`fab`/`case`）、`pcbsmith_stock`、`pcbsmith_fab`、`pcbsmith_jig`、`pcbsmith_diff`、`pcbsmith_case`、`pcbsmith_preflight`。
+共提供 16 个工具：`pcbsmith_spec_reference`、`pcbsmith_example`、`pcbsmith_modules`（浏览可复用子电路模块）、`pcbsmith_import_schematic`、`pcbsmith_search_parts`、`pcbsmith_part_info`、`pcbsmith_lcsc_lookup`、`pcbsmith_import_part`、`pcbsmith_check`、`pcbsmith_build`（返回报告 + 渲染图，支持 `layers`/`fab`/`case`）、`pcbsmith_stock`、`pcbsmith_fab`、`pcbsmith_jig`、`pcbsmith_diff`、`pcbsmith_case`、`pcbsmith_preflight`。
 
 **任何能执行命令的 Agent**：命令行本身就是接口，`pcbsmith schema`、`pcbsmith check spec.yaml --json`、
 `pcbsmith build spec.yaml --json`。
@@ -295,6 +295,7 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 | `pcbsmith signoff BUILD_DIR --by NAME` | 签核审查过的板子：清单全部勾选且板子没有变化 → `<name>-signoff.json`（`--verify` 用来检查，比如在 CI 里） |
 | `pcbsmith check SPEC` | 1 秒内完成校验和试布局，不需要 KiCad（加 `--svg preview.svg` 画出摆放结果） |
 | `pcbsmith parts list / show / search` | 精选元件、引脚名、设计注意事项、KiCad 符号搜索（`parts show 库:名称` 可查看任意 KiCad 符号的引脚） |
+| `pcbsmith modules list / show` | 浏览内置可复用子电路模块（`usb-c-3v3-esd`、`ldo-3v3`、`i2c-pullups`、`status-led`、`reset-rc`、`lipo-charger`、`swd-header` 等，也支持引用本地 `.yaml` 模块文件） |
 | `pcbsmith parts lcsc C2040` | 实时查询立创/嘉立创：型号、封装、基础/扩展库、库存 |
 | `pcbsmith parts import C2040` | 按料号导入任意立创元件（封装、引脚名、3D 模型），之后写 `{lcsc: C2040}` 即可使用 |
 | `pcbsmith import board.kicad_sch` | 把你在 KiCad 里画好的原理图转成规格（元件、封装、立创编号、网络，去耦电容自动加 `near:`），再交给 pcbsmith 布局布线 |
@@ -312,12 +313,13 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 ### 接下来计划
 
 - [ ] **真实打样实物展示**：为核心示例板（如 `esp32c3-weather`、`macropad-32u4`）补充嘉立创实拍打样贴片与上电点亮记录
-- [ ] **可复用子电路模块（`modules:` / `include:`）**：支持跨规格复用标准电源、USB-C、调试接口、传感器等电路块
 - [ ] **拼板支持**：为小板和多板原型自动生成 V-Cut / 邮票孔拼板
 - [ ] **槽孔与更多结构约束**：支持金属化/非金属化槽孔、限高禁布区与 DXF 外框导入
 - [ ] **更多元器件渠道与精选模板**：扩展 DigiKey / Mouser 料号对照，补充 RP2350、STM32G0/C0、ESP32-C6、USB-PD 受电等参考电路
 
-<details><summary><b>0.1–0.7 已完成（25 项）</b></summary>
+<details><summary><b>0.1–0.7+ 已完成（26 项）</b></summary>
+
+- [x] 可复用子电路模块（`modules:`）：内置 12 个精选子电路（`usb-c-3v3-esd`、`lipo-charger`、`i2c-pullups`、`reset-rc` 等）并支持本地/嵌套 `.yaml` 模块，自动分配位号与隔离内部网络（`pcbsmith modules`、`pcbsmith_modules`）
 
 - [x] 由规格生成 KiCad 原理图（ERC + PDF + 与 PCB 一致性检查）
 - [x] 更好看的原理图布局（功能分块、电源符号）

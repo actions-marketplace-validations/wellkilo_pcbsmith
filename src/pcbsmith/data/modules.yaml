@@ -1,0 +1,188 @@
+# Curated, reusable circuit blocks for `modules:` in a pcbsmith spec.
+# Every part here is from src/pcbsmith/data/parts.yaml with verified JLCPCB/LCSC numbers.
+#
+# In a board spec:
+#   modules:
+#     pwr:
+#       use: usb-c-3v3-esd
+#       edge: left
+#       nets: {3V3: 3V3, GND: GND, USB_DP: USB_DP, USB_DN: USB_DN}
+
+modules:
+  usb-c-3v3:
+    description: USB-C 5 V power sink (2x 5.1k CC resistors) + AMS1117-3.3 1 A LDO with 10 uF / 22 uF caps.
+    ports: [3V3, GND]
+    optional_ports: [VBUS, USB_DP, USB_DN]
+    parts:
+      J1: {part: usb-c-16p, edge: left}
+      R1: {part: resistor, value: 5.1k, near: J1}
+      R2: {part: resistor, value: 5.1k, near: J1}
+      U1: {part: ams1117-3.3}
+      C1: {part: capacitor, value: 10uF, near: U1.VIN}
+      C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+    nets:
+      VBUS:   [J1.VBUS, U1.VIN, C1.1]
+      GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2]
+      CC1:    [J1.CC1, R1.1]
+      CC2:    [J1.CC2, R2.1]
+      3V3:    [U1.VOUT, C2.1]
+      USB_DP: [J1.DP]
+      USB_DN: [J1.DN]
+
+  usb-c-3v3-esd:
+    description: USB-C 5 V sink + USBLC6-2SC6 USB ESD protection + AMS1117-3.3 3.3 V LDO (review-clean).
+    ports: [3V3, GND, USB_DP, USB_DN]
+    optional_ports: [VBUS]
+    parts:
+      J1: {part: usb-c-16p, edge: left}
+      U2: {part: usblc6-2sc6, near: J1}
+      R1: {part: resistor, value: 5.1k, near: J1}
+      R2: {part: resistor, value: 5.1k, near: J1}
+      U1: {part: ams1117-3.3}
+      C1: {part: capacitor, value: 10uF, near: U1.VIN}
+      C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+    nets:
+      VBUS:   [J1.VBUS, U1.VIN, C1.1, U2.VBUS]
+      GND:    [J1.GND, J1.SHIELD, U2.GND, R1.2, R2.2, U1.GND, C1.2, C2.2]
+      CC1:    [J1.CC1, R1.1]
+      CC2:    [J1.CC2, R2.1]
+      3V3:    [U1.VOUT, C2.1]
+      USB_DP: [J1.DP, U2.IO1]
+      USB_DN: [J1.DN, U2.IO2]
+
+  usb-c-5v:
+    description: USB-C 5 V power sink with separate 5.1k CC1/CC2 pull-down resistors.
+    ports: [VBUS, GND]
+    optional_ports: [USB_DP, USB_DN]
+    parts:
+      J1: {part: usb-c-16p, edge: left}
+      R1: {part: resistor, value: 5.1k, near: J1}
+      R2: {part: resistor, value: 5.1k, near: J1}
+    nets:
+      VBUS:   [J1.VBUS]
+      GND:    [J1.GND, J1.SHIELD, R1.2, R2.2]
+      CC1:    [J1.CC1, R1.1]
+      CC2:    [J1.CC2, R2.1]
+      USB_DP: [J1.DP]
+      USB_DN: [J1.DN]
+
+  usb-esd:
+    description: USBLC6-2SC6 flow-through ESD protection for USB 2.0 D+/D- lines.
+    ports: [VBUS, GND, USB_DP, USB_DN]
+    parts:
+      U1: {part: usblc6-2sc6}
+    nets:
+      VBUS:   [U1.VBUS]
+      GND:    [U1.GND]
+      USB_DP: [U1.IO1]
+      USB_DN: [U1.IO2]
+
+  ldo-3v3:
+    description: AMS1117-3.3 1 A 3.3 V LDO regulator with 10 uF input and 22 uF output capacitors.
+    ports: [VIN, VOUT, GND]
+    parts:
+      U1: {part: ams1117-3.3}
+      C1: {part: capacitor, value: 10uF, near: U1.VIN}
+      C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+    nets:
+      VIN:  [U1.VIN, C1.1]
+      VOUT: [U1.VOUT, C2.1]
+      GND:  [U1.GND, C1.2, C2.2]
+
+  ldo-3v3-compact:
+    description: ME6211-3.3 SOT-23-5 500 mA LDO (EN tied to VIN) with 1 uF input/output capacitors.
+    ports: [VIN, VOUT, GND]
+    parts:
+      U1: {part: me6211-3.3}
+      C1: {part: capacitor, value: 1uF, near: U1.VIN}
+      C2: {part: capacitor, value: 1uF, near: U1.VOUT}
+    nets:
+      VIN:  [U1.VIN, U1.EN, C1.1]
+      VOUT: [U1.VOUT, C2.1]
+      GND:  [U1.GND, C1.2, C2.2]
+
+  i2c-pullups:
+    description: Pair of I2C pull-up resistors for SDA and SCL (default 4.7k; override with params.value).
+    ports: [VCC, SDA, SCL]
+    params:
+      value: 4.7k
+    parts:
+      R1: {part: resistor, value: "{value}"}
+      R2: {part: resistor, value: "{value}"}
+    nets:
+      VCC: [R1.1, R2.1]
+      SDA: [R1.2]
+      SCL: [R2.2]
+
+  status-led:
+    description: Indicator LED with series current-limiting resistor (default green + 1k; override params.color / params.resistor).
+    ports: [IN, GND]
+    params:
+      color: green
+      resistor: 1k
+    parts:
+      R1: {part: resistor, value: "{resistor}"}
+      D1: {part: led, color: "{color}"}
+    nets:
+      IN:  [R1.1]
+      MID: [R1.2, D1.A]
+      GND: [D1.K]
+
+  reset-rc:
+    description: Active-low reset circuit -- 10k pull-up, 1 uF delay cap, and tactile push button to GND.
+    ports: [VCC, RST, GND]
+    params:
+      pullup: 10k
+      cap: 1uF
+    parts:
+      R1:  {part: resistor, value: "{pullup}"}
+      C1:  {part: capacitor, value: "{cap}"}
+      SW1: {part: button-ts1187a}
+    nets:
+      VCC: [R1.1]
+      RST: [R1.2, C1.1, SW1.1]
+      GND: [C1.2, SW1.2]
+
+  lipo-charger:
+    description: MCP73831 single-cell LiPo charger (500 mA via 2k PROG resistor, 4.7 uF caps, charge LED, JST-PH battery header).
+    ports: [VBUS, VBAT, GND]
+    params:
+      prog_r: 2k
+      led_color: red
+    parts:
+      U1: {part: mcp73831}
+      C1: {part: capacitor, value: 4.7uF, near: U1.VDD}
+      C2: {part: capacitor, value: 4.7uF, near: U1.VBAT}
+      R1: {part: resistor, value: "{prog_r}", near: U1.PROG}
+      R2: {part: resistor, value: 1k}
+      D1: {part: led, color: "{led_color}"}
+      J1: {part: jst-ph-2, edge: right}
+    nets:
+      VBUS:     [U1.VDD, C1.1, R2.1]
+      GND:      [U1.VSS, C1.2, C2.2, R1.2, J1.2]
+      VBAT:     [U1.VBAT, C2.1, J1.1]
+      PROG:     [U1.PROG, R1.1]
+      STAT_LED: [R2.2, D1.A]
+      STAT:     [D1.K, U1.STAT]
+
+  swd-header:
+    description: 4-pin 2.54 mm SWD debug/programming header (1=3V3, 2=SWDIO, 3=SWCLK, 4=GND).
+    ports: [3V3, SWDIO, SWCLK, GND]
+    parts:
+      J1: {part: header, count: 4, edge: right}
+    nets:
+      3V3:   [J1.1]
+      SWDIO: [J1.2]
+      SWCLK: [J1.3]
+      GND:   [J1.4]
+
+  uart-header:
+    description: 4-pin 2.54 mm UART serial header (1=3V3, 2=TX, 3=RX, 4=GND).
+    ports: [3V3, TX, RX, GND]
+    parts:
+      J1: {part: header, count: 4, edge: right}
+    nets:
+      3V3: [J1.1]
+      TX:  [J1.2]
+      RX:  [J1.3]
+      GND: [J1.4]
