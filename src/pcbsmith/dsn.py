@@ -136,7 +136,8 @@ def write_dsn(design: Design, path: str | Path, route_ground: bool = True,
             net = d.net_of(c.ref, p.number) if p.number else None
             # exposed pads on a plane net may take a via straight down (thermal via-in-pad);
             # without it a QFN's centre pad has no way out to the plane
-            attach = (net in plane_nets and p.kind == "smd" and min(p.w, p.h) >= r.via_diameter + 0.4)
+            attach = (net in plane_nets and p.kind == "smd" and min(p.w, p.h) >= r.via_diameter + 0.4
+                      and p.number not in c.footprint.omitted_thermal_pads)
             if attach:
                 ps_name += "_attach"
             if ps_name not in padstacks:

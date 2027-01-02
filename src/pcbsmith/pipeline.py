@@ -368,6 +368,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     sch_path = out / f"{design.name}.kicad_sch"
     have_sch = False
     footprint_fields = {}
+    nc_nets = {}
     if opt.schematic:
         with _stage(report, "schematic"):
             log("drawing the schematic and running ERC")
@@ -376,6 +377,11 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 erc = cli.erc(sch_path)
                 have_sch = True
                 footprint_fields = stats.get("footprint_fields", {})
+                if stats.get("no_connects"):
+                    try:
+                        nc_nets = cli.no_connect_nets(sch_path)
+                    except Exception as exc:
+                        report.warnings.append(f"could not export unconnected pin names: {exc}")
                 report.erc = {**erc.summary(), "ok": not erc.errors, "symbols": stats["symbols"],
                               "errors_detail": [v.short() for v in erc.errors[:20]],
                               "warnings_detail": [v.short() for v in erc.warnings[:10]]}
@@ -386,7 +392,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
 
     with _stage(report, "write"):
         writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
-                             schematic=have_sch, footprint_fields=footprint_fields)
+                             schematic=have_sch, footprint_fields=footprint_fields, nc_nets=nc_nets)
         writer.write(board_path)
         report.warnings += writer.fab_notes()
         from .easyeda import copy_models
@@ -417,7 +423,7 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
                 group_results = again_g
                 report.length_groups = [g.to_dict() for g in group_results]
             writer = BoardWriter(design, kicad_major=major, tracks=tracks, vias=vias, zones=opt.zones,
-                                 schematic=have_sch, footprint_fields=footprint_fields)
+                                 schematic=have_sch, footprint_fields=footprint_fields, nc_nets=nc_nets)
             writer.write(board_path)
             drc = cli.drc(board_path, refill_zones=opt.zones, save_board=opt.zones, schematic_parity=have_sch)
         report.drc = {**drc.summary(), "ok": drc.ok,

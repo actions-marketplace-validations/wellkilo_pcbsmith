@@ -1,0 +1,11 @@
+name: usb-c-led
+pcbsmith: "0.7.2"
+board: {mounting_holes: m3, size: [22, 30]}
+
+modules:
+  pwr:
+    use: usb-c-3v3
+    edge: left
+    params: {ldo_rot: 270, c2_rot: 0}
+    nets: {3V3: 3V3, GND: GND}
+  led: {use: status-led, params: {color: green}, nets: {IN: 3V3, GND: GND}}

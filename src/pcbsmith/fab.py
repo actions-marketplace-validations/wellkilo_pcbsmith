@@ -8,6 +8,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from .geometry import to_board
 from .spec import Component, Design
 
 __all__ = ["write_bom", "write_cpl", "zip_dir", "jlc_rotation", "jlc_angle", "AssemblyLine", "assembly_lines",
@@ -41,6 +42,14 @@ def jlc_angle(footprint_name: str, rot: float, bottom: bool) -> float:
     # bottom-side parts: KiCad's orientation is mirrored about the y axis (same rule as kicad-jlcpcb-tools)
     r = (180 - rot) if bottom else rot
     return (r + corr) % 360
+
+
+def _centroid(lib_id: str, x: float, y: float, rot: float, bottom: bool, fab: str) -> tuple[float, float]:
+    # The KiCad C3 origin is the centre of the castellation rows. The module
+    # body (including antenna) spans -13.1 .. +6.9 mm in local Y.
+    if fab == "jlcpcb" and lib_id == "RF_Module:ESP32-C3-WROOM-02":
+        return to_board(0, -3.1, x, y, rot, bottom)
+    return x, y
 
 
 def jlc_rotation(c: Component) -> float:
@@ -151,7 +160,8 @@ def write_cpl(design: Design, path: Path) -> Path:
             # origin = bottom-left board corner (the drill/place origin used for the Gerbers), +y up;
             # JLCPCB gets its library's rotation offsets, other fabs KiCad's own angle
             rot = jlc_rotation(c) if fab == "jlcpcb" else (((180 - c.rot) if c.bottom else c.rot) % 360)
-            w.writerow([c.ref, f"{c.x:.4f}mm", f"{H - c.y:.4f}mm", "Bottom" if c.bottom else "Top", f"{rot:g}"])
+            x, y = _centroid(c.footprint.lib_id, c.x, c.y, c.rot, c.bottom, fab)
+            w.writerow([c.ref, f"{x:.4f}mm", f"{H - y:.4f}mm", "Bottom" if c.bottom else "Top", f"{rot:g}"])
     return path
 
 
@@ -206,7 +216,8 @@ def write_board_cpl(parts, fab: str, origin: tuple[float, float], path: Path) ->
                 continue
             rot = jlc_angle(p.footprint_name, p.rot, p.bottom) if fab == "jlcpcb" else \
                 (((180 - p.rot) if p.bottom else p.rot) % 360)
-            w.writerow([p.ref, f"{p.x - ox:.4f}mm", f"{oy - p.y:.4f}mm", "Bottom" if p.bottom else "Top", f"{rot:g}"])
+            x, y = _centroid(p.lib_id, p.x, p.y, p.rot, p.bottom, fab)
+            w.writerow([p.ref, f"{x - ox:.4f}mm", f"{oy - y:.4f}mm", "Bottom" if p.bottom else "Top", f"{rot:g}"])
     return path
 
 

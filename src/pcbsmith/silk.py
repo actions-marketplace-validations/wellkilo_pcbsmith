@@ -95,10 +95,10 @@ def layout_references(design: Design, avoid: list[PinLabel] | tuple = ()) -> dic
         tw = text_width(txt, size)
         th = size + 0.2
         candidates = [
-            (cx, court[1] - th / 2 - 0.1),                 # above
-            (cx, court[3] + th / 2 + 0.1),                 # below
-            (court[2] + tw / 2 + 0.1, cy),                 # right
-            (court[0] - tw / 2 - 0.1, cy),                 # left
+            (cx, court[1] - th / 2 - 0.2),                 # above
+            (cx, court[3] + th / 2 + 0.2),                 # below
+            (court[2] + tw / 2 + 0.2, cy),                 # right
+            (court[0] - tw / 2 - 0.2, cy),                 # left
             (cx, cy),                                      # centre (fine on big bodies without pads there)
         ]
         choice = None

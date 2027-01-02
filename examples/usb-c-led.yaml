@@ -2,6 +2,7 @@
 name: usb-c-led
 description: USB-C 5 V in -> AMS1117 3.3 V LDO -> power LED, with a 3V3/GND/VBUS header.
 
+pcbsmith: "0.7.2"
 board:
   size: [40, 26]          # mm; leave out to let pcbsmith pick a size
   mounting_holes: m3
@@ -10,9 +11,9 @@ parts:
   J1: {part: usb-c-16p, edge: left}
   R1: {part: resistor, value: 5.1k, near: J1}    # CC1 pull-down (USB-C sink)
   R2: {part: resistor, value: 5.1k, near: J1}    # CC2 pull-down
-  U1: {part: ams1117-3.3}
-  C1: {part: capacitor, value: 10uF, near: U1.VIN}
-  C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+  U1: {part: ams1117-3.3, at: [23, 13]}
+  C1: {part: capacitor, value: 10uF, at: [16.5, 15.3, 180]}
+  C2: {part: capacitor, value: 22uF, at: [16.5, 13, 180]}
   R3: {part: resistor, value: 1k}
   D1: {part: led, color: red}
   J2: {part: header, count: 3, edge: right}

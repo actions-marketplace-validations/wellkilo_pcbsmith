@@ -205,6 +205,28 @@ class KiCadCli:
             return 10
 
     # ------------------------------------------------------------------ commands
+    def no_connect_nets(self, sch: Path) -> dict[tuple[str, str], str]:
+        """Use KiCad's own escaped pad names. Only isolated, explicitly NC pins qualify."""
+        from tempfile import TemporaryDirectory
+
+        from .sexpr import find, find_all, parse, value
+        sch = Path(sch).resolve()
+        with TemporaryDirectory(dir=sch.parent) as tmp:
+            out = Path(tmp) / "pins.net"
+            self.run(["sch", "export", "netlist", "--format", "kicadsexpr", "-o", str(out), str(sch)],
+                     sch.parent)
+            tree = parse(out.read_text(encoding="utf-8"))
+        result = {}
+        for net in find_all(find(tree, "nets") or [], "net"):
+            name = str(value(net, "name", ""))
+            pins = find_all(net, "node")
+            if len(pins) != 1 or not name.startswith("unconnected-("):
+                continue
+            pin = pins[0]
+            if "no_connect" in str(value(pin, "pintype", "")).split("+"):
+                result[str(value(pin, "ref")), str(value(pin, "pin"))] = name
+        return result
+
     def erc(self, sch: Path) -> DrcReport:
         sch = Path(sch).resolve()
         out = sch.with_name(sch.stem + "-erc.json")
@@ -256,7 +278,7 @@ class KiCadCli:
                   "--subtract-soldermask", "--use-drill-file-origin", "--check-zones", str(board)], board.parent)
         self.run(["pcb", "export", "drill", "--output", str(outdir) + os.sep, "--format", "excellon",
                   "--drill-origin", "plot", "--excellon-units", "mm", "--excellon-zeros-format", "decimal",
-                  "--excellon-oval-format", "alternate", "--generate-map", "--map-format", "gerberx2",
+                  "--excellon-oval-format", "alternate", "--excellon-separate-th",
                   str(board)], board.parent)
         return sorted(p for p in outdir.iterdir() if p.is_file())
 

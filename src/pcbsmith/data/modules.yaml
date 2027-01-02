@@ -13,13 +13,16 @@ modules:
     description: USB-C 5 V power sink (2x 5.1k CC resistors) + AMS1117-3.3 1 A LDO with 10 uF / 22 uF caps.
     ports: [3V3, GND]
     optional_ports: [VBUS, USB_DP, USB_DN]
+    params:
+      ldo_rot: null    # optional orientation hints, in degrees
+      c2_rot: null
     parts:
       J1: {part: usb-c-16p, edge: left}
       R1: {part: resistor, value: 5.1k, near: J1}
       R2: {part: resistor, value: 5.1k, near: J1}
-      U1: {part: ams1117-3.3}
+      U1: {part: ams1117-3.3, rot: "{ldo_rot}"}
       C1: {part: capacitor, value: 10uF, near: U1.VIN}
-      C2: {part: capacitor, value: 22uF, near: U1.VOUT}
+      C2: {part: capacitor, value: 22uF, near: U1.VOUT, rot: "{c2_rot}"}
     nets:
       VBUS:   [J1.VBUS, U1.VIN, C1.1]
       GND:    [J1.GND, J1.SHIELD, R1.2, R2.2, U1.GND, C1.2, C2.2]

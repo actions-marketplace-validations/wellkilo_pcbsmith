@@ -69,6 +69,18 @@ def pad_positions(c: Component, x: float | None = None, y: float | None = None,
     return out
 
 
+def _edge_body(c: Component) -> Box:
+    """Seat the C3 at the antenna feed line, with its 6 mm PCB antenna outside the carrier."""
+    fp = c.footprint
+    if (fp.lib_id == "RF_Module:ESP32-C3-WROOM-02" and c.part.facing == "-y"
+            and fp.body and fp.keepouts):
+        x0, y0, x1, y1 = fp.body
+        feed = max(y for _, y in fp.keepouts[0][1])
+        if y0 < feed <= min(p.y - p.h / 2 for p in fp.pads if p.is_copper) - 0.3:
+            return x0, feed, x1, y1
+    return fp.body or fp.courtyard
+
+
 def occupancy_local(c: Component) -> list[Box]:
     """Footprint-local rectangles a part claims: its courtyard (two rectangles for a T-shaped module
     + antenna keep-out). For a connector or module on an edge and facing out (``facing`` + ``edge``),
@@ -77,7 +89,7 @@ def occupancy_local(c: Component) -> list[Box]:
     rects = fp.rects
     if not (c.hint.edge and c.part.facing and fp.body):
         return rects
-    b = fp.body
+    b = _edge_body(c)
     out = []
     for x0, y0, x1, y1 in rects:
         if c.part.facing == "+y":
@@ -615,7 +627,7 @@ class _Placer:
             along_x = edge in ("top", "bottom")
             rot = 0.0 if long_is_x == along_x else 90.0
         court = _court(c, rot)
-        front = local_box(c.footprint.body, rot, c.bottom) if (c.part.facing and c.footprint.body) else court
+        front = local_box(_edge_body(c), rot, c.bottom) if (c.part.facing and c.footprint.body) else court
         m = self.d.board.margin if not c.part.facing else 0.0
         # edge parts go down early, mostly next to fixed parts only: ground (poured, everywhere)
         # must not drag a connector towards whichever fixed part happens to have a GND pin

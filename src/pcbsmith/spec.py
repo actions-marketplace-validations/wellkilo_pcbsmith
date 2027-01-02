@@ -50,7 +50,7 @@ KNOWN_BOARD = {"size", "width", "height", "layers", "thickness", "margin", "moun
 KNOWN_RULES = {"track", "track_width", "power_track", "clearance", "via", "via_diameter", "via_drill", "hdi",
                "edge_clearance", "placement_gap", "near_gap"}
 KNOWN_PART = {"part", "value", "package", "color", "count", "rows", "lcsc", "footprint", "symbol", "dnp",
-              "at", "rot", "rotation", "edge", "near", "side", "required", "facing", "note", "description", "block"}
+              "at", "rot", "rotation", "edge", "near", "side", "required", "facing", "note", "description", "block", "thermal_vias"}
 
 
 class DesignError(ValueError):
@@ -841,6 +841,10 @@ def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
         hint.side = "bottom" if side in ("bottom", "back") else "top"
         try:
             fp = kicad.footprint(rp.footprint_id)
+            if not isinstance(entry.get("thermal_vias", True), bool):
+                raise ValueError("thermal_vias must be true or false")
+            if entry.get("thermal_vias") is False:
+                fp = fp.without_thermal_vias()
         except Exception as e:  # already reported by resolve normally
             errors.append(f"parts.{ref}: {e}")
             continue
