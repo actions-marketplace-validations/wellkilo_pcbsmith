@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2 — 2027-01-02
 
 - Carry explicit no-connect names from KiCad into PCB pads, trim edge silkscreen and export separate plated and non-plated drills.
 - Route USB pairs through the nearer side of ESD arrays first. Update the ESP32-C3 carrier for four layers, antenna overhang, a corrected assembly centroid, address strap and local bypass capacitors. The optional `thermal_vias: false` part setting omits tagged heatsink holes inside a matching exposed land.

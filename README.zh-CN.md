@@ -31,7 +31,7 @@
 
 ## 10 秒看懂怎么用
 
-请在仓库根目录运行 `python -m pip install .` 安装当前源码（0.7.2.dev0）。新版气象站与两款 USB-C 指示灯的布线、DRC、ERC 均已通过，尚待实板验证。详见[嘉立创打样说明](docs/jlcpcb-prototypes.md)。
+运行 `python -m pip install pcbsmith==0.7.2` 安装正式版，或从 [v0.7.2 发布页](https://github.com/wellkilo/pcbsmith/releases/tag/v0.7.2) 下载嘉立创打样文件。新版气象站与两款 USB-C 指示灯的布线、DRC、ERC 均已通过，尚待实板验证。详见[嘉立创打样说明](docs/jlcpcb-prototypes.md)。
 
 用极简声明式 YAML 描述电路（直接复用内置子电路 `modules:`，或按引脚名连接任意 KiCad/立创器件）：
 
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@v0.7.1        # 锁定版本镜像；`version: sha256:...` 可逐比特锁定
+      - uses: wellkilo/pcbsmith@v0.7.2        # 锁定版本镜像；`version: sha256:...` 可逐比特锁定
         with: {spec: hardware/board.yaml}     # 可选：require-signoff: true, args: "--layers 4"
 ```
 

@@ -1,12 +1,14 @@
 # ESP32-C3 气象站与 USB-C 指示灯打样说明
 
-本次用 pcbsmith 0.7.2.dev0 源码、KiCad 10.0.9 和 Freerouting 2.6.0 实际生成了以下工程。三份工程的原理图 ERC、PCB DRC、原理图与 PCB 一致性检查均为零错误、零警告，未布通项为零。另在副本上启用了 0.10 mm 丝印间距、庭院内孔位、缺失庭院和走线端点对中过孔检查，均通过。未打样、未上电，未经工厂工程审核或人工签核。
+本次用 pcbsmith 0.7.2 正式版、KiCad 10.0.9 和 Freerouting 2.6.0 实际生成了以下工程。三份工程的原理图 ERC、PCB DRC、原理图与 PCB 一致性检查均为零错误、零警告，未布通项为零。另在副本上启用了 0.10 mm 丝印间距、庭院内孔位、缺失庭院和走线端点对中过孔检查，均通过。未打样、未上电，未经工厂工程审核或人工签核。
 
 | 设计 | 板框与层数 | 顶面贴装 | 需手工处理 |
 | --- | --- | ---: | --- |
 | esp32c3-weather | 50 × 36 mm，4 层 | 27 件，17 个料号 | 顶边天线外伸 6 mm，底面留 5 个测试点 |
 | usb-c-led-red-header | 40 × 26 mm，2 层 | 8 件，7 个料号 | J2 为 1×3、2.54 mm 直排针，另购手焊 |
 | usb-c-led-green | 22 × 30 mm，2 层 | 8 件，7 个料号 | 无排针，来自 README 的模块组合 |
+
+[v0.7.2 发布页](https://github.com/wellkilo/pcbsmith/releases/tag/v0.7.2) 提供三套独立的 Gerber、BOM、CPL 和汇总工程包。附件名中的 `red-header` 和 `green` 用于区分两款 LED 板。汇总包按板型分目录，保留了构建工具生成的原文件名。
 
 ## 上传前
 
@@ -29,13 +31,13 @@ J1 开口朝左，CC1 和 CC2 各用独立的 5.1 kΩ 下拉。D+、D−、SBU �
 
 ## 从源码复测
 
-使用本次源码安装，已发布的 v0.7.1 不包含这些改动。准备 KiCad 10 完整库和 Freerouting 后，在仓库根目录执行以下命令。绿灯版将 README 开头的 YAML 保存为 intro.yaml，独立输出目录可避免两份同名设计相互覆盖。
+请使用 v0.7.2 的源码或安装包。准备 KiCad 10 完整库和 Freerouting 后，在仓库根目录执行以下命令。绿灯版使用仓库中的 `docs/usb-c-led-green.yaml`，独立输出目录可避免两份同名设计相互覆盖。
 
 ```sh
 python -m pip install .
 pcbsmith build examples/esp32c3-weather.yaml -o build/weather
 pcbsmith build examples/usb-c-led.yaml -o build/red
-pcbsmith build intro.yaml -o build/green
+pcbsmith build docs/usb-c-led-green.yaml -o build/green
 pcbsmith preflight build/weather -q 5
 ```
 

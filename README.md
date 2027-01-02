@@ -31,7 +31,7 @@
 
 ## 10-Second Taste
 
-For the revised USB-C and weather station designs, install this checkout with `python -m pip install .` (development build 0.7.2.dev0). See the [JLCPCB prototype guide](docs/jlcpcb-prototypes.md) for stackup, assembly and first-board checks. Hardware validation is pending.
+Install the revised designs with `python -m pip install pcbsmith==0.7.2` or download the [v0.7.2 JLCPCB files](https://github.com/wellkilo/pcbsmith/releases/tag/v0.7.2). See the [JLCPCB prototype guide](docs/jlcpcb-prototypes.md) for stackup, assembly and first-board checks. Hardware validation is pending.
 
 Write a tiny declarative spec (compose built-in sub-circuits with `modules:`, or wire raw KiCad/LCSC parts directly):
 
@@ -135,7 +135,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@v0.7.1        # pinned image; use `version: sha256:...` to pin bit-for-bit
+      - uses: wellkilo/pcbsmith@v0.7.2        # pinned image; use `version: sha256:...` to pin bit-for-bit
         with: {spec: hardware/board.yaml}     # optional: require-signoff: true, args: "--layers 4"
 ```
 

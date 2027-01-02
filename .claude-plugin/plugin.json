@@ -1,6 +1,6 @@
 {
   "name": "pcbsmith",
-  "version": "0.7.2.dev0",
+  "version": "0.7.2",
   "displayName": "pcbsmith: text to PCB",
   "description": "Describe a circuit, get a placed, autorouted, DRC-clean, JLCPCB-ready KiCad board (schematic, Gerbers, BOM, CPL, 3D renders). A skill that writes the spec and an MCP server that builds it.",
   "author": {
