@@ -10,7 +10,7 @@ Mount the sensor near a vent, away from the host processor and regulator. A shor
 
 ## Reproduce the build
 
-Use this checkout or the accompanying 0.7.1 wheel. The 0.7.0 package lacks the pull-up module used here.
+Run these commands from the repository root. To use the PyPI release, replace the first command with `python -m pip install pcbsmith==0.7.1`.
 
 ```sh
 python -m pip install .

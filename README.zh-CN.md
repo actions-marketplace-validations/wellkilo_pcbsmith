@@ -98,7 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@v0.7.0        # 锁定版本镜像；`version: sha256:...` 可逐比特锁定
+      - uses: wellkilo/pcbsmith@v0.7.1        # 锁定版本镜像；`version: sha256:...` 可逐比特锁定
         with: {spec: hardware/board.yaml}     # 可选：require-signoff: true, args: "--layers 4"
 ```
 

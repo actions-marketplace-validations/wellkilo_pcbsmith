@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.1 (unreleased)
+## 0.7.1 — 2027-01-02
 
 - Ship reusable modules in the Playground and test both README examples against installed wheels before release.
 - Require successful ERC when requested, reject missing or stale check reports, and include KiCad schematic parity in DRC results. Global signal labels and matching footprint fields keep the generated schematic and PCB aligned.

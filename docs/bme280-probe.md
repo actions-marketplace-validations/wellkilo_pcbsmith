@@ -10,7 +10,7 @@
 
 ## 构建记录
 
-用 pcbsmith 0.7.1、KiCad 10.0.9 和 Freerouting 2.6.0，从本仓库根目录运行以下命令。当前 PyPI 的 0.7.0 缺少本例使用的 `modules` 功能，请用本分支或配套的 0.7.1 wheel。
+用 pcbsmith 0.7.1、KiCad 10.0.9 和 Freerouting 2.6.0，从本仓库根目录运行以下命令。使用 PyPI 安装时，将第一条命令换成 `python -m pip install pcbsmith==0.7.1`。
 
 ```sh
 python -m pip install .

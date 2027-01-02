@@ -129,7 +129,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wellkilo/pcbsmith@v0.7.0        # pinned image; use `version: sha256:...` to pin bit-for-bit
+      - uses: wellkilo/pcbsmith@v0.7.1        # pinned image; use `version: sha256:...` to pin bit-for-bit
         with: {spec: hardware/board.yaml}     # optional: require-signoff: true, args: "--layers 4"
 ```
 
