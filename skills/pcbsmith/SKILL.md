@@ -13,7 +13,7 @@ When the pcbsmith MCP tools are available (installed with the Claude Code plugin
 `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_modules`, `pcbsmith_search_parts`,
 `pcbsmith_part_info`, `pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_import_schematic`,
 `pcbsmith_check`, `pcbsmith_build` (returns the report and renders to look at), `pcbsmith_stock`,
-`pcbsmith_fab`, `pcbsmith_jig`, `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`.
+`pcbsmith_fab`, `pcbsmith_panel`, `pcbsmith_jig`, `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`.
 Otherwise run the same steps with the `pcbsmith` command line below (`pip install pcbsmith`; builds
 need KiCad 9/10 or Docker — `pcbsmith setup`).
 
@@ -107,7 +107,10 @@ need KiCad 9/10 or Docker — `pcbsmith setup`).
 10. **An enclosure?** `pcbsmith case build/<name> --stl` (MCP: `pcbsmith_case`) writes a 3D-printable
    OpenSCAD case from the parts' 3D models (connector openings, standoffs, lid with button/LED holes). Tell the
    user its outside size and to check the fit with one test print before printing many.
-11. **A new revision of a reviewed board?** Keep the old build folder (copy it, e.g. `build/<name>-rev1`)
+11. **Panelizing small boards?** `pcbsmith panel build/<name> --rows 2 --cols 3` (MCP: `pcbsmith_panel`) tiles a
+   built board into a V-cut or mouse-bite manufacturing panel (with 5 mm SMT tooling rails, 2 mm tooling holes,
+   3 asymmetric fiducials, KiCad DRC, panel Gerbers, BOM and CPL).
+12. **A new revision of a reviewed board?** Keep the old build folder (copy it, e.g. `build/<name>-rev1`)
    before rebuilding, then run `pcbsmith diff build/<name>-rev1 build/<name>` (MCP: `pcbsmith_diff`) and
    tell the user exactly what changed — parts, values, moves, connections — so the new review starts there.
 
@@ -152,8 +155,8 @@ nets:
 ## MCP alternative
 
 If the `pcbsmith` MCP server is connected (`claude mcp add pcbsmith -- pcbsmith mcp`), use its
-16 tools (`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_modules`, `pcbsmith_search_parts`,
+17 tools (`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_modules`, `pcbsmith_search_parts`,
 `pcbsmith_part_info`, `pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_import_schematic`,
-`pcbsmith_check`, `pcbsmith_build`, `pcbsmith_stock`, `pcbsmith_fab`, `pcbsmith_jig`,
+`pcbsmith_check`, `pcbsmith_build`, `pcbsmith_stock`, `pcbsmith_fab`, `pcbsmith_panel`, `pcbsmith_jig`,
 `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`) instead of the shell commands — `pcbsmith_build` returns the
 rendered board as an image so you can inspect it directly.

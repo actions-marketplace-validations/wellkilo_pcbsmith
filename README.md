@@ -15,7 +15,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![KiCad 9 | 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366?labelColor=0e1a16)](https://www.kicad.org/)
-[![MCP Ready](https://img.shields.io/badge/MCP-16%20tools-f2b366?labelColor=0e1a16)](#use-it-from-your-ai-agent)
+[![MCP Ready](https://img.shields.io/badge/MCP-17%20tools-f2b366?labelColor=0e1a16)](#use-it-from-your-ai-agent)
 
 **[Interactive Playground (Browser)](https://wellkilo.github.io/pcbsmith/playground/)** · **[3D Board Gallery](https://wellkilo.github.io/pcbsmith/#examples)** · **[Agent Docs (`llms-full.txt`)](https://wellkilo.github.io/pcbsmith/llms-full.txt)** · **[中文文档](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)**
 
@@ -60,11 +60,11 @@ spec.yaml ─► validate ─► auto-place ─► Freerouting ─► schematic 
 
 | | |
 |---|---|
-| **Agent-native feedback loop** | Every error states the exact fix; `--json` everywhere; 16 MCP tools including 3D renders returned directly to the model so Claude/Codex can visually inspect its own layout. |
+| **Agent-native feedback loop** | Every error states the exact fix; `--json` everywhere; 17 MCP tools including 3D renders returned directly to the model so Claude/Codex can visually inspect its own layout. |
 | **Real parts, zero hallucinated footprints** | Verified curated library, **all ~23k KiCad symbols & footprints** by pin name (`U1.TXD`), **any LCSC part by number** (`{lcsc: C2040}`), plus 12 drop-in `modules:` (`usb-c-3v3-esd`, `lipo-charger`, `i2c-pullups`, ...). |
 | **2 / 4 / 6 layers, any shape, keyboards** | Solid GND planes, bottom-side parts, coupled 90 Ω USB diff pairs, parallel-bus length matching, automatic BGA fan-out, HDI microvias, SVG/round outlines, and `matrix:` for QMK keyboards. |
 | **4 board houses out of the box** | **JLCPCB**, **PCBWay**, **OSH Park**, and **AISLER** (`board: {fab: oshpark}`) — each house's DRC limits, mask/finish, BOM/CPL format, plus live JLCPCB stock, pricing, and package-match checks. |
-| **Draft → production workflow** | Per-board review checklist (`review.html`), scope guard, `signoff`, `preflight`, `diff`, `pcbsmith fab` (keep manual KiCad edits!), pogo-pin test fixtures (`pcbsmith jig`), and **3D-printable enclosures** (`pcbsmith case`). |
+| **Draft → production workflow** | Per-board review checklist (`review.html`), scope guard, `signoff`, `preflight`, `diff`, `pcbsmith fab` (keep manual KiCad edits!), V-cut/mouse-bite panelization (`pcbsmith panel`), pogo-pin test fixtures (`pcbsmith jig`), and **3D-printable enclosures** (`pcbsmith case`). |
 | **Standard KiCad 10 output** | Plain `.kicad_sch` + `.kicad_pcb` (with schematic parity) that you can open, tweak, and own — plus `pcbsmith import board.kicad_sch` to place & route an existing KiCad schematic. |
 
 ---
@@ -164,9 +164,9 @@ claude mcp add pcbsmith -- pcbsmith mcp
 
 **Single-file agent docs**: [`llms-full.txt`](https://wellkilo.github.io/pcbsmith/llms-full.txt) (spec format + curated parts + complete example).
 
-<details><summary><b>All 16 MCP tools</b></summary>
+<details><summary><b>All 17 MCP tools</b></summary>
 
-`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_modules` (browse reusable sub-circuit blocks), `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`, `pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_check`, `pcbsmith_build` (returns report + 3D renders; supports `layers`, `fab`, `case`), `pcbsmith_stock` (live JLCPCB stock, pricing, stand-ins & package check), `pcbsmith_fab` (regenerate fab files & review after manual KiCad edits), `pcbsmith_jig` (pogo-pin test fixture spec), `pcbsmith_diff` (revision diff), `pcbsmith_case` (3D-printable enclosure), `pcbsmith_preflight` (final go/check/stop gate before ordering).
+`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_modules` (browse reusable sub-circuit blocks), `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`, `pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_check`, `pcbsmith_build` (returns report + 3D renders; supports `layers`, `fab`, `case`), `pcbsmith_stock` (live JLCPCB stock, pricing, stand-ins & package check), `pcbsmith_fab` (regenerate fab files & review after manual KiCad edits), `pcbsmith_panel` (V-cut or mouse-bite panelization with rails, tooling holes, fiducials & panel BOM/CPL/Gerbers), `pcbsmith_jig` (pogo-pin test fixture spec), `pcbsmith_diff` (revision diff), `pcbsmith_case` (3D-printable enclosure), `pcbsmith_preflight` (final go/check/stop gate before ordering).
 
 </details>
 
@@ -311,12 +311,13 @@ matrix:
 
 </details>
 
-<details><summary><b>CLI command reference (17 commands)</b></summary>
+<details><summary><b>CLI command reference (18 commands)</b></summary>
 
 | command | what it does |
 |---|---|
 | `pcbsmith build SPEC` | full pipeline → KiCad schematic + PCB, PDF, Gerbers, BOM, CPL, STEP, renders, review checklist, bring-up plan (`--layers 4`, `--fab oshpark`, `--effort fast`, `--case`) |
 | `pcbsmith fab BUILD_DIR` | regenerate DRC/ERC, fab files & review after manual KiCad edits (no re-place/route) |
+| `pcbsmith panel BUILD_DIR` | tile a built board into a V-cut or mouse-bite panel (`--rows`, `--cols`, `--rails 5`) with tooling holes, fiducials, KiCad DRC, panel Gerbers, BOM & CPL |
 | `pcbsmith case BUILD_DIR` | 3D-printable OpenSCAD enclosure from real KiCad 3D models (`--stl` exports base + lid) |
 | `pcbsmith jig BUILD_DIR` | pogo-pin test fixture spec for boards with `test_points:` |
 | `pcbsmith preflight BUILD_DIR` | final go/check/stop gate before ordering (sign-off, DRC/ERC, live stock, package match, version pin) |
@@ -352,11 +353,12 @@ Up to 6 layers. Impedance formulas are closed-form estimates (great for USB 2.0,
 ### Next up
 
 - [ ] **Fabricated hardware showcase**: real JLCPCB-assembled prototype photos + bring-up logs for flagship examples (`esp32c3-weather`, `macropad-32u4`)
-- [ ] **Panelization**: V-score and mouse-bite panel generation for small boards and multi-board prototypes
 - [ ] **Routed slots & richer mechanical constraints**: plated/non-plated THT slots, component height keep-out zones, DXF outline import
 - [ ] **Broader distributor & part support**: DigiKey / Mouser / LCSC cross-referencing and more curated modules (RP2350, STM32G0/C0, ESP32-C6, USB-PD sinks)
 
-<details><summary><b>Shipped in 0.1–0.7+ (26 milestones)</b></summary>
+<details><summary><b>Shipped in 0.1–0.7+ (27 milestones)</b></summary>
+
+- [x] Panelization (`pcbsmith panel`, `pcbsmith_panel`): V-score and mouse-bite panel generation with 5 mm SMT tooling rails, 2 mm tooling holes, 3 asymmetric fiducials, isolated per-tile nets for clean KiCad DRC, and panel Gerbers / BOM / CPL
 
 - [x] Reusable circuit blocks (`modules:`): 12 curated blocks (`usb-c-3v3-esd`, `lipo-charger`, `i2c-pullups`, `reset-rc`, ...) + local/nested YAML modules with automatic designator allocation and net scoping (`pcbsmith modules`, `pcbsmith_modules`)
 - [x] KiCad schematic generation from the spec (ERC + PDF + PCB parity)

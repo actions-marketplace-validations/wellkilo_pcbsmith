@@ -15,7 +15,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
 [![KiCad 9 | 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366?labelColor=0e1a16)](https://www.kicad.org/)
-[![MCP Ready](https://img.shields.io/badge/MCP-16%20tools-f2b366?labelColor=0e1a16)](#在-ai-agent-里使用)
+[![MCP Ready](https://img.shields.io/badge/MCP-17%20tools-f2b366?labelColor=0e1a16)](#在-ai-agent-里使用)
 
 **[浏览器在线试用](https://wellkilo.github.io/pcbsmith/playground/)** · **[3D 示例展厅](https://wellkilo.github.io/pcbsmith/#examples)** · **[Agent 文档 (`llms-full.txt`)](https://wellkilo.github.io/pcbsmith/llms-full.txt)** · **[English README](https://github.com/wellkilo/pcbsmith/blob/main/README.md)**
 
@@ -60,11 +60,11 @@ spec.yaml → 校验 → 自动布局 → Freerouting 布线 → 原理图 + ERC
 
 | | |
 |---|---|
-| **为 AI Agent 打造的反馈闭环** | 每条报错都写明具体改法；命令全面支持 `--json`；16 个 MCP 工具，构建后直接把 3D 渲染图返回给模型做视觉自检。 |
+| **为 AI Agent 打造的反馈闭环** | 每条报错都写明具体改法；命令全面支持 `--json`；17 个 MCP 工具，构建后直接把 3D 渲染图返回给模型做视觉自检。 |
 | **真实元件，告别封装幻觉** | 内置精选校验库、**全部约 2.3 万个 KiCad 符号与封装**（按引脚名 `U1.TXD` 连线）、**按立创料号导入任意元件**（`{lcsc: C2040}`），以及 12 个即插即用的 `modules:` 子电路。 |
 | **2 / 4 / 6 层、异形板与键盘** | 完整地平面、双面贴装、90 Ω 耦合等长 USB 差分对、并行总线等长、BGA 自动扇出、HDI 微孔、圆形/多边形/SVG 板框，以及 6 行 `matrix:` 生成 QMK 机械键盘。 |
 | **原生支持 4 家板厂** | **嘉立创（JLCPCB）**、**PCBWay**、**OSH Park**、**AISLER**（`board: {fab: oshpark}`），自动对齐工艺规则、阻焊/表面处理与 BOM/CPL 格式，并支持嘉立创实时查库存、估价与封装核对。 |
-| **从初稿到量产的工程护栏** | 每块板自带审查清单（`review.html`）、越界范围检查、`signoff` 指纹签核、`preflight` 下单终检、`diff` 版本对比、`pcbsmith fab`（保留 KiCad 手改！）、顶针测试治具（`pcbsmith jig`）与 **3D 打印外壳**（`pcbsmith case`）。 |
+| **从初稿到量产的工程护栏** | 每块板自带审查清单（`review.html`）、越界范围检查、`signoff` 指纹签核、`preflight` 下单终检、`diff` 版本对比、`pcbsmith fab`（保留 KiCad 手改！）、V-Cut/邮票孔拼板（`pcbsmith panel`）、顶针测试治具（`pcbsmith jig`）与 **3D 打印外壳**（`pcbsmith case`）。 |
 | **标准 KiCad 10 产出** | 生成普通 `.kicad_sch` + `.kicad_pcb`（原理图/PCB 一致性校验），可随时在 KiCad 中打开微调；也支持 `pcbsmith import board.kicad_sch` 反向导入已有原理图自动布局布线。 |
 
 ---
@@ -131,9 +131,9 @@ claude mcp add pcbsmith -- pcbsmith mcp
 
 **单文件 Agent 文档**：[`llms-full.txt`](https://wellkilo.github.io/pcbsmith/llms-full.txt)（包含完整语法、精选元件引脚和示例）。
 
-<details><summary><b>查看全部 16 个 MCP 工具</b></summary>
+<details><summary><b>查看全部 17 个 MCP 工具</b></summary>
 
-`pcbsmith_spec_reference`、`pcbsmith_example`、`pcbsmith_modules`（浏览可复用子电路模块）、`pcbsmith_import_schematic`、`pcbsmith_search_parts`、`pcbsmith_part_info`、`pcbsmith_lcsc_lookup`、`pcbsmith_import_part`、`pcbsmith_check`、`pcbsmith_build`（返回报告 + 3D 渲染图，支持 `layers`/`fab`/`case`）、`pcbsmith_stock`（嘉立创实时库存、估价、替代料与封装核对）、`pcbsmith_fab`（在 KiCad 手改后重出生产文件与清单）、`pcbsmith_jig`（生成顶针测试治具规格）、`pcbsmith_diff`（版本对比）、`pcbsmith_case`（生成 3D 打印外壳）、`pcbsmith_preflight`（下单前终检）。
+`pcbsmith_spec_reference`、`pcbsmith_example`、`pcbsmith_modules`（浏览可复用子电路模块）、`pcbsmith_import_schematic`、`pcbsmith_search_parts`、`pcbsmith_part_info`、`pcbsmith_lcsc_lookup`、`pcbsmith_import_part`、`pcbsmith_check`、`pcbsmith_build`（返回报告 + 3D 渲染图，支持 `layers`/`fab`/`case`）、`pcbsmith_stock`（嘉立创实时库存、估价、替代料与封装核对）、`pcbsmith_fab`（在 KiCad 手改后重出生产文件与清单）、`pcbsmith_panel`（V-Cut 或邮票孔拼板，含工艺边、定位孔、Mark 点与拼板 Gerber/BOM/CPL）、`pcbsmith_jig`（生成顶针测试治具规格）、`pcbsmith_diff`（版本对比）、`pcbsmith_case`（生成 3D 打印外壳）、`pcbsmith_preflight`（下单前终检）。
 
 </details>
 
@@ -223,12 +223,13 @@ matrix:
 
 </details>
 
-<details><summary><b>常用 CLI 命令一览（共 17 个命令）</b></summary>
+<details><summary><b>常用 CLI 命令一览（共 18 个命令）</b></summary>
 
 | 命令 | 作用 |
 |---|---|
 | `pcbsmith build SPEC` | 完整构建 → KiCad 原理图/PCB、PDF、Gerber、BOM、CPL、STEP、渲染图、审查清单与调试计划（支持 `--layers`、`--fab`、`--effort fast`、`--case`） |
 | `pcbsmith fab BUILD_DIR` | 在 KiCad 里手工改过板子后，直接重跑 DRC/ERC 并导出全套生产文件与审查清单 |
+| `pcbsmith panel BUILD_DIR` | 将已构建板子拼成 V-Cut 或邮票孔生产拼板（`--rows`、`--cols`、`--rails 5`），带定位孔、Mark 点、KiCad DRC 及拼板 Gerber/BOM/CPL |
 | `pcbsmith case BUILD_DIR` | 按元件真实 KiCad 3D 模型生成可打印 OpenSCAD 外壳（`--stl` 导出底壳和上盖） |
 | `pcbsmith jig BUILD_DIR` | 为带 `test_points:` 的板子生成顶针测试治具规格 |
 | `pcbsmith preflight BUILD_DIR` | 下单前终检（签核、DRC/ERC、实时库存、封装核对、版本锁定） |
@@ -256,11 +257,12 @@ matrix:
 ### 接下来计划
 
 - [ ] **真实打样实物展示**：为核心示例板（`esp32c3-weather`、`macropad-32u4`）补充嘉立创实拍打样贴片与上电点亮记录
-- [ ] **拼板支持**：为小板和多板原型自动生成 V-Cut / 邮票孔拼板
 - [ ] **槽孔与更多结构约束**：支持金属化/非金属化槽孔、限高禁布区与 DXF 外框导入
 - [ ] **更多元器件渠道与精选模板**：扩展 DigiKey / Mouser 料号对照，补充 RP2350、STM32G0/C0、ESP32-C6、USB-PD 受电等参考电路
 
-<details><summary><b>0.1–0.7+ 已完成（26 项）</b></summary>
+<details><summary><b>0.1–0.7+ 已完成（27 项）</b></summary>
+
+- [x] 生产拼板（`pcbsmith panel`、`pcbsmith_panel`）：支持 V-Cut 与邮票孔（Mouse-bites）拼板，自带 5 mm 工艺边、2 mm 定位孔、3 个不对称 Mark 点、子板网络隔离与拼板 Gerber / BOM / CPL 导出
 
 - [x] 可复用子电路模块（`modules:`）：内置 12 个精选子电路（`usb-c-3v3-esd`、`lipo-charger`、`i2c-pullups`、`reset-rc` 等）并支持本地/嵌套 `.yaml` 模块，自动分配位号与隔离内部网络（`pcbsmith modules`、`pcbsmith_modules`）
 - [x] 由规格生成 KiCad 原理图（ERC + PDF + 与 PCB 一致性检查）

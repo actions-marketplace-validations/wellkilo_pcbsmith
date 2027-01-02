@@ -231,6 +231,41 @@ def cmd_preflight(a) -> int:
     return 0 if pf.ok else 1
 
 
+def cmd_panel(a) -> int:
+    from .panel import PanelOptions, panelize
+    opts = PanelOptions(
+        rows=a.rows, cols=a.cols, style=a.style, spacing=a.spacing, rails=a.rails,
+        out_dir=Path(a.output) if a.output else None, fab=a.fab,
+        export_fab=not a.no_fab, render=not a.no_render, render_quality=a.quality, kicad_mode=a.kicad,
+    )
+    log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
+    try:
+        rep = panelize(a.target, opts, log=log)
+    except (FileNotFoundError, ValueError, RuntimeError) as e:
+        if a.json:
+            _print_json({"ok": False, "errors": [str(e)]})
+        else:
+            _err(f"✗ {e}")
+        return 2
+    if a.json:
+        _print_json(rep.to_dict())
+        return 0 if rep.ok else 1
+    out = Path(rep.out_dir)
+    drc_txt = (f", DRC {rep.drc['errors']} errors / {rep.drc['unconnected']} unconnected"
+               if rep.drc else "")
+    print(("✅ " if rep.ok else "⚠️  ") + f"{rep.name}: {rep.rows}×{rep.cols} ({rep.count} boards, {rep.style}), "
+          f"{rep.panel_mm[0]:g}×{rep.panel_mm[1]:g} mm"
+          + (f", {rep.rails_mm:g} mm rails ({rep.tooling_holes} tooling holes, {rep.fiducials} fiducials)"
+             if rep.rails_mm > 0 else "") + drc_txt)
+    for k, v in rep.outputs.items():
+        print(f"   {k:14s} {out / v}")
+    for n in rep.notes:
+        print(f"   • {n}")
+    for w in rep.warnings:
+        print(f"   ! {w}")
+    return 0 if rep.ok else 1
+
+
 def cmd_case(a) -> int:
     from .case import CaseOptions, write_case
     opt = CaseOptions(wall=a.wall, gap=a.gap, clearance=a.clearance)
@@ -869,6 +904,26 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("--offline", action="store_true", help="skip the live JLCPCB stock check")
     pf.add_argument("--json", action="store_true")
     pf.set_defaults(func=cmd_preflight)
+
+    pn = sub.add_parser("panel", help="tile a built KiCad board into a V-cut or mouse-bite manufacturing panel "
+                                      "(with tooling rails, fiducials, panel Gerbers, BOM and CPL)")
+    pn.add_argument("target", help="the folder `pcbsmith build` wrote, or a .kicad_pcb")
+    pn.add_argument("--rows", type=int, default=2, help="panel rows (default 2)")
+    pn.add_argument("--cols", type=int, default=2, help="panel columns (default 2)")
+    pn.add_argument("--style", choices=["vcut", "mousebites"], default="vcut",
+                    help="vcut (zero-gap V-score, default) or mousebites (routed tabs with 0.5 mm holes)")
+    pn.add_argument("--spacing", type=float, help="gap between boards in mm (default: 0 for vcut, 2.0 for mousebites)")
+    pn.add_argument("--rails", type=float, default=5.0,
+                    help="top/bottom SMT tooling rail width in mm with tooling holes & fiducials (default 5; 0 to omit)")
+    pn.add_argument("-o", "--output", help="output directory (default: <build_dir>/panel)")
+    pn.add_argument("--fab", choices=["jlcpcb", "pcbway", "oshpark", "aisler"], default="jlcpcb",
+                    help="board house for BOM/CPL format")
+    pn.add_argument("--no-fab", action="store_true", help="skip KiCad DRC and Gerber export (only write .kicad_pcb + BOM/CPL)")
+    pn.add_argument("--no-render", action="store_true", help="skip panel 3D renders")
+    pn.add_argument("--quality", choices=["basic", "high"], default="basic", help="render quality")
+    pn.add_argument("--kicad", choices=["local", "docker"], help="force kicad-cli mode")
+    pn.add_argument("--json", action="store_true")
+    pn.set_defaults(func=cmd_panel)
 
     cs = sub.add_parser("case", help="a 3D-printable enclosure for a built board (OpenSCAD, from the parts' "
                                      "KiCad 3D models): openings for edge connectors, standoffs, a lid")

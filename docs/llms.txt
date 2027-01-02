@@ -7,7 +7,7 @@
 - Write a spec (you can compose built-in blocks with `modules:`, see `pcbsmith modules list`), then
   `pcbsmith check board.yaml --review --json` (fast, fix every error) and
   `pcbsmith build board.yaml --json` (placement, routing, DRC/ERC, fab files)
-- MCP server: `claude mcp add pcbsmith -- pcbsmith mcp` (16 tools incl. `pcbsmith_modules`, `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`); Claude Code skill in skills/pcbsmith
+- MCP server: `claude mcp add pcbsmith -- pcbsmith mcp` (17 tools incl. `pcbsmith_modules`, `pcbsmith_panel`, `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`); Claude Code skill in skills/pcbsmith
 - The board is a draft until a person signs it off: tell the user what `scope` and `review` in the
   report say and point them to build/<name>/<name>-review.html (the checklist for this board); the
   sign-off (`pcbsmith signoff`) is theirs. For production, pin the version in the spec: `pcbsmith: "0.7"`.

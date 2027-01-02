@@ -3,7 +3,7 @@
 Register with Claude Code:  claude mcp add pcbsmith -- pcbsmith mcp
 Tools: spec reference, example specs, reusable modules, part search/info, LCSC lookup/import,
 schematic import, check, build (returns the report and, optionally, rendered board images),
-stock + cost, fab, jig, preflight, case and diff.
+stock + cost, fab, panel, jig, preflight, case and diff.
 """
 
 from __future__ import annotations
@@ -155,6 +155,23 @@ TOOLS = [
             "offline": {"type": "boolean", "default": False,
                         "description": "skip the live JLCPCB stock check"}},
             "required": ["build_dir"]},
+    },
+    {
+        "name": "pcbsmith_panel",
+        "description": "Tile a built KiCad board into a manufacturing panel (V-score or mouse-bites) with optional "
+                       "SMT tooling rails, 2 mm tooling holes, 3 asymmetric fiducials, isolated per-tile nets for "
+                       "clean KiCad DRC, and panel Gerbers / BOM / CPL.",
+        "inputSchema": {"type": "object", "properties": {
+            "target": {"type": "string", "description": "build folder (build/<name>) or a .kicad_pcb"},
+            "rows": {"type": "integer", "minimum": 1, "default": 2},
+            "cols": {"type": "integer", "minimum": 1, "default": 2},
+            "style": {"type": "string", "enum": ["vcut", "mousebites"], "default": "vcut"},
+            "spacing": {"type": "number", "description": "gap between tiles in mm (default 0 for vcut, 2.0 for mousebites)"},
+            "rails": {"type": "number", "default": 5.0, "description": "top/bottom tooling rail width in mm (0 to omit)"},
+            "out_dir": {"type": "string", "description": "output directory (default: <build_dir>/panel)"},
+            "fab": {"type": "boolean", "default": True, "description": "run KiCad DRC and export panel Gerbers"},
+            "render": {"type": "boolean", "default": True, "description": "render panel top and iso previews"}},
+            "required": ["target"]},
     },
     {
         "name": "pcbsmith_case",
@@ -364,6 +381,22 @@ def call_tool(name: str, args: dict) -> list[dict]:
             return [_text(preflight(str(args["build_dir"]), quantity=int(args.get("quantity", 5)),
                                     live=not bool(args.get("offline", False))).to_dict())]
         except FileNotFoundError as e:
+            return [_text({"ok": False, "errors": [str(e)]})]
+    if name == "pcbsmith_panel":
+        from .panel import PanelOptions, panelize
+        opts = PanelOptions(
+            rows=int(args.get("rows", 2)),
+            cols=int(args.get("cols", 2)),
+            style=str(args.get("style", "vcut")),
+            spacing=float(args["spacing"]) if args.get("spacing") is not None else None,
+            rails=float(args.get("rails", 5.0)),
+            out_dir=Path(args["out_dir"]) if args.get("out_dir") else None,
+            export_fab=bool(args.get("fab", True)),
+            render=bool(args.get("render", True)),
+        )
+        try:
+            return [_text(panelize(str(args["target"]), opts).to_dict())]
+        except (FileNotFoundError, ValueError, RuntimeError) as e:
             return [_text({"ok": False, "errors": [str(e)]})]
     if name == "pcbsmith_case":
         from .case import write_case

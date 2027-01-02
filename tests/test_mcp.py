@@ -46,7 +46,7 @@ def _rpc(*messages) -> list[dict]:
 
 def test_tool_schemas_well_formed():
     names = [t["name"] for t in TOOLS]
-    assert len(names) == len(set(names)) == 16
+    assert len(names) == len(set(names)) == 17
     expected = {
         "pcbsmith_spec_reference",
         "pcbsmith_example",
@@ -60,6 +60,7 @@ def test_tool_schemas_well_formed():
         "pcbsmith_build",
         "pcbsmith_stock",
         "pcbsmith_fab",
+        "pcbsmith_panel",
         "pcbsmith_jig",
         "pcbsmith_preflight",
         "pcbsmith_case",
@@ -101,7 +102,7 @@ def test_jsonrpc_protocol_and_error_recovery():
     assert replies[4]["id"] == 3 and replies[4]["error"]["code"] == -32601
     assert replies[5]["id"] == 4 and replies[5]["result"]["isError"] is True
     assert isinstance(replies[6], list) and [r["id"] for r in replies[6]] == [5, 6]
-    assert len(replies[6][1]["result"]["tools"]) == 16
+    assert len(replies[6][1]["result"]["tools"]) == 17
 
 
 def test_stdout_isolation_during_tool_call(monkeypatch):
