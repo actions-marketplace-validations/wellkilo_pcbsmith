@@ -1,17 +1,21 @@
 <div align="center">
 
-# pcbsmith
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/logo-light.svg">
+  <img alt="pcbsmith" src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/logo-dark.svg" width="320">
+</picture>
 
 ### Describe a circuit. Get a routed, DRC-clean, fab-ready PCB.
 
 *The open-source text-to-PCB engine for AI agents — Claude Code, Codex, Cursor, or any MCP client writes a tiny YAML spec; pcbsmith handles placement, autorouting, KiCad 10 schematic/ERC/DRC, fab outputs, and even a 3D-printable case.*
 
-[![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/github/v/release/wellkilo/pcbsmith?label=PyPI&color=3ddc97)](https://pypi.org/project/pcbsmith/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
-[![KiCad 9 | 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366.svg)](https://www.kicad.org/)
-[![MCP Ready](https://img.shields.io/badge/MCP-16%20tools-7c5cff.svg)](#use-it-from-your-ai-agent)
+[![CI](https://img.shields.io/github/actions/workflow/status/wellkilo/pcbsmith/ci.yml?branch=main&label=CI&labelColor=0e1a16&color=3ddc97)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/github/v/release/wellkilo/pcbsmith?label=PyPI&labelColor=0e1a16&color=3ddc97)](https://pypi.org/project/pcbsmith/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
+[![KiCad 9 | 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366?labelColor=0e1a16)](https://www.kicad.org/)
+[![MCP Ready](https://img.shields.io/badge/MCP-16%20tools-f2b366?labelColor=0e1a16)](#use-it-from-your-ai-agent)
 
 **[Interactive Playground (Browser)](https://wellkilo.github.io/pcbsmith/playground/)** · **[3D Board Gallery](https://wellkilo.github.io/pcbsmith/#examples)** · **[Agent Docs (`llms-full.txt`)](https://wellkilo.github.io/pcbsmith/llms-full.txt)** · **[中文文档](https://github.com/wellkilo/pcbsmith/blob/main/README.zh-CN.md)**
 

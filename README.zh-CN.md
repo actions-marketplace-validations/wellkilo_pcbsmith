@@ -1,17 +1,21 @@
 <div align="center">
 
-# pcbsmith
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/logo-light.svg">
+  <img alt="pcbsmith" src="https://raw.githubusercontent.com/wellkilo/pcbsmith/main/docs/images/logo-dark.svg" width="320">
+</picture>
 
 ### 用一段描述生成电路板：自动布局、自动布线、DRC 通过、直接下单打样。
 
 *面向 AI Agent 的开源 Text-to-PCB 引擎 —— Claude Code、Codex、Cursor 或任何 MCP 客户端只需写几行 YAML，pcbsmith 负责布局、布线、KiCad 10 原理图与 ERC/DRC、全套生产文件，甚至自动生成可 3D 打印的外壳。*
 
-[![CI](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/github/v/release/wellkilo/pcbsmith?label=PyPI&color=3ddc97)](https://pypi.org/project/pcbsmith/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97.svg)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
-[![KiCad 9 | 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366.svg)](https://www.kicad.org/)
-[![MCP Ready](https://img.shields.io/badge/MCP-16%20tools-7c5cff.svg)](#在-ai-agent-里使用)
+[![CI](https://img.shields.io/github/actions/workflow/status/wellkilo/pcbsmith/ci.yml?branch=main&label=CI&labelColor=0e1a16&color=3ddc97)](https://github.com/wellkilo/pcbsmith/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/github/v/release/wellkilo/pcbsmith?label=PyPI&labelColor=0e1a16&color=3ddc97)](https://pypi.org/project/pcbsmith/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3ddc97?labelColor=0e1a16)](https://github.com/wellkilo/pcbsmith/blob/main/pyproject.toml)
+[![KiCad 9 | 10](https://img.shields.io/badge/KiCad-9%20%7C%2010-f2b366?labelColor=0e1a16)](https://www.kicad.org/)
+[![MCP Ready](https://img.shields.io/badge/MCP-16%20tools-f2b366?labelColor=0e1a16)](#在-ai-agent-里使用)
 
 **[浏览器在线试用](https://wellkilo.github.io/pcbsmith/playground/)** · **[3D 示例展厅](https://wellkilo.github.io/pcbsmith/#examples)** · **[Agent 文档 (`llms-full.txt`)](https://wellkilo.github.io/pcbsmith/llms-full.txt)** · **[English README](https://github.com/wellkilo/pcbsmith/blob/main/README.md)**
 
