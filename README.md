@@ -98,7 +98,7 @@ pcbsmith init --example usb-c-led      # copies an example spec here (`--example
 pcbsmith build usb-c-led.yaml
 ```
 
-Or with nothing but Docker (KiCad 10, Freerouting and pcbsmith in one image):
+Or with nothing but Docker (KiCad 10, Freerouting, OpenSCAD and pcbsmith in one image):
 
 ```bash
 docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbsmith build my-board.yaml
@@ -318,8 +318,8 @@ mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
 claude mcp add pcbsmith -- pcbsmith mcp
 ```
 
-Tools: `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
-`pcbsmith_lcsc_lookup`, `pcbsmith_check`, `pcbsmith_build` (returns the report + a render),
+Tools (15): `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_import_schematic`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+`pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_check`, `pcbsmith_build` (returns the report + renders; supports `layers`, `fab`, `case`),
 `pcbsmith_stock` (live JLCPCB availability of the BOM), `pcbsmith_fab` (fab files and the review from a board
 edited in KiCad), `pcbsmith_jig` (the spec of a board's pogo-pin test fixture), `pcbsmith_diff` (what changed
 between two revisions), `pcbsmith_case` (a 3D-printable enclosure), `pcbsmith_preflight` (the last look before ordering).
@@ -473,6 +473,16 @@ reviewed and signed off before it is ordered (see [From draft to production](#fr
 
 ## Roadmap
 
+### Next up
+
+- [ ] **Fabricated hardware showcase**: real JLCPCB-assembled prototype photos + bring-up logs for flagship examples (starting with `esp32c3-weather` and `macropad-32u4`)
+- [ ] **Reusable circuit blocks (`modules:` / `include:`)**: drop-in sub-circuits (USB-C power sink, buck converter, SWD/UART header, I2C sensor cluster) shared across specs
+- [ ] **Panelization**: V-score and mouse-bite panel generation for small boards and multi-board prototypes
+- [ ] **Routed slots & richer mechanical constraints**: plated/non-plated THT slots, component height keep-out zones, DXF outline import
+- [ ] **Broader distributor & part support**: DigiKey / Mouser / LCSC cross-referencing and more curated reference modules (RP2350, STM32G0/C0, ESP32-C6, USB-PD sinks)
+
+<details><summary><b>Shipped in 0.1–0.7 (25 milestones)</b></summary>
+
 - [x] KiCad schematic generation from the spec (ERC + PDF + PCB parity)
 - [x] nicer schematic layout (functional blocks, power symbols)
 - [x] import any LCSC part (footprint + pin names + 3D model) by part number
@@ -498,6 +508,8 @@ reviewed and signed off before it is ordered (see [From draft to production](#fr
 - [x] the review checks protection, LED currents, LDO heat, crystal load caps, I2C addresses and programming access
 - [x] what changed between two revisions (`pcbsmith diff`), stand-ins for parts that are out of stock
 - [x] a 3D-printable case from the parts' 3D models (`pcbsmith case`)
+
+</details>
 
 Contributions welcome — especially curated parts with verified LCSC numbers (see `src/pcbsmith/data/parts.yaml`).
 

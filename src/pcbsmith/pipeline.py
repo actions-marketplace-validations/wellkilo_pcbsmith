@@ -47,6 +47,8 @@ class BuildOptions:
     step: bool = True                   # STEP model of the assembled board (enclosure design)
     review: bool = True                 # production review checklist, polarity map, bring-up plan
     case: bool = False                  # a 3D-printable enclosure (OpenSCAD) from the parts' 3D models
+    layers: int | None = None           # override board.layers while keeping the spec path intact
+    board_fab: str | None = None        # override board.fab while keeping the spec path intact
 
 
 @dataclass
@@ -212,7 +214,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     lib = KiCadLibrary()
     parts = PartLibrary()
 
-    design = load_design(spec, kicad=lib, parts=parts)      # raises DesignError with every problem listed
+    overrides = {k: v for k, v in (("layers", opt.layers), ("fab", opt.board_fab)) if v is not None}
+    design = load_design(spec, kicad=lib, parts=parts, board_overrides=overrides or None)  # raises DesignError with every problem listed
     out = Path(opt.out_dir) if opt.out_dir else Path("build") / design.name
     if opt.clean and out.exists():
         for sub in ("gerbers",):
@@ -220,7 +223,8 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     out.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
     report = BuildReport(name=design.name, ok=False, out_dir=str(out), warnings=list(design.warnings))
-    report.tool = {"pcbsmith": __version__, "kicad_libraries": str(lib.share), "spec_sha256": _spec_hash(spec)}
+    report.tool = {"pcbsmith": __version__, "kicad_libraries": str(lib.share),
+                   "spec_sha256": _spec_hash(spec, overrides or None)}
     if design.source:                     # `pcbsmith fab` finds the spec again from here
         report.tool["spec"] = str(Path(design.source).resolve())
     scope = assess(design)
@@ -517,13 +521,17 @@ def build(spec: str | Path | dict, options: BuildOptions | None = None,
     return report
 
 
-def _spec_hash(spec) -> str:
+def _spec_hash(spec, board_overrides: dict | None = None) -> str:
     """Hash of the spec's content (not its formatting or comments): which spec a build came from."""
     import hashlib
 
     from .spec import load_spec_dict
     try:
         data, _ = load_spec_dict(spec)
+        if board_overrides:
+            data = dict(data)
+            board = data.get("board") if isinstance(data.get("board"), dict) else {}
+            data["board"] = {**board, **board_overrides}
         return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()[:16]
     except Exception:  # noqa: BLE001 -- the build reports spec problems itself
         return ""

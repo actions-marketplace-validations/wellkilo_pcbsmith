@@ -61,18 +61,11 @@ def cmd_build(a) -> int:
                         render=not a.no_render, zones=not a.no_pour, passes=a.passes,
                         render_quality=a.quality, kicad_mode=a.kicad, kicad_major=a.kicad_format,
                         schematic=not a.no_schematic, optimize_routes=a.effort != "fast",
-                        step=not a.no_step, review=not a.no_review, case=a.case)
+                        step=not a.no_step, review=not a.no_review, case=a.case,
+                        layers=getattr(a, "layers", None), board_fab=getattr(a, "fab", None))
     log = (lambda s: None) if a.json else (lambda s: print(f"  • {s}", file=sys.stderr))
-    spec = a.spec
     try:
-        if getattr(a, "layers", None) or getattr(a, "fab", None):
-            from .spec import load_spec_dict
-            data, path = load_spec_dict(a.spec)
-            data.setdefault("name", path.stem if path else "board")
-            board = data.get("board") if isinstance(data.get("board"), dict) else {}
-            data["board"] = {**board, **({"layers": a.layers} if a.layers else {}), **({"fab": a.fab} if a.fab else {})}
-            spec = data
-        report = build(spec, opts, log=log)
+        report = build(a.spec, opts, log=log)
     except DesignError as e:
         if a.json:
             _print_json({"ok": False, "stage": "spec", "errors": e.errors, "warnings": e.warnings})
@@ -193,14 +186,24 @@ def cmd_jig(a) -> int:
     try:
         text, notes = jig_spec(a.build_dir, a.probe)
     except (FileNotFoundError, ValueError) as e:
-        _err(f"✗ {e}")
+        if a.json:
+            _print_json({"ok": False, "errors": [str(e)]})
+        else:
+            _err(f"✗ {e}")
         return 2
     name = text.split("name: ", 1)[1].split("\n", 1)[0].strip() if "name: " in text else "jig"
     out = Path(a.output) if a.output else Path(f"{name}.yaml")
     if out.exists() and not a.force:
-        _err(f"✗ {out} exists (--force to overwrite)")
+        msg = f"{out} exists (--force to overwrite)"
+        if a.json:
+            _print_json({"ok": False, "errors": [msg]})
+        else:
+            _err(f"✗ {msg}")
         return 2
     out.write_text(text, encoding="utf-8")
+    if a.json:
+        _print_json({"ok": True, "path": str(out), "notes": notes})
+        return 0
     print(f"✓ wrote {out} -- the test fixture's spec; build it with `pcbsmith build {out}`")
     for n in notes:
         print(f"  ! {n}")
@@ -706,17 +709,31 @@ def cmd_import(a) -> int:
     from .kicad import KiCadNotFound
     src = Path(a.schematic)
     if src.suffix != ".kicad_sch" or not src.is_file():
-        _err(f"{src}: expected a KiCad schematic (.kicad_sch)")
+        msg = f"{src}: expected a KiCad schematic (.kicad_sch)"
+        if a.json:
+            _print_json({"ok": False, "errors": [msg]})
+        else:
+            _err(msg)
         return 2
     out = Path(a.output) if a.output else src.with_suffix(".yaml")
     if out.exists() and not a.force:
-        _err(f"{out} exists (use --force to overwrite, or -o another.yaml)")
+        msg = f"{out} exists (use --force to overwrite, or -o another.yaml)"
+        if a.json:
+            _print_json({"ok": False, "errors": [msg]})
+        else:
+            _err(msg)
         return 2
     try:
         path, notes = import_schematic(src, out)
     except (KiCadNotFound, RuntimeError) as e:
-        _err(f"netlist export failed: {e}")
+        if a.json:
+            _print_json({"ok": False, "errors": [f"netlist export failed: {e}"]})
+        else:
+            _err(f"netlist export failed: {e}")
         return 3
+    if a.json:
+        _print_json({"ok": True, "path": str(path), "notes": notes})
+        return 0
     print(f"wrote {path}")
     for n in notes:
         print(f"  ! {n}")
@@ -792,6 +809,7 @@ def build_parser() -> argparse.ArgumentParser:
     jg.add_argument("--probe", choices=["p75", "p100"], default="p75",
                     help="spring probes: p75 (1.02 mm, 1.2 mm holes) or p100 (1.36 mm, 1.5 mm holes)")
     jg.add_argument("--force", action="store_true")
+    jg.add_argument("--json", action="store_true")
     jg.set_defaults(func=cmd_jig)
 
     pf = sub.add_parser("preflight", help="the last look before ordering: signed off and unchanged, DRC/ERC, fab "
@@ -899,6 +917,7 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("schematic")
     im.add_argument("-o", "--output", help="spec to write (default: next to the schematic, .yaml)")
     im.add_argument("--force", action="store_true")
+    im.add_argument("--json", action="store_true")
     im.set_defaults(func=cmd_import)
 
     sc = sub.add_parser("schema", help="print the spec format reference (or JSON schema with --json)")

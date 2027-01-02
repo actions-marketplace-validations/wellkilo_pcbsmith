@@ -110,7 +110,7 @@ jobs:
         with: {spec: hardware/board.yaml}     # 也可以加 args: "--layers 4" 等参数；输出自动保存为 artifact
 ```
 
-只装了 Docker 也可以直接用打包好的镜像（内含 KiCad 10、Freerouting 和 pcbsmith）：
+只装了 Docker 也可以直接用打包好的镜像（内含 KiCad 10、Freerouting、OpenSCAD 和 pcbsmith）：
 
 ```bash
 docker run --rm -v "$PWD:/work" --user "$(id -u):$(id -g)" ghcr.io/wellkilo/pcbsmith build my-board.yaml
@@ -219,6 +219,8 @@ mkdir -p ~/.claude/skills && cp -r skills/pcbsmith ~/.claude/skills/
 claude mcp add pcbsmith -- pcbsmith mcp
 ```
 
+共提供 15 个工具：`pcbsmith_spec_reference`、`pcbsmith_example`、`pcbsmith_import_schematic`、`pcbsmith_search_parts`、`pcbsmith_part_info`、`pcbsmith_lcsc_lookup`、`pcbsmith_import_part`、`pcbsmith_check`、`pcbsmith_build`（返回报告 + 渲染图，支持 `layers`/`fab`/`case`）、`pcbsmith_stock`、`pcbsmith_fab`、`pcbsmith_jig`、`pcbsmith_diff`、`pcbsmith_case`、`pcbsmith_preflight`。
+
 **任何能执行命令的 Agent**：命令行本身就是接口，`pcbsmith schema`、`pcbsmith check spec.yaml --json`、
 `pcbsmith build spec.yaml --json`。
 
@@ -307,6 +309,16 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 
 ## 路线图
 
+### 接下来计划
+
+- [ ] **真实打样实物展示**：为核心示例板（如 `esp32c3-weather`、`macropad-32u4`）补充嘉立创实拍打样贴片与上电点亮记录
+- [ ] **可复用子电路模块（`modules:` / `include:`）**：支持跨规格复用标准电源、USB-C、调试接口、传感器等电路块
+- [ ] **拼板支持**：为小板和多板原型自动生成 V-Cut / 邮票孔拼板
+- [ ] **槽孔与更多结构约束**：支持金属化/非金属化槽孔、限高禁布区与 DXF 外框导入
+- [ ] **更多元器件渠道与精选模板**：扩展 DigiKey / Mouser 料号对照，补充 RP2350、STM32G0/C0、ESP32-C6、USB-PD 受电等参考电路
+
+<details><summary><b>0.1–0.7 已完成（25 项）</b></summary>
+
 - [x] 由规格生成 KiCad 原理图（ERC + PDF + 与 PCB 一致性检查）
 - [x] 更好看的原理图布局（功能分块、电源符号）
 - [x] 按料号导入任意立创元件（封装 + 引脚名 + 3D 模型）
@@ -332,6 +344,8 @@ matrix:                               # 48 个 Cherry MX 轴 + 48 个二极管 +
 - [x] 审查清单检查接口保护、LED 电流、LDO 发热、晶振负载电容、I2C 地址和固件烧录方式
 - [x] 比较两个版本改了什么（`pcbsmith diff`），缺货元件给出有库存的替代料
 - [x] 按元件 3D 模型生成可打印的外壳（`pcbsmith case`）
+
+</details>
 
 ## 开源协议
 

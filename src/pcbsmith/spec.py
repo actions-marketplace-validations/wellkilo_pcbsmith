@@ -535,8 +535,12 @@ def _shape_check(data: dict) -> dict:
 
 
 def load_design(source: str | Path | dict, kicad: KiCadLibrary | None = None,
-                parts: PartLibrary | None = None) -> Design:
+                parts: PartLibrary | None = None, board_overrides: dict | None = None) -> Design:
     data, path = load_spec_dict(source)
+    if board_overrides:
+        data = dict(data)
+        board = data.get("board") if isinstance(data.get("board"), dict) else {}
+        data["board"] = {**board, **{k: v for k, v in board_overrides.items() if v is not None}}
     kicad = kicad or KiCadLibrary()
     parts = parts or PartLibrary()
     data = _shape_check(data)

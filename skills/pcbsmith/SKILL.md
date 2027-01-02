@@ -11,8 +11,9 @@ does the geometry and checks.
 
 When the pcbsmith MCP tools are available (installed with the Claude Code plugin), use them —
 `pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
-`pcbsmith_check`, `pcbsmith_build` (it returns the report and a render to look at), `pcbsmith_stock`,
-`pcbsmith_fab` (after the user edited the board in KiCad: fab files, checks and the review from their board).
+`pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_import_schematic`, `pcbsmith_check`,
+`pcbsmith_build` (returns the report and renders to look at), `pcbsmith_stock`, `pcbsmith_fab`,
+`pcbsmith_jig`, `pcbsmith_preflight`, `pcbsmith_case`, `pcbsmith_diff`.
 Otherwise run the same steps with the `pcbsmith` command line below (`pip install pcbsmith`; builds
 need KiCad 9/10 or Docker — `pcbsmith setup`).
 
@@ -148,6 +149,8 @@ nets:
 ## MCP alternative
 
 If the `pcbsmith` MCP server is connected (`claude mcp add pcbsmith -- pcbsmith mcp`), use its
-tools (`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
-`pcbsmith_check`, `pcbsmith_build`, `pcbsmith_stock`) instead of the shell commands — `pcbsmith_build` returns the
+15 tools (`pcbsmith_spec_reference`, `pcbsmith_example`, `pcbsmith_search_parts`, `pcbsmith_part_info`,
+`pcbsmith_lcsc_lookup`, `pcbsmith_import_part`, `pcbsmith_import_schematic`, `pcbsmith_check`,
+`pcbsmith_build`, `pcbsmith_stock`, `pcbsmith_fab`, `pcbsmith_jig`, `pcbsmith_preflight`,
+`pcbsmith_case`, `pcbsmith_diff`) instead of the shell commands — `pcbsmith_build` returns the
 rendered board as an image so you can inspect it directly.
