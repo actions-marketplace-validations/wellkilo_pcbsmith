@@ -490,6 +490,41 @@ def _add_mousebite_slots(px0: float, py0: float, bw: float, bh: float, rows: int
     return edges, bites
 
 
+def _write_panel_project(src_board: Path, dst_pcb: Path, count: int) -> Path | None:
+    """Copy the source board's `.kicad_pro` (fab design rules, DRC severities, netclasses) next to
+    the panel board and expand netclass patterns/assignments across all tiles `T1_..TN_`."""
+    src_pro = src_board.with_suffix(".kicad_pro")
+    if not src_pro.is_file():
+        return None
+    try:
+        pro = json.loads(src_pro.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    dst_pro = dst_pcb.with_suffix(".kicad_pro")
+    if isinstance(pro.get("meta"), dict):
+        pro["meta"]["filename"] = dst_pro.name
+    ns = pro.get("net_settings")
+    if isinstance(ns, dict):
+        if isinstance(ns.get("netclass_patterns"), list):
+            expanded = []
+            for item in ns["netclass_patterns"]:
+                if isinstance(item, dict) and item.get("pattern"):
+                    pat = str(item["pattern"])
+                    for i in range(1, count + 1):
+                        expanded.append({**item, "pattern": f"T{i}_{pat}"})
+                else:
+                    expanded.append(item)
+            ns["netclass_patterns"] = expanded
+        if isinstance(ns.get("netclass_assignments"), dict):
+            ns["netclass_assignments"] = {
+                f"T{i}_{k}": v
+                for k, v in ns["netclass_assignments"].items()
+                for i in range(1, count + 1)
+            }
+    dst_pro.write_text(json.dumps(pro, indent=2) + "\n", encoding="utf-8")
+    return dst_pro
+
+
 def panelize(target: str | Path, options: PanelOptions | None = None,
              log: Callable[[str], None] | None = None) -> PanelReport:
     """Create a manufacturing panel from a built KiCad board or build folder."""
@@ -685,6 +720,7 @@ def panelize(target: str | Path, options: PanelOptions | None = None,
 
     panel_pcb = out / f"{name}-panel.kicad_pcb"
     panel_pcb.write_text(dumps(panel_root) + "\n", encoding="utf-8")
+    panel_pro = _write_panel_project(board_path, panel_pcb, opt.rows * opt.cols)
 
     # Generate panel BOM and CPL directly from the written panel board
     panel_bf = read_board(panel_pcb)
@@ -694,6 +730,7 @@ def panelize(target: str | Path, options: PanelOptions | None = None,
 
     outputs: dict[str, str] = {
         "kicad_pcb": panel_pcb.name,
+        **({"kicad_pro": panel_pro.name} if panel_pro else {}),
         "bom": bom_path.name,
         "cpl": cpl_path.name,
     }

@@ -76,11 +76,20 @@ KICAD9_BOARD = """(kicad_pcb (version 20240108) (generator "pcbsmith")
 def test_vcut_panel_2x3_kicad10_geometry_nets_bom_cpl(tmp_path):
     src = tmp_path / "mini.kicad_pcb"
     src.write_text(KICAD10_BOARD, encoding="utf-8")
+    (tmp_path / "mini.kicad_pro").write_text(json.dumps({
+        "meta": {"filename": "mini.kicad_pro", "version": 3},
+        "board": {"design_settings": {"rule_severities": {"starved_thermal": "warning"}}},
+        "net_settings": {"netclass_patterns": [{"netclass": "Power", "pattern": "GND"}]},
+    }), encoding="utf-8")
     out_dir = tmp_path / "panel_out"
 
     rep = panelize(src, PanelOptions(rows=2, cols=3, style="vcut", rails=5.0, out_dir=out_dir,
                                      export_fab=False, render=False))
     assert rep.ok is True
+    assert rep.outputs["kicad_pro"] == "mini-panel.kicad_pro"
+    pro = json.loads((out_dir / "mini-panel.kicad_pro").read_text(encoding="utf-8"))
+    assert pro["meta"]["filename"] == "mini-panel.kicad_pro"
+    assert [p["pattern"] for p in pro["net_settings"]["netclass_patterns"]] == [f"T{i}_GND" for i in range(1, 7)]
     assert rep.count == 6
     assert rep.board_mm == [20.0, 15.0]
     assert rep.panel_mm == [60.0, 40.0]
